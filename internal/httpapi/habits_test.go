@@ -235,30 +235,74 @@ func TestHabitsRouteValues(t *testing.T) {
 	}
 }
 
+// endedSwim seeds "Swim", ended by repair (completed at 10) after its planned check-ins of
+// days were logged Failed (completed at 5); it ends on the last of days.
+func endedSwim(e *env, days ...string) {
+	e.t.Helper()
+	type f struct {
+		id, field string
+		value     any
+	}
+	fields := []f{{"swim", "title", "Swim"}, {"swim", "habit", true}, {"swim", "recurrence", "every day until " + days[len(days)-1]},
+		{"swim", "due", map[string]any{"date": habitsAddDay(days[len(days)-1])}}, {"swim", "completed_at", 10}}
+	for _, d := range days {
+		rec := opsync.OccurrenceID("swim", d)
+		fields = append(fields, f{rec, "title", "Swim"}, f{rec, "series_id", "swim"}, f{rec, "occurrence_date", d}, f{rec, "due", map[string]any{"date": d}},
+			f{rec, "completed_at", 5}, f{rec, "skipped", true}, f{rec, "failed", true}, f{rec, "plan_goal_id", "goal-1"})
+	}
+	var ops []map[string]any
+	for i, x := range fields {
+		ops = append(ops, rop("s"+strconv.Itoa(i), "task", x.id, x.field, x.value, 1))
+	}
+	e.syncOps("devA", ops...)
+}
+
+func habitsAddDay(d string) string {
+	t, _ := time.Parse(time.DateOnly, d)
+	return t.AddDate(0, 0, 1).Format(time.DateOnly)
+}
+
 // PR 193 review: a habit that ended once its planned check-in was logged Failed (repair
 // completes it) takes Done for that day through the route, and the route answers with it.
 func TestHabitsRouteCorrectsPlannedAfterEnd(t *testing.T) {
 	e, _ := habitEnv(t)
+	endedSwim(e, "2026-10-12")
 	rec := opsync.OccurrenceID("swim", "2026-10-12")
-	var ops []map[string]any
-	for i, f := range []struct {
-		id, field string
-		value     any
-	}{
-		{"swim", "title", "Swim"}, {"swim", "habit", true}, {"swim", "recurrence", "every day until 2026-10-12"},
-		{"swim", "due", map[string]any{"date": "2026-10-13"}}, {"swim", "completed_at", 10},
-		{rec, "title", "Swim"}, {rec, "series_id", "swim"}, {rec, "occurrence_date", "2026-10-12"}, {rec, "due", map[string]any{"date": "2026-10-12"}},
-		{rec, "completed_at", 5}, {rec, "skipped", true}, {rec, "failed", true}, {rec, "plan_goal_id", "goal-1"},
-	} {
-		ops = append(ops, rop("s"+strconv.Itoa(i), "task", f.id, f.field, f.value, 1))
-	}
-	e.syncOps("devA", ops...)
 	resp, out := e.do("POST", "/api/v1/habits/swim/log", map[string]any{"state": "done", "date": "2026-10-12"})
 	e.mustStatus(resp, 200, out)
 	if h, _ := out["habit"].(map[string]any); h == nil {
 		t.Fatalf("answer = %v", out)
 	}
 	if v := e.taskField(rec, "skipped"); v != false {
+		t.Fatalf("the check-in is still skipped: %v", v)
+	}
+}
+
+// PR 193 review: the route answers with the habit it wrote, also when the cleared check-in
+// is gone (an earlier day of an ended habit whose last day stays logged) and when the log's
+// own timezone puts the day elsewhere than the answer's.
+func TestHabitsRouteAnswersAfterEndedCorrection(t *testing.T) {
+	e, _ := habitEnv(t)
+	endedSwim(e, "2026-10-11", "2026-10-12")
+	resp, out := e.do("POST", "/api/v1/habits/swim/log", map[string]any{"state": "clear", "date": "2026-10-11"})
+	e.mustStatus(resp, 200, out)
+	if h, _ := out["habit"].(map[string]any); h == nil {
+		t.Fatalf("answer after Clear = %v", out)
+	}
+	// Its last day is still logged: nothing is free, the habit stays ended.
+	if e.taskField("swim", "completed_at") == nil {
+		t.Fatalf("Clear of an earlier day reopened a habit with no day left")
+	}
+	zone, _ := time.LoadLocation("Pacific/Kiritimati")
+	day := e.now.Now().In(zone).Format(time.DateOnly)
+	if day == e.now.Now().UTC().Format(time.DateOnly) {
+		t.Fatalf("the zones share a day: %s", day)
+	}
+	e2, _ := habitEnv(t)
+	endedSwim(e2, day)
+	resp, out = e2.do("POST", "/api/v1/habits/swim/log", map[string]any{"state": "done", "timezone": "Pacific/Kiritimati"})
+	e2.mustStatus(resp, 200, out)
+	if v := e2.taskField(opsync.OccurrenceID("swim", day), "skipped"); v != false {
 		t.Fatalf("the check-in is still skipped: %v", v)
 	}
 }

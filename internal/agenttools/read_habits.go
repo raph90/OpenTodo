@@ -141,13 +141,24 @@ func (snap *snapshot) loggableHabitOf(id, date string) (opsync.Entity, error) {
 	return snap.habitOf(id)
 }
 
-func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[string]any, error) {
-	return r.habitAnswer(ctx, userID, a, nil)
+// writtenHabitOf is habitOf for a habit a log just wrote: open or ended, visible and a habit.
+func (snap *snapshot) writtenHabitOf(id string) (opsync.Entity, error) {
+	t := snap.task(id)
+	if t != nil && snap.visible(t, true) && habits.IsHabit(t) {
+		if _, ok := habits.Rule(t); ok {
+			return t, nil
+		}
+	}
+	return snap.habitOf(id)
 }
 
-// habitAnswer is get_habit's answer; with logged (the day a log wrote, "" for today) it also
-// answers for a habit that ended once that day's planned check-in was logged, as the log accepts.
-func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, logged *string) (map[string]any, error) {
+func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[string]any, error) {
+	return r.habitAnswer(ctx, userID, a, false)
+}
+
+// habitAnswer is get_habit's answer; written (after a log that succeeded) also answers for a
+// habit that has ended since or before, with the same visibility and habit checks (PR 193 review).
+func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, written bool) (map[string]any, error) {
 	if err := a.only("", "id", "from", "to", "timezone"); err != nil {
 		return nil, err
 	}
@@ -181,12 +192,8 @@ func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, logge
 		return nil, err
 	}
 	lookup := snap.habitOf
-	if logged != nil {
-		day := *logged
-		if day == "" {
-			day = today
-		}
-		lookup = func(id string) (opsync.Entity, error) { return snap.loggableHabitOf(id, day) }
+	if written {
+		lookup = snap.writtenHabitOf
 	}
 	t, err := lookup(id)
 	if err != nil {
@@ -203,9 +210,9 @@ func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, logge
 	}, nil
 }
 
-// LoggedHabitRoute answers a habit after a log of date ("" for today) wrote it: get_habit's
-// shape, also for a habit that ended once that day's planned check-in was logged.
-func (r *Registry) LoggedHabitRoute(ctx context.Context, userID, id, date string, a json.RawMessage) (map[string]any, error) {
+// LoggedHabitRoute answers a habit a log just wrote: get_habit's shape, also for a habit that
+// is no longer open (a corrected check-in of one that ended), which the log accepted.
+func (r *Registry) LoggedHabitRoute(ctx context.Context, userID, id string, a json.RawMessage) (map[string]any, error) {
 	args, err := parseArgs(a)
 	if err != nil {
 		return nil, err
@@ -213,7 +220,7 @@ func (r *Registry) LoggedHabitRoute(ctx context.Context, userID, id, date string
 	direct := *r
 	direct.exclusions = nil
 	args["id"] = raw(id)
-	return direct.habitAnswer(ctx, userID, args, &date)
+	return direct.habitAnswer(ctx, userID, args, true)
 }
 
 // HabitsRoute serves the habits route (habits-assistant D3) with the shapes of

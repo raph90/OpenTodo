@@ -406,6 +406,12 @@ func reopenFreed(id string, row opsync.Entity, tasks []opsync.Entity, ended bool
 	}
 	patch := map[string]json.RawMessage{"completed_at": json.RawMessage("null")}
 	maps.Copy(patch, fix)
+	// A series standing past its rule's end has no day left, whatever repair says.
+	moved := maps.Clone(open)
+	maps.Copy(moved, patch)
+	if rule, ok := Rule(moved); ok && rule.Until() != "" && dueDate(moved) > rule.Until() {
+		return ws
+	}
 	return append(ws, Write{ID: id, Patch: patch})
 }
 
