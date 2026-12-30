@@ -54,6 +54,15 @@ function readingValue(m: NonNullable<ReturnType<typeof measureInfo>>, value: num
 }
 
 export function Reading({ view, sources, today }: Props & { today: string }) {
+  if (view.stat.activity_id && view.measured) {
+    const activity = measureInfo(`activity:${view.stat.activity_id}`, sources)
+    const value = view.measured.value
+    const rate = activity && value !== null ? readingValue(activity, value) : null
+    return <p data-stat-coverage className="mb-3 text-body text-default">
+      {rate && (view.stat.rate_period === 'week' ? t('{rate} per week', { rate }) : t('{rate} per day', { rate }))}
+      {rate && ' · '}{t('{included} of {total} days counted', { included: view.measured.includedDays ?? 0, total: view.stat.window_days ?? 14 })}
+    </p>
+  }
   const m = measureInfo(view.stat.measure_id ?? '', sources)
   const s = view.measured
   if (!m || !s || s.value === null) return null

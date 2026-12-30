@@ -444,9 +444,9 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	// not name them, and the review screen does not describe a reading.
 	"list_measures": true, "get_measure": true, "record_measure": true, "create_measure": true,
 	// Activities likewise (activities D7), until the disclosure names them.
-	"list_activities": true, "create_activity": true, "log_activity": true,
+	"list_activities": true, "create_activity": true, "update_activity": true, "log_activity": true,
 	// Stats likewise (stats D5), until the disclosure names them.
-	"list_stats": true, "stat_summary": true,
+	"list_stats": true, "stat_summary": true, "create_stat": true, "update_stat": true,
 	// The app has its own Undo for what the assistant applied (undo-history);
 	// undo_write is for external agents' own writes (mcp-undo-write).
 	"undo_write": true,

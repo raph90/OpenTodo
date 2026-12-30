@@ -27,15 +27,17 @@ In **Effects**, **Undo** restores the last effect you removed.
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
-An effort score stays between 0 and 100. Half the points fade in about five days. The rest fade over days, weeks or months, depending on **Effort lasts**. As the points fade, your score returns towards its resting level. Know a score? **Set level…** in the stat's menu sets it on a day; it fades back from there.
+Effort scores stay between 0 and 100. Half the points fade in about five days. **Effort lasts** sets how long the rest take. **Set level…** sets a day's score. It still fades towards the resting level.
 
 ## Measured stats
 
-Pick a measure or a habit number. Enter the readings worth zero and 100 points, or copy a goal’s start and target. Later edits to the goal leave the range alone. If lower is better, enter the higher number first. Measured scores can exceed 100. Until you log a reading, the score stays blank.
+Pick a measure, habit number or activity. Enter values for zero and 100, higher first if lower is better. Copying a goal's range doesn't link future edits. Scores can exceed 100 and stay blank without a reading.
 
 For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your latest test. After seven days without a test or a holding action, it fades towards the floor, initially 60 kg. Choose **Held by** to add Gym. A workout recovers a fifth of the gap to your test and restarts the seven days.
 
 **7-day average** smooths readings; a week without any carries the last average forward. Automatic measures and habit numbers use the latest value.
+
+For activities, choose how many days to average. Weekly rates multiply the daily average by seven. **Confirm days with** counts only full habit check-ins, including zeroes. Otherwise finished days count, plus today once logged.
 
 ## Composite stats and what changed
 
@@ -49,4 +51,4 @@ A radar shows every core stat's score, green at 100 to red at 33; a composite's 
 
 ## Assistants, the API and the command line
 
-Read scores with [MCP](mcp.md) tools `list_stats` and `stat_summary`, the [REST API](api.md#stats) or [`ot stats`](cli.md#stats). On an encrypted account, use the stat ID. Make changes in the app.
+Read scores with [MCP](mcp.md) (`list_stats`, `stat_summary`), [REST](api.md#stats) or [`ot stats`](cli.md#stats). Use IDs on encrypted accounts. MCP also configures activity rates and composites.

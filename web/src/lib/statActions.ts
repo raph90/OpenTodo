@@ -11,7 +11,7 @@ import { MEASURED_BOUNDS } from './statLevel'
 import { t } from './i18n'
 import type { Effect, Stat } from './types'
 
-export type StatInput = Pick<Stat, 'title'> & Partial<Pick<Stat, 'measure_id' | 'read' | 'fade' | 'floor' | 'zero' | 'hundred' | 'icon' | 'color' | 'baseline' | 'lasts' | 'band_bad' | 'band_ok' | 'band_good' | 'band_excellent'>>
+export type StatInput = Pick<Stat, 'title'> & Partial<Pick<Stat, 'activity_id' | 'window_days' | 'confirmation_habit_id' | 'rate_period' | 'measure_id' | 'read' | 'fade' | 'floor' | 'zero' | 'hundred' | 'icon' | 'color' | 'baseline' | 'lasts' | 'band_bad' | 'band_ok' | 'band_good' | 'band_excellent'>>
 
 /** Four band boundaries rising within 0 to 100 (spec: Bands). */
 export function bandsInOrder(b: readonly number[]): boolean {
@@ -38,8 +38,13 @@ export async function createStat({ kind = 'effort', ...input }: StatInput & { ki
 }
 
 /** Edit a stat. Band boundaries are set all four at once, rising, or refused. */
-export function updateStat(id: string, input: Partial<StatInput>): Promise<void> {
-  return mutateMany([{ entity: 'stat', entityId: id, patch: statPatch(input) }])
+export function updateStat(id: string, input: Partial<StatInput>): Promise<string | null> {
+  const patch = statPatch(input)
+  return getDeviceId().then(async () => {
+    const changes = await toProposed([{ entity: 'stat', entityId: id, patch }])
+    const entry = await applyBatch(changes, { source: 'action', label: t('Updated stat') })
+    return entry?.id ?? null
+  })
 }
 
 /** Delete a stat as one undoable batch; returns the undo entry's id for the toast. Its effects do nothing until it is restored. */

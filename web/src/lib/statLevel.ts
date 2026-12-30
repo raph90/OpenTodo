@@ -364,6 +364,32 @@ export function measuredLevel(stat: Pick<Stat, 'zero' | 'hundred'>, value: numbe
   return Math.max(0, (100 * (value - stat.zero)) / (stat.hundred - stat.zero))
 }
 
+export function rollingLevels(stat: Pick<Stat, 'zero' | 'hundred' | 'window_days' | 'rate_period'>, amounts: ReadonlyMap<string, number>, confirmed: ReadonlySet<string> | undefined, from: string, today: string) {
+  const days: MeasuredDay[] = []
+  const span = stat.window_days ?? 14
+  let count = 0, sum = 0
+  if (!Number.isSafeInteger(span) || span < 1 || stat.zero == null || stat.hundred == null || stat.zero === stat.hundred) return { days, count }
+  const included = (date: string) => confirmed ? confirmed.has(date) : date < today || amounts.has(date)
+  let index = 0
+  for (let date = from; date <= today; date = addDaysISO(date, 1)) {
+    if (index++ >= span) {
+      const expired = addDaysISO(date, -span)
+      if (included(expired)) {
+        sum -= amounts.get(expired) ?? 0
+        if (--count === 0) sum = 0
+      }
+    }
+    if (included(date)) {
+      sum += amounts.get(date) ?? 0
+      count++
+    }
+    if (!count) continue
+    const value = sum / count * (stat.rate_period === 'week' ? 7 : 1)
+    days.push({ date, value, level: measuredLevel(stat, value)!, tested: null, testedOn: null, event: null, regained: 0, holders: [] })
+  }
+  return { days, count }
+}
+
 /** How a stat reads its measure: an automatic measure or a habit number always its latest value. */
 export function readOf(stat: Pick<Stat, 'read' | 'measure_id'>, measureKind: string | null): MeasuredRead {
   if (!measureKind || measureKind === 'automatic' || stat.measure_id?.startsWith('habit:')) return 'latest'

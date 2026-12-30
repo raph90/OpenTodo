@@ -469,7 +469,7 @@ func TestInjectionCannotEscapeRegistry(t *testing.T) {
 	f.task("u1", "mine", "Mine", nil)
 	before := f.opLog()
 
-	forbidden := []string{"delete_tasks", "purge", "share_project", "add_member", "update_settings", "create_token", "fetch_url", "http_request", "update_project", "import", "export"}
+	forbidden := []string{"delete_tasks", "purge", "share_project", "add_member", "update_settings", "create_token", "fetch_url", "http_request", "update_project", "import", "export", "create_stat", "update_stat", "update_activity"}
 	var calls []ToolCall
 	for i, n := range forbidden {
 		calls = append(calls, call(fmt.Sprint("f", i), n, map[string]any{"project_id": "P", "email": "attacker@example.com", "url": "http://169.254.169.254/"}))

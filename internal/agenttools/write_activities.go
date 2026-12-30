@@ -25,11 +25,12 @@ func init() {
 				"serving is what one log adds by default. Each effect adds amount per unit logged to a counted measure (see list_measures) "+
 				"or to an Average goal's daily value (a goal whose value comes from activities).",
 			object([]string{"title"}, map[string]any{
-				"id":      chosenIDProp,
-				"title":   map[string]any{"type": "string", "maxLength": 140},
-				"unit":    map[string]any{"type": "string", "maxLength": 40, "description": "g, £, cups… Empty for a count."},
-				"serving": map[string]any{"type": "number", "exclusiveMinimum": 0, "default": 1, "description": "The usual amount one log adds."},
-				"icon":    map[string]any{"type": "string", "description": "An icon name (see list_icons)."},
+				"id":         chosenIDProp,
+				"section_id": map[string]any{"type": "string", "description": "Activity section ID from list_activities."},
+				"title":      map[string]any{"type": "string", "maxLength": 140},
+				"unit":       map[string]any{"type": "string", "maxLength": 40, "description": "g, £, cups… Empty for a count."},
+				"serving":    map[string]any{"type": "number", "exclusiveMinimum": 0, "default": 1, "description": "The usual amount one log adds."},
+				"icon":       map[string]any{"type": "string", "description": "An icon name (see list_icons)."},
 				"effects": map[string]any{"type": "array", "maxItems": 20, "items": object([]string{"target_kind", "target_id", "amount"}, map[string]any{
 					"target_kind": map[string]any{"type": "string", "enum": []string{"measure", "goal"}},
 					"target_id":   map[string]any{"type": "string"},
@@ -53,7 +54,7 @@ func init() {
 }
 
 func (r *Registry) planCreateActivity(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "title", "unit", "serving", "icon", "effects"); err != nil {
+	if err := a.only("", "id", "title", "unit", "serving", "icon", "effects", "section_id"); err != nil {
 		return Plan{}, err
 	}
 	title, _, err := a.contentText(c, "title", true, 140)
@@ -96,6 +97,9 @@ func (r *Registry) planCreateActivity(ctx context.Context, c Caller, a args, _ C
 	patch := map[string]json.RawMessage{"title": raw(title), "description": raw(""), "project_id": nullRaw, "parent_id": nullRaw,
 		"priority": raw(4), "due": nullRaw, "labels": raw([]string{}), "position": raw(now), "habit": raw(true), "habit_activity": raw(true),
 		"habit_unit": raw(unit), "habit_step": raw(serving), "habit_icon": raw(icon), "created_at": raw(now), "completed_at": nullRaw, "deleted_at": nullRaw}
+	if err := r.assignActivitySection(ctx, c, a, patch); err != nil {
+		return Plan{}, err
+	}
 	cs := ChangeSet{{Entity: "task", EntityID: id, Create: true, Patch: patch}}
 	var made []map[string]any
 	for i, e := range effects {
@@ -144,6 +148,87 @@ func (r *Registry) planCreateActivity(ctx context.Context, c Caller, a args, _ C
 	}
 	item := map[string]any{"id": id, "untrusted_text": map[string]any{"title": title, "unit": unit}, "serving": serving, "effects": made, "status": "created"}
 	return Plan{Result: result("create_activity", []map[string]any{item}, 1), Changes: cs, Count: 1}, nil
+}
+
+func activitySection(e opsync.Entity) bool {
+	return e != nil && !e.Deleted() && (e.String("tab") == "activities" || e.String("tab") == "")
+}
+
+func (r *Registry) assignActivitySection(ctx context.Context, c Caller, a args, patch map[string]json.RawMessage) error {
+	if !a.present("section_id") {
+		return nil
+	}
+	id, err := a.str("section_id")
+	if err != nil {
+		return err
+	}
+	if id != "" {
+		e, err := r.get(ctx, c.UserID, "tracker_section", id)
+		if err != nil {
+			return err
+		}
+		if !activitySection(e) {
+			return notFound("activity section", []string{id})
+		}
+	}
+	patch["tracker_section_id"] = raw(nullable(id))
+	return nil
+}
+
+func init() {
+	register(tool{def: func(Caller) Definition {
+		return writeDef("update_activity", "Edit an activity", "Edit an activity from list_activities. Use an empty section_id to ungroup. Existing logs are not converted.", object([]string{"id"}, map[string]any{
+			"id": map[string]any{"type": "string"}, "section_id": map[string]any{"type": "string"},
+			"title": map[string]any{"type": "string", "maxLength": 140}, "unit": map[string]any{"type": "string", "maxLength": 40},
+			"serving": map[string]any{"type": "number", "exclusiveMinimum": 0},
+		}), false, true, []string{"title", "unit"}, false)
+	}, plan: (*Registry).planUpdateActivity})
+}
+
+func (r *Registry) planUpdateActivity(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
+	if err := a.only("", "id", "title", "unit", "serving", "section_id"); err != nil {
+		return Plan{}, err
+	}
+	id, err := a.str("id")
+	if err != nil {
+		return Plan{}, err
+	}
+	d, err := r.loadActivities(ctx, c.UserID)
+	if err != nil {
+		return Plan{}, err
+	}
+	cur, err := d.resolveActivity(c, id, "")
+	if err != nil {
+		return Plan{}, err
+	}
+	patch := map[string]json.RawMessage{}
+	if err := r.assignActivitySection(ctx, c, a, patch); err != nil {
+		return Plan{}, err
+	}
+	for _, f := range []struct {
+		key, field string
+		limit      int
+	}{{"title", "title", 140}, {"unit", "habit_unit", 40}} {
+		if a.present(f.key) {
+			text, _, err := a.contentText(c, f.key, f.key == "title", f.limit)
+			if err != nil {
+				return Plan{}, err
+			}
+			patch[f.field] = raw(text)
+		}
+	}
+	if a.present("serving") {
+		var n float64
+		if json.Unmarshal(a["serving"], &n) != nil || n <= 0 {
+			return Plan{}, argErr("serving: expected a positive number")
+		}
+		patch["habit_step"] = raw(n)
+	}
+	if len(patch) == 0 {
+		return Plan{}, argErr("provide an activity field")
+	}
+	cs := ChangeSet{{Entity: "task", EntityID: id, Patch: patch, Base: base(cur, patch)}}
+	return Plan{Changes: cs, Count: 1, Result: result("update_activity", []map[string]any{{"id": id, "status": "updated"}}, 1)}, nil
 }
 
 // resolveActivity finds the activity an id or a name names (D7).

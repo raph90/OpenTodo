@@ -62,6 +62,9 @@ var contentArgs = map[string]struct {
 	// Activities (activities D7): a task whose unit is habit_unit. log_activity
 	// takes an id on an encrypted account, from list_activities.
 	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
+	"update_activity": {entity: "task", fields: []string{"title", "unit"}, as: map[string]string{"unit": "habit_unit"}},
+	"create_stat":     {entity: "stat", fields: []string{"title"}, create: true},
+	"update_stat":     {entity: "stat", fields: []string{"title"}},
 	"update_note":     {entity: "note", fields: []string{"title", "description"}},
 }
 
@@ -307,7 +310,7 @@ func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.
 		d.rows[entity] = m
 		var list []map[string]json.RawMessage
 		switch entity {
-		case "task", "project", "label", "section", "field", "note", "goal":
+		case "task", "project", "label", "section", "tracker_section", "field", "note", "goal":
 			var out map[string][]map[string]json.RawMessage
 			if d.c.getJSON(ctx, "/"+entity+"s", &out) == nil {
 				list = out[entity+"s"]
@@ -462,6 +465,8 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		all = d.replace(ctx, u, "title", "stat", id, "title") && all
 		if mid, ok := obj["measure_id"].(string); ok {
 			all = d.replace(ctx, u, "unit", "measure", mid, "unit") && all
+		} else if aid, ok := obj["activity_id"].(string); ok {
+			all = d.replace(ctx, u, "unit", "task", aid, "habit_unit") && all
 		}
 	case obj["source_kind"] != nil && u["source"] != nil: // a stat's effect: its source's name
 		if sid, ok := obj["stat_id"].(string); ok {
@@ -504,6 +509,8 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		all = d.replace(ctx, u, "title", "measure", id, "title") && all
 	case u["note"] != nil && obj["value"] != nil && obj["task_id"] == nil: // a measure's reading
 		all = d.replace(ctx, u, "note", "goal_metric_entry", id, "note") && all
+	case key == "sections" && obj["kind"] == "tracker_section":
+		all = d.replace(ctx, u, "name", "tracker_section", id, "name") && all
 	case key == "sections": // a project resource's sections
 		all = d.replace(ctx, u, "name", "section", id, "name") && all
 	case u["title"] != nil || obj["label_ids"] != nil: // a task

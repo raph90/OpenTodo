@@ -7,6 +7,7 @@ import { MEASURED_BOUNDS } from '../../lib/statLevel'
 import type { Stat } from '../../lib/types'
 import { Button, Dialog, DialogFooter, ErrorText, Field, Input, SegmentedControl } from '../../ui'
 import { act } from '../actionError'
+import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
 import { SidebarAppearance } from '../sidebarAppearanceLazy'
 
@@ -53,7 +54,10 @@ export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; 
       } else {
         const was = stat as unknown as Record<string, unknown>
         const changed = Object.fromEntries(Object.entries(input).filter(([k, v]) => (k === 'title' ? (v as string).trim() !== stat.title : v !== (was[k] ?? null))))
-        if (Object.keys(changed).length) await updateStat(stat.id, changed)
+        if (Object.keys(changed).length) {
+          const undo = await updateStat(stat.id, changed)
+          if (undo) showUndoToast(t('Updated stat'), undo)
+        }
       }
       onClose()
     })())

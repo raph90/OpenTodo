@@ -8,9 +8,10 @@ function tangent(slope: number, neighbor: number | undefined): number {
   return Math.sign(slope) * Math.min(Math.abs(slope), Math.abs(neighbor))
 }
 
-export function goalChartPath(points: readonly Point[]): string {
+export function goalChartPath(points: readonly Point[], gapBefore?: (index: number) => boolean): string {
   if (!points.length) return ''
   const slopes = points.slice(1).map(([x, y], i) => {
+    if (gapBefore?.(i + 1)) return undefined
     const [prevX, prevY] = points[i]
     return x > prevX ? (y - prevY) / (x - prevX) : undefined
   })
@@ -21,7 +22,9 @@ export function goalChartPath(points: readonly Point[]): string {
     const slope = slopes[i]
     const before = slopes[i - 1]
     const after = slopes[i + 1]
-    if (slope === undefined || (before === undefined && after === undefined)) {
+    if (gapBefore?.(i + 1)) {
+      path += ` M${x1},${y1}`
+    } else if (slope === undefined || (before === undefined && after === undefined)) {
       path += ` L${x1},${y1}`
     } else {
       const dx = (x1 - x0) / 3

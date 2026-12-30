@@ -2,10 +2,68 @@ package stats
 
 import (
 	"encoding/json"
+	"fmt"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"math"
+	"os"
 	"testing"
 )
+
+func TestRollingActivity(t *testing.T) {
+	raw, err := os.ReadFile("../../web/src/lib/rollingActivity.vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors []struct {
+		Name, Period  string
+		Days, Count   int
+		Zero, Hundred float64
+		Amounts       []float64
+		Confirmed     []bool
+		Value, Level  *float64
+		WeeklyChange  *float64
+	}
+	if err := json.Unmarshal(raw, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vectors {
+		t.Run(v.Name, func(t *testing.T) {
+			amounts := map[string]float64{}
+			var confirmed map[string]bool
+			if v.Confirmed != nil {
+				confirmed = map[string]bool{}
+			}
+			var today string
+			for i, n := range v.Amounts {
+				today = fmt.Sprintf("2026-01-%02d", i+1)
+				if n != 0 {
+					amounts[today] = n
+				}
+				if confirmed != nil {
+					confirmed[today] = v.Confirmed[i]
+				}
+			}
+			s := opsync.Entity{"window_days": opsync.JSONOf(v.Days), "rate_period": opsync.JSONOf(v.Period), "zero": opsync.JSONOf(v.Zero), "hundred": opsync.JSONOf(v.Hundred)}
+			days, count := RollingLevels(s, amounts, confirmed, "2026-01-01", today)
+			if v.WeeklyChange != nil && MeasuredSummary(s, days, 1, today).Change != *v.WeeklyChange {
+				t.Fatal("unexpected change after gap")
+			}
+			if count != v.Count {
+				t.Fatal(count)
+			}
+			if v.Value == nil {
+				if len(days) > 0 && days[len(days)-1].Date == today {
+					t.Fatal(days)
+				}
+				return
+			}
+			last := days[len(days)-1]
+			if last.Date != today || last.Value != *v.Value || last.Level.Level != *v.Level {
+				t.Fatal(last)
+			}
+		})
+	}
+}
 
 type measuredCase struct {
 	Name, Today, Read, Fade, Event string

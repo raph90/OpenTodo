@@ -1241,6 +1241,12 @@
       "Stat": {
         "description": "stat: something to maintain, a level from 0 to 100 (OpenSpec change stats, D1), moved by effects and drifting back to its baseline. Levels are computed, never stored. Personal scope, unique id on the server.",
         "properties": {
+          "activity_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "band_bad": {
             "description": "Where Bad, OK, Good and Excellent start.",
             "type": "number"
@@ -1258,6 +1264,12 @@
             "type": "number"
           },
           "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "confirmation_habit_id": {
             "type": [
               "string",
               "null"
@@ -1315,11 +1327,17 @@
           "position": {
             "type": "number"
           },
+          "rate_period": {
+            "type": "string"
+          },
           "read": {
             "type": "string"
           },
           "title": {
             "type": "string"
+          },
+          "window_days": {
+            "type": "number"
           },
           "zero": {
             "type": [
@@ -1998,6 +2016,7 @@
                       }
                     }
                   ],
+                  "sections": [],
                   "server_time": "2026-11-17T09:00:00Z",
                   "timezone": "",
                   "today": "2026-11-17"
@@ -51009,6 +51028,12 @@
               },
               "schema": {
                 "properties": {
+                  "activity_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "band_bad": {
                     "type": "number"
                   },
@@ -51025,6 +51050,12 @@
                     "type": "number"
                   },
                   "color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "confirmation_habit_id": {
                     "type": [
                       "string",
                       "null"
@@ -51075,11 +51106,17 @@
                   "position": {
                     "type": "number"
                   },
+                  "rate_period": {
+                    "type": "string"
+                  },
                   "read": {
                     "type": "string"
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "window_days": {
+                    "type": "number"
                   },
                   "zero": {
                     "type": [
@@ -51276,12 +51313,14 @@
           "content": {
             "application/json": {
               "example": {
+                "activity_id": "00000000-0000-4000-8000-000000000001",
                 "band_bad": 1,
                 "band_excellent": 1,
                 "band_good": 1,
                 "band_ok": 1,
                 "baseline": 1,
                 "color": "#3b82f6",
+                "confirmation_habit_id": "00000000-0000-4000-8000-000000000001",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
                 "fade": "example",
@@ -51292,12 +51331,20 @@
                 "lasts": "example",
                 "measure_id": "00000000-0000-4000-8000-000000000001",
                 "position": 1,
+                "rate_period": "example",
                 "read": "example",
                 "title": "Buy paint for the fence",
+                "window_days": 1,
                 "zero": 1
               },
               "schema": {
                 "properties": {
+                  "activity_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "band_bad": {
                     "type": "number"
                   },
@@ -51314,6 +51361,12 @@
                     "type": "number"
                   },
                   "color": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "confirmation_habit_id": {
                     "type": [
                       "string",
                       "null"
@@ -51364,11 +51417,17 @@
                   "position": {
                     "type": "number"
                   },
+                  "rate_period": {
+                    "type": "string"
+                  },
                   "read": {
                     "type": "string"
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "window_days": {
+                    "type": "number"
                   },
                   "zero": {
                     "type": [
@@ -51388,12 +51447,14 @@
             "content": {
               "application/json": {
                 "example": {
+                  "activity_id": "00000000-0000-4000-8000-000000000001",
                   "band_bad": 1,
                   "band_excellent": 1,
                   "band_good": 1,
                   "band_ok": 1,
                   "baseline": 1,
                   "color": "#3b82f6",
+                  "confirmation_habit_id": "00000000-0000-4000-8000-000000000001",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "fade": "example",
@@ -51405,8 +51466,10 @@
                   "lasts": "example",
                   "measure_id": "00000000-0000-4000-8000-000000000001",
                   "position": 1,
+                  "rate_period": "example",
                   "read": "example",
                   "title": "Buy paint for the fence",
+                  "window_days": 1,
                   "zero": 1
                 },
                 "schema": {
@@ -63761,7 +63824,7 @@
       "name": "Speech to text"
     },
     {
-      "description": "A stat (OpenSpec `stats`, see [the guide](https://open-todo.app/docs/stats/)) is a score from 0 to 100 for an area of your life that your actions move: activities, habits, tasks, labels, projects and measures add or take away points through effects, and the score fades back to its resting level. The routes are reads in the shapes of the MCP tools `list_stats` and `stat_summary`, worked out as every device does: a stat is `{id, untrusted_text: {title}, kind, level, band, change, sparkline}` (`band` is `very_bad`, `bad`, `ok`, `good` or `excellent`), and one stat's summary adds `effects` (`{id, source_kind, source_id, trigger, points, threshold?, cap?, untrusted_text: {source}}`), `moved` (each day of the period with points, newest first: `{date, parts: [{effect_id, points, count}], total}`), `drift`, `baseline`, `lasts` and `bands`. Stats and their effects are made and edited in the app.",
+      "description": "For a measured stat with `read: \"activity\"`, `value` is the daily or weekly rate (`rate_period`) over `window_days`, independent of the chart period. `included_days` counts days used. A linked `confirmation_habit_id` limits the calculation to fully confirmed days, including days with zero consumption. Without any included day, `value`, `level` and `band` are null. `activity_id`, `zero` and `hundred` identify the source and scale.",
       "externalDocs": {
         "url": "https://open-todo.app/docs/api/#stats"
       },

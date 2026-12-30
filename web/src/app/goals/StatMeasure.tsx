@@ -1,5 +1,6 @@
+import { isListedActivity } from '../../lib/activities'
 import { HABIT_NUMBER_WEEKS, habitNumberMeasure, habitRef, numbersOf, parseHabitRef } from '../../lib/habitNumbers'
-import { isOpenHabit } from '../../lib/habits'
+import { isAvoidHabit, isOpenHabit } from '../../lib/habits'
 import { currentLocale, t } from '../../lib/i18n'
 import { parseMeasure, shownAs } from '../../lib/measures'
 import type { Stat } from '../../lib/types'
@@ -8,6 +9,10 @@ import { habitNumberTitle } from './MeasuresTab'
 import type { EffectSources } from './StatEffectsEditor'
 
 export function measureInfo(id: string, sources?: EffectSources) {
+  if (id.startsWith('activity:')) {
+    const task = sources?.tasks.find((x) => x.id === id.slice(9) && isListedActivity(x))
+    return task && { title: task.title, unit: task.habit_unit ?? '', format: 'number', places: 2, latest: true } as const
+  }
   const ref = parseHabitRef(id)
   const task = sources?.tasks.find((h) => h.id === ref?.seriesId)
   if (ref && task) return { ...habitNumberMeasure(task, ref), title: habitNumberTitle(task.title, ref.number, ref.weeks), latest: true }
@@ -17,7 +22,8 @@ export function measureInfo(id: string, sources?: EffectSources) {
 
 const field = (x?: number | null) => x == null ? '' : new Intl.NumberFormat(currentLocale(), { useGrouping: false, maximumFractionDigits: 16 }).format(x)
 export function draftMeasure(s?: Stat | null) {
-  return { id: s?.measure_id ?? '', read: s?.read || 'estimate', fade: s?.fade || 'normal', zero: field(s?.zero), hundred: field(s?.hundred), floor: field(s?.floor) }
+  return { id: s?.activity_id ? `activity:${s.activity_id}` : s?.measure_id ?? '', read: s?.read || 'estimate', fade: s?.fade || 'normal', zero: field(s?.zero), hundred: field(s?.hundred), floor: field(s?.floor),
+    days: String(s?.window_days ?? 14), period: s?.rate_period ?? 'day', habit: s?.confirmation_habit_id ?? '' }
 }
 type Draft = ReturnType<typeof draftMeasure>
 
@@ -29,7 +35,13 @@ export function measuredInput(d: Draft, sources?: EffectSources) {
   const estimate = !m.latest && d.read === 'estimate'
   const floor = estimate ? parse(d.floor) : null
   if (zero === null || hundred === null || (estimate && d.floor.trim() && floor === null)) return null
-  return { measure_id: d.id, zero, hundred, floor, read: d.read, fade: d.fade }
+  if (d.id.startsWith('activity:')) {
+    const days = Number(d.days)
+    if (!Number.isInteger(days) || days < 1 || days > 3640 || zero === hundred) return null
+    if (d.habit && !sources?.tasks.some((h) => h.id === d.habit && isOpenHabit(h) && !isAvoidHabit(h))) return null
+    return { measure_id: null, activity_id: d.id.slice(9), zero, hundred, floor: null, window_days: days, rate_period: d.period, confirmation_habit_id: d.habit || null }
+  }
+  return { measure_id: d.id, activity_id: null, confirmation_habit_id: null, zero, hundred, floor, read: d.read, fade: d.fade }
 }
 
 export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSources; draft: Draft; set: (d: Draft) => void }) {
@@ -40,6 +52,9 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
       <Select data-stat-measure value={d.id} onChange={(e) => set({ ...draftMeasure(), id: e.target.value })}>
         <option value="">{t('Choose a measure')}</option>
         {sources?.measures.filter((x) => !x.deleted_at).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+        <optgroup label={t('Activities')}>
+          {sources?.tasks.filter(isListedActivity).map((x) => <option key={x.id} value={`activity:${x.id}`}>{x.title}</option>)}
+        </optgroup>
         {sources?.tasks.filter(isOpenHabit).map((h) => <optgroup key={h.id} label={h.title}>
           {numbersOf(h).flatMap((n) => n === 'rate' || n === 'amount'
             ? HABIT_NUMBER_WEEKS.map((w) => <option key={n+w} value={habitRef(h.id,n,w)}>{habitNumberTitle(h.title,n,w)}</option>)
@@ -47,6 +62,18 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
         </optgroup>)}
       </Select>
     </Field>
+    {d.id.startsWith('activity:') && <>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('Last days')}><Input type="number" min={1} max={3640} required value={d.days} onChange={(e) => set({ ...d, days: e.target.value })} /></Field>
+        <Field label={t('Average per')}><Select data-stat-rate value={d.period} onChange={(e) => set({ ...d, period: e.target.value })}>
+          <option value="day">{t('Day')}</option><option value="week">{t('Week')}</option>
+        </Select></Field>
+      </div>
+      <Field label={t('Confirm days with')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
+        <option value="">{t('No habit')}</option>
+        {sources?.tasks.filter((h) => isOpenHabit(h) && !isAvoidHabit(h)).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
+      </Select></Field>
+    </>}
     {m && !m.latest && <Field label={t('Read')}>
       <Select value={d.read} onChange={(e) => set({ ...d, read: e.target.value })}>
         <option value="estimate">{t('Estimate')}</option><option value="average">{t('7-day average')}</option>

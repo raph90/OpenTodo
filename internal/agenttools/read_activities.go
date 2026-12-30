@@ -160,7 +160,17 @@ func (r *Registry) listActivities(ctx context.Context, userID string, a args) (m
 	for _, t := range d.activities() {
 		list = append(list, d.view(t, today))
 	}
-	out := map[string]any{"activities": list, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}
+	sections, err := r.list(ctx, userID, "tracker_section", false)
+	if err != nil {
+		return nil, err
+	}
+	groups := []map[string]any{}
+	for _, section := range sections {
+		if activitySection(section) {
+			groups = append(groups, map[string]any{"id": section.String("id"), "kind": "tracker_section", "untrusted_text": map[string]any{"name": habits.Display(section, "name")}})
+		}
+	}
+	out := map[string]any{"activities": list, "sections": groups, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}
 	if len(list) > MaxItems {
 		out["activities"], out["truncated"] = list[:MaxItems], true
 	}

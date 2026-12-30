@@ -346,12 +346,14 @@
       "title"
     ],
     "stat": [
+      "activity_id",
       "band_bad",
       "band_excellent",
       "band_good",
       "band_ok",
       "baseline",
       "color",
+      "confirmation_habit_id",
       "created_at",
       "deleted_at",
       "fade",
@@ -362,8 +364,10 @@
       "lasts",
       "measure_id",
       "position",
+      "rate_period",
       "read",
       "title",
+      "window_days",
       "zero"
     ],
     "task": [
