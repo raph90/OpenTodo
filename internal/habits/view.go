@@ -306,7 +306,9 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		return nil, ErrInvalidState
 	}
 	due := dueDate(row)
-	if !avoid && due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear {
+	// A planned day already logged is edited as a recorded day below, not acted on again
+	// through the current occurrence, which would log the first later day (goal-plan-check-ins).
+	if !avoid && due != "" && (date == due || (!linked && date == today && due < today)) && state != LogClear && !plannedLogged(id, tasks, date) {
 		// An overdue habit's own day is acted on as on that day, so the series moves to
 		// its next day without a record and never passes today unrecorded
 		// (overdue-habit-past-days); a target habit's series keeps the planner's today.
@@ -316,7 +318,7 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 				at = date
 			}
 		}
-		return planCurrent(id, row, tasks, state, note, now, at)
+		return planCurrent(id, row, tasks, plannedOpen(id, tasks, date), state, note, now, at)
 	}
 	extra := date == today && (date < due || linked) && (state == LogDone || state == LogTiny)
 	if !extra {
@@ -364,12 +366,37 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 
 // planCurrent acts on the current occurrence: complete (done or tiny) or skip,
 // moving the series, through the planner every writer shares (opsync.PlanActOn).
-func planCurrent(id string, row opsync.Entity, tasks []opsync.Entity, state, note string, now int64, today string) ([]Write, error) {
+// plannedOpen is date when that day's check-in is open and on a goal's plan, else "": the
+// series' current occurrence skips every day that has a record, so logging the day through
+// it would write the first later day without one (goal-plan-check-ins).
+func plannedOpen(id string, tasks []opsync.Entity, date string) string {
+	rid := opsync.OccurrenceID(id, date)
+	for _, t := range tasks {
+		if t.String("id") == rid && !t.Deleted() && opsync.IsNull(t["completed_at"]) && t.String("plan_goal_id") != "" {
+			return date
+		}
+	}
+	return ""
+}
+
+// plannedLogged reports whether that day's check-in is on a goal's plan and already logged.
+func plannedLogged(id string, tasks []opsync.Entity, date string) bool {
+	rid := opsync.OccurrenceID(id, date)
+	for _, t := range tasks {
+		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && t.String("plan_goal_id") != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// planCurrent acts on the series' current occurrence, or on `date` (an open planned check-in) when given.
+func planCurrent(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string) ([]Write, error) {
 	kind := "complete"
 	if state == LogSkipped || state == LogFailed {
 		kind = "skip"
 	}
-	plan, err := opsync.PlanActOn(id, row, "", opsync.OccurrenceAction{Kind: kind, Failed: state == LogFailed}, tasks, now, today)
+	plan, err := opsync.PlanActOn(id, row, date, opsync.OccurrenceAction{Kind: kind, Failed: state == LogFailed}, tasks, now, today)
 	if errors.Is(err, opsync.ErrNotRecurring) || errors.Is(err, opsync.ErrNotAnOccurrence) {
 		return nil, ErrNotADay
 	}

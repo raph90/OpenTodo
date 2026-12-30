@@ -10,7 +10,7 @@ import { habitCheckDay } from '../../lib/habitDay'
 import { measureUnit, pieceFor } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { TaskNotes } from '../task-detail/TaskDetail'
-import { useLiveTasks } from '../../lib/liveTasks'
+import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { occurrenceId } from '../../lib/ids'
 import { Button, Dialog, Field, Input } from '../../ui'
 import { showUndoToast } from '../bulk/toastStore'
@@ -30,7 +30,8 @@ export function DayNoteHost() {
 }
 
 export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, source, onClose }: DayNoteTarget & { onClose: () => void }) {
-  const tasks = useLiveTasks()
+  // Every workspace's: a goal's plan shows check-ins of habits in other workspaces too (PR 192 review).
+  const tasks = useTasksOfEveryWorkspace()
   const today = useToday()
   const series = tasks?.find((x) => x.id === seriesId)
   if (!tasks || !series) return null

@@ -161,3 +161,41 @@ describe('shared series fixture', () => {
     for (const k of c.expect.record_absent ?? []) expect(Object.keys(recordChanges[0].patch)).not.toContain(k)
   })
 })
+
+// PR 193 review: a planned check-in on a habit that ends that day, with no free day left, is still logged.
+describe('planActOn on an ended series', () => {
+  it('completes the planned record in place', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    const plan = planActOn(series, today, { kind: 'complete' }, [series, record], NOW, today)
+    expect(plan?.existed).toBe(true)
+    expect(plan?.changes[0]).toMatchObject({ entityId: record.id, patch: { completed_at: NOW } })
+  })
+})
+
+// PR 193 review: an undated check-in (checkIn, skipToday) on a habit ending today acts on today's planned record.
+describe('planActOn without a date on an ended series', () => {
+  it('completes and skips today\'s planned record', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    for (const action of [{ kind: 'complete' }, { kind: 'skip' }] as OccurrenceAction[]) {
+      const plan = planActOn(series, null, action, [series, record], NOW, today)
+      expect(plan?.recordId).toBe(record.id)
+      expect(plan?.existed).toBe(true)
+    }
+  })
+})
+
+// PR 192 review: repair leaves a series open while its last day is an open planned check-in.
+describe('planRepair with an open planned check-in on the last day', () => {
+  it('keeps the series open until the check-in is answered', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    const patch = (r: Task) => planRepair(series, [series, r], today, NOW)[0]?.patch as Record<string, unknown> | undefined
+    expect(patch(record)?.completed_at).toBeUndefined()
+    expect(patch({ ...record, completed_at: NOW } as Task)?.completed_at).toBe(NOW)
+  })
+})

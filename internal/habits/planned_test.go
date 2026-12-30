@@ -1,0 +1,112 @@
+package habits
+
+import (
+	"maps"
+	"testing"
+
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// goal-plan-check-ins: today's open check-in record (planned on a goal) and later open ones
+// already written; logging today writes today's record, not the first later day without one.
+func TestPlanLogTodayWithLaterOpenRecords(t *testing.T) {
+	const today = "2026-10-15"
+	for _, later := range []map[string]string{
+		{today: "open"},
+		{today: "open", "2026-10-16": "open"},
+		{today: "open", "2026-10-16": "open", "2026-10-17": "open"},
+	} {
+		for _, state := range []string{LogFailed, LogSkipped, LogDone} {
+			tasks := rows("every day", today, later, nil)
+			for _, r := range tasks[1:] {
+				r["plan_goal_id"] = opsync.JSONOf("goal")
+			}
+			ws, err := PlanLog(series, tasks[0], tasks, today, state, "", 1000, today)
+			if err != nil {
+				t.Fatalf("%d open, %s: %v", len(later), state, err)
+			}
+			var hit bool
+			for _, w := range ws {
+				if w.ID == opsync.OccurrenceID(series, today) {
+					hit = true
+				} else if w.ID != series {
+					t.Errorf("%d open, %s: wrote another record %s (%s)", len(later), state, w.ID, opsync.Entity(w.Patch).String("occurrence_date"))
+				}
+			}
+			if !hit {
+				t.Errorf("%d open, %s: today's record not written: %+v", len(later), state, ws)
+			}
+		}
+	}
+}
+
+// applyWrites applies a plan's task writes to the rows, as the server's ops would.
+func applyWrites(tasks []opsync.Entity, ws []Write) []opsync.Entity {
+	byID := map[string]opsync.Entity{}
+	for _, r := range tasks {
+		byID[r.String("id")] = r
+	}
+	for _, w := range ws {
+		if w.Entity != "" && w.Entity != "task" {
+			continue
+		}
+		r, ok := byID[w.ID]
+		if !ok {
+			r = opsync.Entity{"id": opsync.JSONOf(w.ID)}
+			byID[w.ID] = r
+			tasks = append(tasks, r)
+		}
+		maps.Copy(r, w.Patch)
+	}
+	return tasks
+}
+
+// PR 192 review: logging an already-recorded planned day again (Failed, then Done)
+// rewrites that day's record, never a later day's.
+func TestPlanLogTodayTwiceWithLaterOpenRecords(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day", today, map[string]string{today: "open", "2026-10-16": "open"}, nil)
+	for _, r := range tasks[1:] {
+		r["plan_goal_id"] = opsync.JSONOf("goal")
+	}
+	for _, state := range []string{LogFailed, LogDone, LogSkipped} {
+		ws, err := PlanLog(series, tasks[0], tasks, today, state, "", 1000, today)
+		if err != nil {
+			t.Fatalf("%s: %v", state, err)
+		}
+		for _, w := range ws {
+			if w.ID != series && w.ID != opsync.OccurrenceID(series, today) {
+				t.Fatalf("%s: wrote another day's record %s", state, w.ID)
+			}
+		}
+		tasks = applyWrites(tasks, ws)
+	}
+	for _, r := range tasks {
+		if r.String("id") == opsync.OccurrenceID(series, today) {
+			if opsync.IsNull(r["completed_at"]) || string(r["skipped"]) != "true" {
+				t.Errorf("today's record after Failed, Done, Skipped: %v", r)
+			}
+		}
+		if r.String("id") == opsync.OccurrenceID(series, "2026-10-16") && !opsync.IsNull(r["completed_at"]) {
+			t.Errorf("tomorrow's record was completed: %v", r)
+		}
+	}
+}
+
+// PR 193 review: a planned check-in is logged even when its series has no free day left
+// (a habit that ends today, moved past its end by the plan).
+func TestPlanLogOnEndedSeries(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day until 2026-10-15", today, map[string]string{today: "open"}, nil)
+	tasks[1]["plan_goal_id"] = opsync.JSONOf("goal")
+	ws, err := PlanLog(series, tasks[0], tasks, today, LogDone, "", 1000, today)
+	if err != nil {
+		t.Fatalf("PlanLog: %v", err)
+	}
+	tasks = applyWrites(tasks, ws)
+	for _, r := range tasks {
+		if r.String("id") == opsync.OccurrenceID(series, today) && opsync.IsNull(r["completed_at"]) {
+			t.Errorf("today's planned record is still open: %v", r)
+		}
+	}
+}

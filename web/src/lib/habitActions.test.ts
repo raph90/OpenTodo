@@ -12,11 +12,11 @@ import { instanceId } from './habitInstances'
 import { instanceReminderId, planTimesReminders } from './habitTimes'
 import { db, useDatabase } from './db'
 import { runFilter } from './filter/evaluate'
-import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput } from './habitActions'
+import { changeAmount, checkIn, createHabit, graduate, makeHabit, planGraduate, planMakeHabit, resume, setPastDay, uncheckToday, type HabitInput, dayChoiceExtras, reopenDayExtras } from './habitActions'
 import { planLog, planPastDay } from './habitLog'
 import { checkStateOf } from '../app/habits/HabitRow'
 import { targetThread } from './habitTargets'
-import { editableDay, habitDays, habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid } from './habits'
+import { editableDay, habitDays, habitsChoice, habitsEnabled, habitStats, isGraduated, keptDays, monthGrid, recordsByDate } from './habits'
 import { occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import { occurrencesInRange } from './occurrences'
@@ -718,4 +718,83 @@ describe('checking in again (#3177)', () => {
     await checkIn(id, false, { today: TODAY })
     expect(await future(id)).toEqual([])
   })
+})
+
+// PR 192 review: reopening a planned check-in takes back the displayed day's instances, not the occurrence key's.
+it('reopenDayExtras clears the displayed day\'s instances, not the stored date\'s', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 14, 12)
+  const day = '2026-10-14'
+  const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  await mutateMany(planTimesReminders(id, due, times, 0, [], now))
+  for (const today of [day, due.date]) await checkInInstance(id, '19:00', false, { today, now })
+  const changes = await reopenDayExtras(id, due.date, now + 1)
+  const cleared = changes.filter((c) => c.entity === 'habit_instance').map((c) => c.entityId)
+  expect(cleared).toEqual([instanceId(id, day, '19:00')])
+})
+
+// PR 193 review: Done on an open planned record moved to another time sets the instances of the day it now stands on.
+it('dayChoiceExtras follows an open record moved across midnight', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 14, 12)
+  const due = { date: '2026-10-15', time: '01:00', tz: 'UTC' }
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, due.date), series_id: id, occurrence_date: due.date, due: { ...due, time: '12:00' }, habit: false, recurrence: null, completed_at: null })
+  const changes = await dayChoiceExtras(id, due.date, 'done', now)
+  const days = new Set(changes.filter((c) => c.entity === 'habit_instance').map((c) => (c.patch as { date?: string }).date))
+  expect([...days]).toEqual([due.date])
+})
+
+// PR 193 review: a date-only check-in moved to another date in Calendar still stands on its
+// occurrence key in the habit's days, so a whole-day choice acts on that day's instances only.
+it('dayChoiceExtras keeps a record moved to another date on its occurrence key', async () => {
+  const now = Date.UTC(2026, 9, 14, 12)
+  const key = '2026-10-14'
+  const moved = '2026-10-15'
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', key)
+  await updateTask(id, { due: { date: key }, habit_times: times })
+  for (const today of [key, moved]) await checkInInstance(id, '19:00', false, { today, now })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, key), series_id: id, occurrence_date: key, due: { date: moved }, habit: false, recurrence: null, completed_at: null })
+  // The habit's days show the record on its key.
+  const rows = await db.tasks.toArray()
+  expect(recordsByDate(id, rows).get(key)).toBe('open')
+  const days = async (choice: 'done' | 'clear') => new Set((await dayChoiceExtras(id, key, choice, now + 1))
+    .filter((c) => c.entity === 'habit_instance').map((c) => c.entityId))
+  const done = await days('done')
+  expect([...done].every((x) => times.some((tm) => x === instanceId(id, key, tm)))).toBe(true)
+  const cleared = await days('clear')
+  expect(cleared.has(instanceId(id, key, '19:00'))).toBe(true)
+  expect(cleared.has(instanceId(id, moved, '19:00'))).toBe(false)
+})
+
+// PR 193 review: after "This and following" from a day, a record of that day still owned by the
+// original series is cleared on the day its own series shows it, not the replacement's.
+it('reopenDayExtras resolves a record against its own series after a split', async () => {
+  vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+  refreshViewerZone()
+  const now = Date.UTC(2026, 9, 13, 12)
+  const key = '2026-10-15'
+  const times = ['19:00', '21:00']
+  const due = { date: '2026-10-13', time: '01:00', tz: 'UTC' }
+  const id = await habit('Read', 'every day', due.date)
+  await updateTask(id, { due, habit_times: times })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, key), series_id: id, occurrence_date: key, due: { ...due, date: key }, habit: false, recurrence: null, completed_at: now, plan_goal_id: 'goal' })
+  for (const today of ['2026-10-14', key]) await checkInInstance(id, '19:00', false, { today, now })
+  const { splitFromOccurrence } = await import('./seriesSplitActions')
+  const split = await splitFromOccurrence(id, key, { due: { ...due, date: key, time: '12:00' } }, { now, today: due.date })
+  expect(split).not.toBeNull()
+  expect((await db.tasks.get(occurrenceId(id, key)))?.series_id).toBe(id)
+  const cleared = (await reopenDayExtras(id, key, now + 1)).filter((c) => c.entity === 'habit_instance').map((c) => c.entityId)
+  expect(cleared).toEqual([instanceId(id, '2026-10-14', '19:00')])
 })

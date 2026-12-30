@@ -10,6 +10,7 @@ import type { Change } from './ops'
 import { canonicalOf, type Rule } from './recurrence'
 import {
   currentOccurrence, isRecordOf, moveDates, pieceRule, planCompletion, planSkip, occurrenceFields, recordsOf, seriesBudget, seriesRule, standOn,
+  recordDate,
 } from './recurring'
 import { relativeFireAt } from './reminderTime'
 import type { Due, Reminder, Task } from './types'
@@ -83,16 +84,18 @@ export function planActOn(
   if (!rule) return null
   const list = [...tasks]
   const current = currentOccurrence(series, rule, list, today)
-  if (current === null) return null
-  // Today's open check-in on a goal's plan is the one an undated check-in or skip means (fork change goal-plans D2).
-  const plannedToday = list.some((t) => t.id === occurrenceId(series.id, today) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && isRecordOf(series.id, t))
-  const on = date ?? (plannedToday && today < current && (action.kind === 'complete' || action.kind === 'skip') ? today : current)
+  // Today's open check-in on a goal's plan is the one an undated check-in or skip means (fork change goal-plans D2),
+  // also where the series has no free day left (PR 193 review).
+  const plannedToday = (action.kind === 'complete' || action.kind === 'skip')
+    && list.some((t) => t.id === occurrenceId(series.id, today) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && isRecordOf(series.id, t))
+  if (current === null && date === null && !plannedToday) return null
+  const on = date ?? (plannedToday && (current === null || today < current) ? today : current!)
   const recordId = occurrenceId(series.id, on)
   const existing = list.find((t) => t.id === recordId && !t.deleted_at && isRecordOf(series.id, t))
   // An open check-in on a goal's plan is its own day, even where it moved the series past it (fork change goal-plans D2).
   const planned = !!existing && !existing.completed_at && !!existing.plan_goal_id
-  if (!planned && !isActionable(series, rule, on, list, today)) return null
-  const at = standOn(series, current, today)
+  if (!planned && (current === null || !isActionable(series, rule, on, list, today))) return null
+  const at = standOn(series, current ?? on, today)
   const base = occurrenceFields(at, on, now, today)
   // A removed record of that day that was on a goal's plan comes back off it (an undone plan leaves its tag).
   if (list.some((t) => t.id === recordId && t.deleted_at && t.plan_goal_id)) { base.plan_goal_id = null; base.plan_goal_ids = [] }
@@ -202,10 +205,14 @@ export function planRepair(series: Task, tasks: Iterable<Task>, today: string, n
   const b = seriesBudget(series, list, undefined, today)
   const patch: Record<string, unknown> = {}
   if (b.end && (!rule.until || rule.until > b.end)) patch.recurrence = canonicalOf({ ...rule, until: b.end, count: 0 })
-  if (b.end && date > b.end) patch.completed_at = now
+  // An open planned check-in from today on keeps the series open, so it can still be
+  // logged; repair completes the series once it is answered (PR 192 review; Go plannedAhead).
+  const held = list.some((t) => isRecordOf(series.id, t) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && (recordDate(t) ?? '') >= today)
+  if (b.end && date > b.end) { if (!held) patch.completed_at = now }
   else if (b.except.has(date)) {
     const next = currentOccurrence(series, rule, list, today)
-    Object.assign(patch, next === null ? { completed_at: now } : moveDates(series, next, today))
+    if (next !== null) Object.assign(patch, moveDates(series, next, today))
+    else if (!held) patch.completed_at = now
   }
   return Object.keys(patch).length ? [{ entity: 'task', entityId: series.id, patch }] : []
 }
