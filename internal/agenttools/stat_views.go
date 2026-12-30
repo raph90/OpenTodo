@@ -3,6 +3,7 @@ package agenttools
 import (
 	"cmp"
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/measures"
 	"github.com/OpenTodoApp/opentodo/internal/stats"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
@@ -51,6 +52,10 @@ func (d *statData) evaluate(s opsync.Entity, weeks int) *statResult {
 }
 
 func (d *statData) measured(s opsync.Entity, weeks int, v *statResult) {
+	if id := s.String("activity_id"); id != "" {
+		d.activityRate(s, id, weeks, v)
+		return
+	}
 	id := s.String("measure_id")
 	md := d.md
 	kind, unit, read := "", "", "latest"
@@ -97,6 +102,50 @@ func (d *statData) measured(s opsync.Entity, weeks int, v *statResult) {
 	v.attribution = stats.Breakdown(v.sum.Change, []stats.Contribution{{Kind: "measure", Source: id, Stat: s.String("id"), Count: 1, Points: v.sum.Change}}, 0)
 }
 
+func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statResult) {
+	span := 14
+	if !opsync.IsNull(s["window_days"]) {
+		span = int(s.Number("window_days"))
+	}
+	hid := s.String("confirmation_habit_id")
+	v.extra = map[string]any{"read": "activity", "window_days": span, "rate_period": cmp.Or(s.String("rate_period"), "day"), "zero": s.Number("zero"), "hundred": s.Number("hundred"), "included_days": 0, "value": nil}
+	snap := d.md.snap
+	a := snap.task(id)
+	if a == nil || !snap.visible(a, true) || !habits.IsOpenActivity(a) || s.String("measure_id") != "" || span < 1 {
+		return
+	}
+	v.extra["activity_id"], v.extra["unit"] = id, habitText(a, "habit_unit")
+	start := habits.AddDays(d.today, -84)
+	if ms := s.Number("created_at"); ms > 0 {
+		start = min(start, d.data.DayOf(ms))
+	}
+	from := habits.AddDays(start, 1-min(span, 3640))
+	var confirmed map[string]bool
+	if hid != "" {
+		h := snap.task(hid)
+		if h == nil || !snap.visible(h, true) || !habits.IsHabit(h) || !opsync.IsNull(h["completed_at"]) {
+			return
+		}
+		v.extra["confirmation_habit_id"] = hid
+		confirmed = map[string]bool{}
+		for _, c := range habits.DaysWith(hid, h, d.data.Tasks, from, d.today, d.today, d.md.opts) {
+			if c.State == habits.Done {
+				confirmed[c.Date] = true
+			}
+		}
+	}
+	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, d.data.Tallies), confirmed, from, d.today)
+	for _, day := range days {
+		v.levels = append(v.levels, day.Level)
+	}
+	if count == 0 {
+		return
+	}
+	v.sum = stats.MeasuredSummary(s, days, weeks, d.today)
+	v.extra["included_days"], v.extra["value"] = count, days[len(days)-1].Value
+	v.attribution = stats.Breakdown(v.sum.Change, []stats.Contribution{{Kind: "activity", Source: id, Stat: s.String("id"), Count: float64(count), Points: v.sum.Change}}, 0)
+}
+
 func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 	var links []opsync.Entity
 	var total float64
@@ -125,7 +174,7 @@ func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 	}
 	v.extra["members"] = rows
 	v.levels = stats.CompositeLevels(members)
-	if len(v.levels) == 0 {
+	if len(v.levels) == 0 || v.levels[len(v.levels)-1].Date != d.today {
 		return
 	}
 	v.sum = stats.Summarize(s, v.levels, nil, weeks, d.today)

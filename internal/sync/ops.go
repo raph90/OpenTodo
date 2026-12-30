@@ -1424,12 +1424,16 @@ var Schema = map[string]map[string]Field{
 		// reads (a measure id or a habit-number ref), how ("estimate" or
 		// "average"), how fast an estimate fades ("slow", "normal", "fast") and
 		// towards what floor, and the values at level 0 and 100.
-		"measure_id": {Kind: kNullableString, Default: `null`},
-		"read":       {Kind: kString, Default: `"estimate"`},
-		"fade":       {Kind: kString, Default: `"normal"`},
-		"floor":      {Kind: kNullableNumber, Default: `null`},
-		"zero":       {Kind: kNullableNumber, Default: `null`},
-		"hundred":    {Kind: kNullableNumber, Default: `null`},
+		"measure_id":            {Kind: kNullableString, Default: `null`},
+		"activity_id":           {Kind: kNullableString, Default: `null`},
+		"confirmation_habit_id": {Kind: kNullableString, Default: `null`},
+		"window_days":           {Kind: kNumber, Default: `14`},
+		"rate_period":           {Kind: kString, Default: `"day"`},
+		"read":                  {Kind: kString, Default: `"estimate"`},
+		"fade":                  {Kind: kString, Default: `"normal"`},
+		"floor":                 {Kind: kNullableNumber, Default: `null`},
+		"zero":                  {Kind: kNullableNumber, Default: `null`},
+		"hundred":               {Kind: kNullableNumber, Default: `null`},
 	},
 	// A personal snapshot. Its versioned tree is a single encrypted content field
 	// so concurrent writes cannot splice steps from different trees together.

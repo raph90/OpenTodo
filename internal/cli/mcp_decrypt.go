@@ -62,6 +62,9 @@ var contentArgs = map[string]struct {
 	// Activities (activities D7): a task whose unit is habit_unit. log_activity
 	// takes an id on an encrypted account, from list_activities.
 	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
+	"update_activity": {entity: "task", fields: []string{"title", "unit"}, as: map[string]string{"unit": "habit_unit"}},
+	"create_stat":     {entity: "stat", fields: []string{"title"}, create: true},
+	"update_stat":     {entity: "stat", fields: []string{"title"}},
 	"update_note":     {entity: "note", fields: []string{"title", "description"}},
 }
 

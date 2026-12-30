@@ -83,6 +83,23 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 	}
 }
 
+func TestRollingStatOfflineEdits(t *testing.T) {
+	s := newTestService(t)
+	mustApply(t, s, "u1", op("a", "stat", "s1", "kind", `"measured"`, 100, "phone"))
+	for field, want := range map[string]string{"activity_id": "null", "confirmation_habit_id": "null", "window_days": "14", "rate_period": `"day"`} {
+		if got := Schema["stat"][field].Default; got != want {
+			t.Errorf("%s defaults to %q, want %q", field, got, want)
+		}
+	}
+	mustApply(t, s, "u1", op("b", "stat", "s1", "activity_id", `"veg"`, 200, "phone"))
+	mustApply(t, s, "u1", op("c", "stat", "s1", "window_days", `28`, 400, "phone"))
+	mustApply(t, s, "u1", op("d", "stat", "s1", "confirmation_habit_id", `"done"`, 300, "laptop"))
+	e, err := s.Get(context.Background(), "u1", "stat", "s1")
+	if err != nil || string(e["activity_id"]) != `"veg"` || string(e["confirmation_habit_id"]) != `"done"` || string(e["window_days"]) != "28" {
+		t.Fatalf("merged stat: %s, %v", e, err)
+	}
+}
+
 func TestHabitMeasureLinksStayPersonal(t *testing.T) {
 	f := newSharing(t)
 	f.add("alice", "bob", "editor")

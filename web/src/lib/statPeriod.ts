@@ -138,7 +138,7 @@ function computeBreakdown(view: StatView, views: ReadonlyMap<string, StatView>, 
 
   if (stat.kind === 'measured') {
     const change = last - startLevel(view, views, range, end, path, memo)
-    const parts = change ? [{ kind: 'measure', source: stat.measure_id ?? '', stat: stat.id, count: 1, points: change }] : []
+    const parts = change ? [{ kind: stat.activity_id ? 'activity' : 'measure', source: stat.activity_id ?? stat.measure_id ?? '', stat: stat.id, count: 1, points: change }] : []
     return { ...breakdown(change, parts, 0), change }
   }
 

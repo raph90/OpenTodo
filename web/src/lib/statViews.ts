@@ -1,9 +1,11 @@
 // One calculation per live stat. Keep all dates until the period and member weights are known.
 import { addDaysISO } from './dateParts'
+import { dayTotals, isOpenActivity } from './activities'
+import { habitDays, isOpenHabit } from './habits'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
 import { breakdown, compositeLevels, membersOf, type Breakdown } from './statComposite'
 import { rangeBreakdown } from './statPeriod'
-import { bandOf, dailyPoints, holdDays, holdEffects, measureDayValues, measuredLevels, measuredSummary, readOf, statEffects, statLevels, statPoints, statSummary, type StatData, type StatLevel, type StatPart, type StatSummary, type MeasuredRead, type MeasuredSummary } from './statLevel'
+import { bandOf, dailyPoints, holdDays, holdEffects, measureDayValues, measuredLevels, measuredSummary, readOf, rollingLevels, statEffects, statLevels, statPoints, statSummary, type StatData, type StatLevel, type StatPart, type StatSummary, type MeasuredRead, type MeasuredSummary } from './statLevel'
 import type { Effect, Stat } from './types'
 
 export interface StatView {
@@ -12,7 +14,7 @@ export interface StatView {
   parts: Map<string, StatPart[]>
   summary: Omit<StatSummary, 'level' | 'band'> & Pick<MeasuredSummary, 'level' | 'band'>
   effects: Effect[]
-  measured?: MeasuredSummary & { read: MeasuredRead }
+  measured?: MeasuredSummary & { read: MeasuredRead | 'activity'; includedDays?: number }
   breakdown?: Breakdown
   /** A composite's member links that count in its levels: a synced cycle drops the edge back. */
   members?: Effect[]
@@ -25,6 +27,21 @@ export function byStatScore(a: StatView, b: StatView): number {
 }
 
 function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView {
+  if (stat.activity_id) {
+    const activity = data.tasks.find((t) => t.id === stat.activity_id && isOpenActivity(t))
+    const habit = data.tasks.find((t) => t.id === stat.confirmation_habit_id && isOpenHabit(t))
+    const start = stat.created_at ? data.dayOf(stat.created_at) : today
+    const history = addDaysISO(today, -84)
+    const from = addDaysISO(start < history ? start : history, 1 - Math.min(3640, stat.window_days ?? 14))
+    const confirmed = habit && new Set(habitDays(habit, data.tasks, from, today, today, { ...data.habitOpts, tallies: data.tallies })
+      .filter((d) => d.state === 'done').map((d) => d.date))
+    const { days, count } = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
+      ? rollingLevels(stat, dayTotals(activity.id, data.tallies), confirmed, from, today)
+      : { days: [], count: 0 }
+    const s = measuredSummary(stat, count ? days : [], weeks, today)
+    return { stat, levels: days, parts: new Map(), effects: [], summary: { ...s, moved: [] }, measured: { ...s, read: 'activity', includedDays: count },
+      breakdown: breakdown(s.change, count ? [{ kind: 'activity', source: stat.activity_id, stat: stat.id, count, points: s.change }] : [], 0) }
+  }
   const id = stat.measure_id ?? ''
   const ref = parseHabitRef(id)
   const m = data.measures.find((x) => x.id === id && !x.deleted_at)
@@ -45,10 +62,10 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
 function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatView | undefined, byEffect: ReadonlyMap<string, Effect>, today: string, weeks: number): StatView {
   const members = links.flatMap((e) => {
     const v = visit(e.source_id)
-    return v && v.summary.level !== null ? [{ weight: e.weight!, levels: v.levels, view: v, link: e }] : []
+    return v && v.levels.length ? [{ weight: e.weight!, levels: v.levels, view: v, link: e }] : []
   })
   const levels = compositeLevels(members)
-  const level = levels.at(-1)?.level ?? null
+  const level = levels.at(-1)?.date === today ? levels.at(-1)!.level : null
   const before = addDaysISO(today, -7 * weeks)
   // The change runs from the reading before the window, or the composite's first one.
   const start = levels.find((l) => l.date === before) ?? levels[0]

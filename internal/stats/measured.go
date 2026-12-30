@@ -70,6 +70,57 @@ type MeasuredDay struct {
 	Holders                 []string
 }
 
+// RollingLevels mirrors statLevel.ts. A nil confirmation map means no habit is linked.
+func RollingLevels(s opsync.Entity, amounts map[string]float64, confirmed map[string]bool, from, today string) ([]MeasuredDay, int) {
+	span := int(s.Number("window_days"))
+	if opsync.IsNull(s["window_days"]) {
+		span = 14
+	} else if span < 1 || float64(span) != s.Number("window_days") {
+		return nil, 0
+	}
+	zero, hundred := s.Number("zero"), s.Number("hundred")
+	if opsync.IsNull(s["zero"]) || opsync.IsNull(s["hundred"]) || zero == hundred || from == "" {
+		return nil, 0
+	}
+	included := func(date string) bool {
+		if confirmed != nil {
+			return confirmed[date]
+		}
+		_, ok := amounts[date]
+		return date < today || ok
+	}
+	var days []MeasuredDay
+	var sum float64
+	var count, index int
+	for date := from; date <= today; date = habits.AddDays(date, 1) {
+		if index >= span {
+			expired := habits.AddDays(date, -span)
+			if included(expired) {
+				sum -= amounts[expired]
+				count--
+				if count == 0 {
+					sum = 0
+				}
+			}
+		}
+		index++
+		if included(date) {
+			sum += amounts[date]
+			count++
+		}
+		if count == 0 {
+			continue
+		}
+		value := sum / float64(count)
+		if s.String("rate_period") == "week" {
+			value *= 7
+		}
+		level := max(0, 100*(value-zero)/(hundred-zero))
+		days = append(days, MeasuredDay{Level: Level{Date: date, Level: level}, Value: value})
+	}
+	return days, count
+}
+
 func FirstReading(values map[string]float64, today string) string {
 	var first string
 	for date := range values {

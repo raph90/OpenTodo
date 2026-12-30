@@ -9,6 +9,92 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 )
 
+func TestStatWritePermissions(t *testing.T) {
+	f := newFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.put("u1", "project", "private", map[string]any{"name": "Private", "created_at": 1})
+	if err := f.reg.exclusions.Set(t.Context(), "u1", "private", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.task("u1", "hidden", "Confirm", map[string]any{"habit": true, "recurrence": "every day", "project_id": "private"})
+	f.task("u1", "veg", "Vegetables", map[string]any{"habit": true, "habit_activity": true})
+	c := agent("u1")
+	a := map[string]any{"title": "Rate", "kind": "measured", "activity_id": "veg", "confirmation_habit_id": "hidden", "zero": 0, "hundred": 1}
+	if _, err := f.call(c, "create_stat", a); err == nil || strings.Contains(err.Error(), "Confirm") {
+		t.Fatal(err)
+	}
+	delete(a, "confirmation_habit_id")
+	c.OwnerAllowsWrites = false
+	if _, err := f.call(c, "create_stat", a); err == nil {
+		t.Fatal("write with gate closed")
+	}
+	c.OwnerAllowsWrites, c.Encrypted = true, true
+	if _, err := f.call(c, "create_stat", a); err == nil {
+		t.Fatal("plaintext title on encrypted account")
+	}
+	if rows := f.mustCall(agent("u1"), "list_stats", nil)["stats"].([]map[string]any); len(rows) != 0 {
+		t.Fatal(rows)
+	}
+}
+
+func TestConfigureRollingStats(t *testing.T) {
+	f := newFixture(t)
+	call := func(name string, args map[string]any) map[string]any { return f.mustCall(agent("u1"), name, args) }
+	create := func(name string, args map[string]any) string {
+		return call(name, args)["results"].([]map[string]any)[0]["id"].(string)
+	}
+	f.put("u1", "tracker_section", "food", map[string]any{"name": "Nutrition", "tab": "activities"})
+	if len(call("list_activities", nil)["sections"].([]map[string]any)) != 1 {
+		t.Fatal("missing empty section")
+	}
+	act := create("create_activity", map[string]any{"title": "Protein", "section_id": "food"})
+	call("log_activity", map[string]any{"id": act, "amount": 30})
+	call("update_activity", map[string]any{"id": act, "unit": "g", "serving": 25})
+	row := call("list_activities", nil)["activities"].([]map[string]any)[0]
+	if row["section_id"] != "food" || row["today"] != 30.0 || row["serving"] != 25.0 {
+		t.Fatal(row)
+	}
+	rate := create("create_stat", map[string]any{"title": "Protein", "kind": "measured", "activity_id": act, "window_days": 1, "zero": 0, "hundred": 120})
+	composite := create("create_stat", map[string]any{"title": "Nutrition", "kind": "composite", "members": []map[string]any{{"id": rate, "weight": 1}}})
+	read := func() map[string]any { return call("stat_summary", map[string]any{"id": composite}) }
+	if got := read(); got["level"] != 25.0 {
+		t.Fatal(got)
+	}
+	call("update_stat", map[string]any{"id": rate, "hundred": 60})
+	if got := read(); got["level"] != 50.0 {
+		t.Fatal(got)
+	}
+	for _, bad := range []map[string]any{
+		{"id": composite, "members": []map[string]any{{"id": composite, "weight": 1}}},
+		{"id": rate, "zero": 60}, {"id": rate, "confirmation_habit_id": "missing"}, {"id": rate, "window_days": -1},
+	} {
+		if _, err := f.call(agent("u1"), "update_stat", bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	if got := read(); got["level"] != 50.0 {
+		t.Fatal(got)
+	}
+}
+
+func TestActivityRateSummary(t *testing.T) {
+	f := newFixture(t)
+	f.task("u1", "veg", "Vegetables", map[string]any{"habit": true, "habit_activity": true, "habit_step": 1})
+	f.put("u1", "stat", "rate", map[string]any{"title": "Vegetables", "kind": "measured", "activity_id": "veg", "window_days": 1, "zero": 0, "hundred": 4})
+	read := func() map[string]any { return f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "rate"}) }
+	if got := read(); got["level"] != nil || got["included_days"] != 0 {
+		t.Fatal(got)
+	}
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "veg", "amount": 2})
+	if got := read(); got["level"] != 50.0 || got["included_days"] != 1 {
+		t.Fatal(got)
+	}
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "veg", "set_total": 1})
+	if got := read(); got["level"] != 25.0 {
+		t.Fatal(got)
+	}
+}
+
 // Stats for assistants (OpenSpec change stats, D5, task 4.1): the summary
 // is what the stat's page shows, and a name is refused on an encrypted title.
 func TestStatTools(t *testing.T) {

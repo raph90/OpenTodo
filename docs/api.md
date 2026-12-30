@@ -1971,7 +1971,9 @@ An activity (OpenSpec `activities`, see [the guide](activities.md)) is something
 
 ### Stats
 
-A stat (OpenSpec `stats`, see [the guide](stats.md)) is a score from 0 to 100 for an area of your life that your actions move: activities, habits, tasks, labels, projects and measures add or take away points through effects, and the score fades back to its resting level. The routes are reads in the shapes of the MCP tools `list_stats` and `stat_summary`, worked out as every device does: a stat is `{id, untrusted_text: {title}, kind, level, band, change, sparkline}` (`band` is `very_bad`, `bad`, `ok`, `good` or `excellent`), and one stat's summary adds `effects` (`{id, source_kind, source_id, trigger, points, threshold?, cap?, untrusted_text: {source}}`), `moved` (each day of the period with points, newest first: `{date, parts: [{effect_id, points, count}], total}`), `drift`, `baseline`, `lasts` and `bands`. Stats and their effects are made and edited in the app.
+For a measured stat with `read: "activity"`, `value` is the daily or weekly rate (`rate_period`) over `window_days`, independent of the chart period. `included_days` counts days used. A linked `confirmation_habit_id` limits the calculation to fully confirmed days, including days with zero consumption. Without any included day, `value`, `level` and `band` are null. `activity_id`, `zero` and `hundred` identify the source and scale.
+
+The [Stats guide](stats.md) describes effort, measured and composite scores. REST reads use the shapes of `list_stats` and `stat_summary`. A stat is `{id, untrusted_text: {title}, kind, level, band, change, sparkline}`. The band is `very_bad`, `bad`, `ok`, `good` or `excellent`, or null without a reading. An effort summary adds `effects` (`{id, source_kind, source_id, trigger, points, threshold?, cap?, untrusted_text: {source}}`), `moved` (each day of the period with points, newest first: `{date, parts: [{effect_id, points, count}], total}`), `drift`, `baseline`, `lasts` and `bands`. REST stays read-only. [MCP](mcp.md) can also configure activity rates and composites.
 
 ### Habit partners
 

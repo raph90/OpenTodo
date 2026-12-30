@@ -1918,6 +1918,10 @@ export interface StatFields {
    * towards what floor, and the values at level 0 and 100.
    */
   measure_id?: string | null
+  activity_id?: string | null
+  confirmation_habit_id?: string | null
+  window_days?: number
+  rate_period?: string
   read?: string
   fade?: string
   floor?: number | null
@@ -2154,7 +2158,7 @@ export const OP_DEFAULTS = {
     source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
   } satisfies Omit<Effect, 'id' | '_clock'>,
   stat: {
-    title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
+    title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, activity_id: null, confirmation_habit_id: null, window_days: 14, rate_period: 'day', read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
   } satisfies Omit<Stat, 'id' | '_clock'>,
   task_template: {
     name: '', tree: '', created_at: 0, deleted_at: null,

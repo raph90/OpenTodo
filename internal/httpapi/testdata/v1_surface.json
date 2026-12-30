@@ -3063,12 +3063,14 @@
         "title": "string"
       },
       "stats": {
+        "activity_id": "nullable_string",
         "band_bad": "number",
         "band_excellent": "number",
         "band_good": "number",
         "band_ok": "number",
         "baseline": "number",
         "color": "nullable_string",
+        "confirmation_habit_id": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "fade": "string",
@@ -3080,8 +3082,10 @@
         "lasts": "string",
         "measure_id": "nullable_string",
         "position": "number",
+        "rate_period": "string",
         "read": "string",
         "title": "objective_title",
+        "window_days": "number",
         "zero": "nullable_number"
       },
       "tasks": {
@@ -3442,6 +3446,7 @@
         "effects[].target_kind": "string",
         "icon": "string?",
         "id": "string?",
+        "section_id": "string?",
         "serving": "number?",
         "title": "string",
         "unit": "string?"
@@ -3526,6 +3531,23 @@
         "items[].name": "string",
         "items[].position": "number?",
         "project_id": "string"
+      },
+      "kind": "write"
+    },
+    "create_stat": {
+      "arguments": {
+        "activity_id": "string?",
+        "confirmation_habit_id": "string?",
+        "hundred": "number?",
+        "id": "string?",
+        "kind": "string",
+        "members": "array?",
+        "members[].id": "string",
+        "members[].weight": "number",
+        "rate_period": "string?",
+        "title": "string",
+        "window_days": "integer?",
+        "zero": "number?"
       },
       "kind": "write"
     },
@@ -3685,6 +3707,7 @@
       "result": {
         "_notice": "string",
         "activities": "array",
+        "sections": "array",
         "server_time": "string",
         "timezone": "string",
         "today": "string"
@@ -4237,6 +4260,16 @@
       },
       "kind": "write"
     },
+    "update_activity": {
+      "arguments": {
+        "id": "string",
+        "section_id": "string?",
+        "serving": "number?",
+        "title": "string?",
+        "unit": "string?"
+      },
+      "kind": "write"
+    },
     "update_calendar_event": {
       "arguments": {
         "all_day": "boolean?",
@@ -4333,6 +4366,22 @@
         "updates[].id": "string",
         "updates[].name": "string?",
         "updates[].position": "number?"
+      },
+      "kind": "write"
+    },
+    "update_stat": {
+      "arguments": {
+        "activity_id": "string?",
+        "confirmation_habit_id": "string?",
+        "hundred": "number?",
+        "id": "string",
+        "members": "array?",
+        "members[].id": "string",
+        "members[].weight": "number",
+        "rate_period": "string?",
+        "title": "string?",
+        "window_days": "integer?",
+        "zero": "number?"
       },
       "kind": "write"
     },
@@ -4766,12 +4815,14 @@
       "title": "string"
     },
     "stat": {
+      "activity_id": "nullable_string",
       "band_bad": "number",
       "band_excellent": "number",
       "band_good": "number",
       "band_ok": "number",
       "baseline": "number",
       "color": "nullable_string",
+      "confirmation_habit_id": "nullable_string",
       "created_at": "number",
       "deleted_at": "nullable_number",
       "fade": "string",
@@ -4782,8 +4833,10 @@
       "lasts": "string",
       "measure_id": "nullable_string",
       "position": "number",
+      "rate_period": "string",
       "read": "string",
       "title": "objective_title",
+      "window_days": "number",
       "zero": "nullable_number"
     },
     "task": {
@@ -10358,12 +10411,14 @@
     "PATCH /api/v1/stats/{id}": {
       "policy": "signed-in",
       "request": {
+        "activity_id": "nullable_string?",
         "band_bad": "number?",
         "band_excellent": "number?",
         "band_good": "number?",
         "band_ok": "number?",
         "baseline": "number?",
         "color": "nullable_string?",
+        "confirmation_habit_id": "nullable_string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "fade": "string?",
@@ -10374,17 +10429,21 @@
         "lasts": "string?",
         "measure_id": "nullable_string?",
         "position": "number?",
+        "rate_period": "string?",
         "read": "string?",
         "title": "objective_title?",
+        "window_days": "number?",
         "zero": "nullable_number?"
       },
       "response": {
+        "activity_id": "nullable_string",
         "band_bad": "number",
         "band_excellent": "number",
         "band_good": "number",
         "band_ok": "number",
         "baseline": "number",
         "color": "nullable_string",
+        "confirmation_habit_id": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "fade": "string",
@@ -10396,8 +10455,10 @@
         "lasts": "string",
         "measure_id": "nullable_string",
         "position": "number",
+        "rate_period": "string",
         "read": "string",
         "title": "objective_title",
+        "window_days": "number",
         "zero": "nullable_number"
       }
     },
@@ -14169,12 +14230,14 @@
     "POST /api/v1/stats": {
       "policy": "signed-in",
       "request": {
+        "activity_id": "nullable_string?",
         "band_bad": "number?",
         "band_excellent": "number?",
         "band_good": "number?",
         "band_ok": "number?",
         "baseline": "number?",
         "color": "nullable_string?",
+        "confirmation_habit_id": "nullable_string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "fade": "string?",
@@ -14185,17 +14248,21 @@
         "lasts": "string?",
         "measure_id": "nullable_string?",
         "position": "number?",
+        "rate_period": "string?",
         "read": "string?",
         "title": "objective_title?",
+        "window_days": "number?",
         "zero": "nullable_number?"
       },
       "response": {
+        "activity_id": "nullable_string",
         "band_bad": "number",
         "band_excellent": "number",
         "band_good": "number",
         "band_ok": "number",
         "baseline": "number",
         "color": "nullable_string",
+        "confirmation_habit_id": "nullable_string",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "fade": "string",
@@ -14207,8 +14274,10 @@
         "lasts": "string",
         "measure_id": "nullable_string",
         "position": "number",
+        "rate_period": "string",
         "read": "string",
         "title": "objective_title",
+        "window_days": "number",
         "zero": "nullable_number"
       }
     },

@@ -1,0 +1,7 @@
+[
+  {"name":"partial day excluded, confirmed zero included","days":3,"period":"week","zero":7,"hundred":0,"amounts":[1,9,0],"confirmed":[true,false,true],"count":2,"value":3.5,"level":50},
+  {"name":"only confirmed zero","days":2,"period":"day","zero":2,"hundred":0,"amounts":[1,0],"confirmed":[false,true],"count":1,"value":0,"level":100},
+  {"name":"last confirmation expired","days":2,"period":"day","zero":0,"hundred":2,"amounts":[2,1,1],"confirmed":[true,false,false],"count":0,"value":null,"level":null},
+  {"name":"window slides","days":2,"period":"day","zero":0,"hundred":3,"amounts":[9,1,2],"confirmed":[true,true,true],"count":2,"value":1.5,"level":50},
+  {"name":"unfinished today without habit","days":3,"period":"day","zero":0,"hundred":2,"amounts":[2,0,0],"count":2,"value":1,"level":50}
+]
