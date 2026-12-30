@@ -174,6 +174,27 @@ describe('plan from this frame', () => {
     await r.unmount()
   })
 
+  // PR 194 review: the frame fit looks at the shown week, not the weeks drawn either side.
+  it('after Next, the frame proposes a start in the period shown', async () => {
+    const deep = await createLabel({ name: 'deep' })
+    await createFrame({ ...base, source: `label:${deep}` })
+    const id = await createTask({ title: 'Write the essay', labels: [deep], estimate_minutes: 45 })
+    const r = await render(<><Calendar /><PanelHost /></>)
+    await openFrame()
+    await click(q('[data-frame-plan]')!)
+    await waitFor(() => planList()!.querySelectorAll('[data-tray-task]').length === 1, 'the label task')
+    const before = location.pathname
+    await key(document.body, ']')
+    await waitFor(() => location.pathname !== before && /\d{4}-\d\d-\d\d/.test(location.pathname), 'the next period')
+    const next = location.pathname.match(/\d{4}-\d\d-\d\d/)![0]
+    const item = planList()!.querySelector<HTMLElement>(`[data-tray-task="${id}"]`)!
+    item.focus()
+    await key(item, 's')
+    await waitFor(() => !!q('[data-cal-id="placement-ghost"]'), 'placing')
+    expect(q('[data-cal-id="placement-ghost"]')!.closest<HTMLElement>('[data-drop-day]')!.dataset.dropDay! >= next).toBe(true)
+    await r.unmount()
+  })
+
   it('a task hidden by the Show menu still takes its time in the frame', async () => {
     const { calendarHidden } = await import('../lib/calendarShow')
     const deep = await createLabel({ name: 'deep' })

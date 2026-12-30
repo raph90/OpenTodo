@@ -157,6 +157,16 @@ describe('Day and Week', () => {
     await r.unmount()
   })
 
+  // PR 194 review: the days drawn either side to scroll into are not candidates for the focused day.
+  it('q on a Day away from today adds on that day, not the day drawn before it', async () => {
+    const r = await render(<CalendarView mode="day" date="2026-11-25" />)
+    await waitFor(() => !!r.container.querySelector('[data-drop-day="2026-11-25"]'), 'the day')
+    await key(document.body, 'q')
+    const task = await addThroughDialog('Call the bank')
+    expect(task.due).toEqual({ date: '2026-11-25' })
+    await r.unmount()
+  })
+
   it('a double-click on a block still opens the task and adds nothing', async () => {
     const id = await createTask({ title: 'Existing', due: { date: '2026-11-18', time: '11:00' } })
     const r = await render(<CalendarView mode="day" />)

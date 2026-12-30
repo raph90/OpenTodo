@@ -46,7 +46,7 @@ import { TapPlaceBar, usePlacementReturn, useTapPlace, type PlaceFrom } from './
 import { useCalendarKeys } from './calendar/useCalendarKeys'
 import { WeekAgenda } from './calendar/WeekAgenda'
 import { SlotDialogHost } from './calendar/SlotDialogHost'
-import { settleOn, stepPeriod, useCalendarPeriod, useScrollDays } from './calendar/scrollDays'
+import { nearestCopy, settleOn, stepPeriod, useCalendarPeriod, useScrollDays } from './calendar/scrollDays'
 import { requestFrames } from './calendar/framesRequest'
 import { CalendarPageHeader, useCalendarChrome, useCalendarSidePanel, useDrawn } from './calendar/useCalendarChrome'
 import { useCalendarGo } from './calendar/scope'
@@ -169,7 +169,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const taskOrder = useMemo(() => calendarOrder(days), [days])
   const frameRows = useFrames() // Frames (calendar-frames): background bands of the shown days, never part of the order or capacity.
   const frames = useMemo(() => framesByDate(show.frames ? frameRows : [], dates), [frameRows, dates, show.frames])
-  const inFrame = useCallback((task: Task) => frameFit(task, calendarDays(dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit)), [dates, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit]) // every task, hidden or not: a frame plan never double-books
+  const inFrame = useCallback((task: Task) => frameFit(task, calendarDays(period, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit)), [period, own.drawn, feeds.visibleEvents, zone, allSlots, projections, inHabit]) // every task, hidden or not: a frame plan never double-books
   // Busy event minutes per day, when this device counts meetings (meeting-aware-capacity).
   const meetings = useMemo(() => meetingsByDay(dates, feeds.visibleEvents, {
     count: prefs.countEvents, eventsShown: feeds.eventsShown, subscriptions: feeds.subs.length, win: feeds.win, online, zone,
@@ -259,8 +259,9 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // While the preview is open dragging and placing wait (design D4).
   const dragStart: typeof startDrag = useCallback((...args) => { if (!previewing) startDrag(...args) }, [previewing, startDrag])
 
+  const step = (dir: 1 | -1) => goTo(stepPeriod(period, dir, scrolledWeek))
   useCalendarKeys({
-    mode, span, anchor, today, nowMinutes, prefs, days, order, taskMap, selectedId, selectedPlacement, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
+    mode, span, anchor, today, nowMinutes, prefs, days, period, step, onToday: () => goTo(settleOn(today, false)), order, taskMap, selectedId, selectedPlacement, setSelectedId, openId, setOpenId, canEdit: useSpanEditable(),
     placing, setPlacing, expanded, setExpanded, commit, startPlacing, goTo, follow, slots: show.slots ? slotIndex : undefined, events, commitEvent,
     replan: previewing ? { apply: rp.apply, cancel: rp.cancel } : null,
     // `q` adds on the focused day without a time (calendar-clarity D2).
@@ -270,7 +271,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // Keep the selection (or the placement ghost) on screen.
   useEffect(() => {
     const id = placing ? 'placement-ghost' : selectedId
-    if (id) document.querySelector(`[data-cal-id="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (id) nearestCopy(id, scroller.current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [selectedId, placing])
 
   // A selected task hidden behind a "+N" marker opens that marker's list.
@@ -316,8 +317,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const select = (id: string) => setSelectedId(id), open = (id: string) => { setSelectedId(id); setOpenId(placements.get(id)?.seriesId ?? id) }
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(blockTaskId(id)), [rawMap]), setOpenId, !!drag)
-  const step = (dir: 1 | -1) => goTo(stepPeriod(period, dir, scrolledWeek))
-  useScrollDays(scroller, dates, period.length, !agenda, () => !!drag || !!placing, (first) => goTo(settleOn(first, mode === 'week' && span === 7)))
+  useScrollDays(scroller, dates, period.length, !agenda, !!drag || !!placing, (first) => goTo(settleOn(first, mode === 'week' && span === 7)))
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead

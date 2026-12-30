@@ -54,6 +54,11 @@ export interface CalendarKeyContext {
   nowMinutes: number
   prefs: GridPrefs
   days: DayData[]
+  /** The days of the period shown; `days` also holds the days drawn either side to scroll into (calendar-scroll-days). */
+  period: readonly string[]
+  /** Previous and Next as the header's arrows do, and Today as its button does. */
+  step: (dir: 1 | -1) => void
+  onToday: () => void
   order: string[]
   taskMap: Map<string, Task>
   selectedId: string | null
@@ -104,7 +109,7 @@ export function focusedDay(dates: readonly string[], today: string, selectedDate
 }
 
 export function useCalendarKeys(c: CalendarKeyContext) {
-  const { placing, setPlacing, selectedId, setSelectedId, order, mode, anchor, today } = c
+  const { placing, setPlacing, selectedId, setSelectedId, order, today } = c
   const edit = useQueuedEdit()
   const placementQueue = useRef(Promise.resolve())
   const placement = c.selectedPlacement
@@ -241,9 +246,9 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     }),
     'calendar.next': unlessPlacing(() => setSelectedId(order[Math.min(order.length - 1, idx + 1)] ?? null)),
     'calendar.prev': unlessPlacing(() => setSelectedId(order[Math.max(0, idx - 1)] ?? null)),
-    'calendar.range-prev': unlessPlacing(() => c.goTo(addDaysISO(anchor, -(c.span ?? (mode === 'day' ? 1 : 7))))),
-    'calendar.range-next': unlessPlacing(() => c.goTo(addDaysISO(anchor, c.span ?? (mode === 'day' ? 1 : 7)))),
-    'calendar.today': unlessPlacing(() => c.goTo(today)),
+    'calendar.range-prev': unlessPlacing(() => c.step(-1)),
+    'calendar.range-next': unlessPlacing(() => c.step(1)),
+    'calendar.today': unlessPlacing(() => c.onToday()),
     // Keyboard twin of dropping on the lane: keep the date, clear the time.
     'calendar.unschedule': unlessPlacing(() => { if (!task?.due || task.completed_at || !block) return false; edit(task.id, (tk) => (tk.due ? { due: { date: tk.due.date } } : null)) }),
     'calendar.place': unlessPlacing(() => { if (!task?.due || task.completed_at) return false; c.startPlacing(task, task.due.date) }),
@@ -256,7 +261,7 @@ export function useCalendarKeys(c: CalendarKeyContext) {
     }),
     'calendar.quick-add': unlessPlacing(() => {
       if (!c.onQuickAdd) return false
-      c.onQuickAdd(focusedDay(c.days.map((d) => d.date), today, placement?.date ?? task?.due?.date ?? slot?.slot.date))
+      c.onQuickAdd(focusedDay(c.period, today, placement?.date ?? task?.due?.date ?? slot?.slot.date))
     }),
     'calendar.complete': unlessPlacing(() => {
       if (!actionTask?.due || !editable(actionTask)) return false
