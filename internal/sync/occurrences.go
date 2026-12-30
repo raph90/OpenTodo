@@ -355,6 +355,17 @@ func openPlanned(id string, tasks []Entity, date string) bool {
 	return false
 }
 
+// plannedAhead reports whether the series id has an open check-in on a goal's
+// plan dated today or later.
+func plannedAhead(id string, tasks []Entity, today string) bool {
+	for _, r := range RecordsOf(id, tasks) {
+		if r.Date >= today && IsNull(r.Task["completed_at"]) && StringOf(r.Task["plan_goal_id"]) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // PlanActOn plans acting on the occurrence of date (the current one when date
 // is "") of the series id, whose stored row is row: complete, skip, move or edit
 // it alone (web planActOn). On the current occurrence the series also moves to
@@ -470,16 +481,23 @@ func PlanRepair(id string, row Entity, tasks []Entity, today string, now int64) 
 	if b.End != "" && (s.rule.Until() == "" || s.rule.Until() > b.End) {
 		out["recurrence"] = JSONOf(s.rule.WithUntil(b.End).Canonical())
 	}
+	// An open planned check-in from today on keeps the series open, so it can still be
+	// logged; repair completes the series once it is answered (PR 192 review).
+	held := plannedAhead(id, tasks, today)
 	switch {
 	case b.End != "" && due.Date > b.End:
-		out["completed_at"] = JSONOf(now)
+		if !held {
+			out["completed_at"] = JSONOf(now)
+		}
 	case b.Except[due.Date]:
 		next, ok, err := s.current(tasks, today)
 		if err != nil {
 			return nil, err
 		}
 		if !ok {
-			out["completed_at"] = JSONOf(now)
+			if !held {
+				out["completed_at"] = JSONOf(now)
+			}
 			break
 		}
 		maps.Copy(out, movedDates(row, due.Date, next))

@@ -10,6 +10,7 @@ import type { Change } from './ops'
 import { canonicalOf, type Rule } from './recurrence'
 import {
   currentOccurrence, isRecordOf, moveDates, pieceRule, planCompletion, planSkip, occurrenceFields, recordsOf, seriesBudget, seriesRule, standOn,
+  recordDate,
 } from './recurring'
 import { relativeFireAt } from './reminderTime'
 import type { Due, Reminder, Task } from './types'
@@ -204,10 +205,14 @@ export function planRepair(series: Task, tasks: Iterable<Task>, today: string, n
   const b = seriesBudget(series, list, undefined, today)
   const patch: Record<string, unknown> = {}
   if (b.end && (!rule.until || rule.until > b.end)) patch.recurrence = canonicalOf({ ...rule, until: b.end, count: 0 })
-  if (b.end && date > b.end) patch.completed_at = now
+  // An open planned check-in from today on keeps the series open, so it can still be
+  // logged; repair completes the series once it is answered (PR 192 review; Go plannedAhead).
+  const held = list.some((t) => isRecordOf(series.id, t) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && (recordDate(t) ?? '') >= today)
+  if (b.end && date > b.end) { if (!held) patch.completed_at = now }
   else if (b.except.has(date)) {
     const next = currentOccurrence(series, rule, list, today)
-    Object.assign(patch, next === null ? { completed_at: now } : moveDates(series, next, today))
+    if (next !== null) Object.assign(patch, moveDates(series, next, today))
+    else if (!held) patch.completed_at = now
   }
   return Object.keys(patch).length ? [{ entity: 'task', entityId: series.id, patch }] : []
 }
