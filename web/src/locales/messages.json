@@ -29452,7 +29452,7 @@
   "{kept} of {counted} kept": [
     "web/src/app/goals/PlanTab.tsx"
   ],
-  "{kept} of {counted} · {score}": [
+  "{kept} of {counted} · ": [
     "web/src/app/goals/GoalPlan.tsx"
   ],
   "{kept} of {due} today": [
@@ -30875,7 +30875,7 @@
   "{provider}, set up by the server owner.": [
     "web/src/app/assistant/AssistantSettings.tsx"
   ],
-  "{range} · {kept} of {counted} · {score}": [
+  "{range} · {kept} of {counted} · ": [
     "web/src/app/goals/GoalPlan.tsx"
   ],
   "{range} · {n} planned": [

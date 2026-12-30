@@ -8,7 +8,7 @@ import { periodDays, periodOf, periodWeeks, planGoals, planPeriod, stepPeriod, t
 import { completePlanned, movePlanned } from '../../lib/goalPlanActions'
 import { t } from '../../lib/i18n'
 import type { Goal, Task } from '../../lib/types'
-import { ActionMenu, type ActionItem, Button, EmptyState, Icon, IconButton, SegmentedControl } from '../../ui'
+import { ActionMenu, type ActionItem, Button, EmptyState, Icon, IconButton, ProgressRing, SegmentedControl } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKey } from '../panel'
@@ -17,7 +17,7 @@ import { navigate } from '../router'
 import { dragToPlan, PLAN_DAY, usePlanContext } from './GoalPlan'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
 const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
@@ -57,6 +57,18 @@ function tallyText(kept: number, counted: number, pending: number): string {
     counted > 0 && t('{kept} of {counted} kept', { kept, counted }),
     pending > 0 && t('{n} to go', { n: pending }),
   ].filter(Boolean).join(' · ')
+}
+
+/** The tally with its pie of the kept share before it (goal-plan-pie), once anything is counted. */
+function Tally({ kept, counted, pending }: { kept: number; counted: number; pending: number }) {
+  const text = tallyText(kept, counted, pending)
+  if (!text) return null
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {counted > 0 && <ProgressRing value={kept / counted} size={12} pie />}
+      {text}
+    </span>
+  )
 }
 
 export const PLAN_TAB_PANEL = 'plan-tab'
@@ -122,7 +134,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     <section key={g.goalId} className="mb-4" data-plan-goal={g.goalId}>
       <h4 className="mb-1 flex items-baseline gap-3 border-b border-default px-2 pb-2">
         <button type="button" className="min-w-0 truncate text-body font-medium text-strong hover:underline" onClick={() => navigate({ view: 'goals', id: g.goalId })}>{names.get(g.goalId)}</button>
-        <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-plan-goal-tally>{tallyText(g.kept, g.counted, g.pending)}</span>
+        <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-plan-goal-tally><Tally kept={g.kept} counted={g.counted} pending={g.pending} /></span>
       </h4>
       <ul>{g.items.map((i) => <PlanRow key={i.task.id} item={i} today={today} names={names} days={rangeDays} note={dayName(i.day!, length, today)} />)}</ul>
     </section>
@@ -149,7 +161,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
       {view.total === 0 && !planning
         ? <EmptyState title={t('Nothing planned')} />
         : <>
-          {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary>{summary}</p>}
+          {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary><Tally kept={view.kept} counted={view.counted} pending={view.pending} /></p>}
           {blocks.map((block) => {
             const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx)
             if (!planning && v.total === 0) return null
@@ -162,7 +174,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
                     className="flex min-h-9 w-full items-center gap-2 rounded-control bg-sunken px-2 py-1.5 text-start text-meta font-semibold text-strong hover:bg-hover">
                     <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="shrink-0 text-muted rtl:-scale-x-100" />
                     {formatDateRange(block.from, block.to, { day: 'numeric', month: 'short' })}
-                    <span className="ms-auto font-normal tabular-nums text-muted" data-plan-week-tally>{tallyText(v.kept, v.counted, v.pending)}</span>
+                    <span className="ms-auto font-normal tabular-nums text-muted" data-plan-week-tally><Tally kept={v.kept} counted={v.counted} pending={v.pending} /></span>
                   </button>
                 </h3>
                 {open && <div className="mt-2">{byDay ? dayList(block, v) : goalList(v)}</div>}
@@ -218,6 +230,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
       <button type="button" className="flex min-w-0 flex-1 flex-col py-2 text-start" onClick={() => openTaskPanel(task.id)}>
         <span className={`min-w-0 break-words text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
         {note && <span className="text-meta text-muted" data-plan-note>{note}</span>}
+        <CheckInNoteLine note={checkInNote(checkIn, task)} />
       </button>
       <PlanStatusWord item={item} checkIn={checkIn} />
       <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" open={menu} onOpenChange={setMenu}

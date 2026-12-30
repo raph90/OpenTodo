@@ -242,7 +242,7 @@ func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay C
 	if err != nil {
 		return Plan{}, err
 	}
-	t, err := snap.habitOf(id)
+	t, err := snap.loggableHabitOf(id, date)
 	if err != nil {
 		return Plan{}, err
 	}

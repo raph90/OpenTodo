@@ -10,7 +10,7 @@ import { createGoal } from '../../lib/goalActions'
 import { occurrenceId } from '../../lib/ids'
 import { createTask, resetDeviceId, updateTask } from '../../lib/ops'
 import { planOnDays, unplan } from '../../lib/goalPlanActions'
-import { skipToday } from '../../lib/habitActions'
+import { setDayNote, skipToday } from '../../lib/habitActions'
 import { topUndo, undoBatch } from '../../lib/undo'
 import { act } from 'react'
 import { click, render, type, waitFor } from '../../ui/test-utils'
@@ -268,6 +268,56 @@ it('Note… opens the day\'s note for a check-in of a habit in another workspace
   await page.unmount()
 })
 
+// PR 192 review: after "This and following", a check-in logged before still belongs to the first
+// series (here tomorrow's, moved onto today and done): Note… opens its own note, not the state
+// picker of the new series' day.
+it('Note… after a split opens the logged check-in\'s own note (goal-plan-check-ins)', async () => {
+  const today = logicalToday()
+  const tomorrow = addDaysISO(today, 1)
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  await planOnDays(id, { kind: 'habit', id: gym }, [tomorrow], { today })
+  const record = occurrenceId(gym, tomorrow)
+  await db.tasks.update(record, { due: { date: today }, completed_at: Date.now() })
+  const { splitFromOccurrence } = await import('../../lib/seriesSplitActions')
+  expect(await splitFromOccurrence(gym, tomorrow, { due: { date: tomorrow, time: '07:00' } }, { today })).not.toBeNull()
+  expect((await db.tasks.get(record))?.series_id).toBe(gym)
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  await waitFor(() => !!menuItem('Note…'), 'the menu')
+  await click(menuItem('Note…')!)
+  await waitFor(() => !!q('[data-testid="day-note"]'), 'the day\'s note')
+  expect(q('[data-day-note-state]')).toBeNull()
+  await page.unmount()
+})
+
+// PR 192 review: and an open one's Done in that note writes that very record.
+it('Done in the note of an open check-in after a split writes that check-in (goal-plan-check-ins)', async () => {
+  const today = logicalToday()
+  const tomorrow = addDaysISO(today, 1)
+  const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: today } })
+  await updateTask(gym, { habit: true })
+  const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
+  await planOnDays(id, { kind: 'habit', id: gym }, [tomorrow], { today })
+  const record = occurrenceId(gym, tomorrow)
+  await db.tasks.update(record, { due: { date: today } })
+  const { splitFromOccurrence } = await import('../../lib/seriesSplitActions')
+  const split = await splitFromOccurrence(gym, tomorrow, { due: { date: tomorrow, time: '07:00' } }, { today })
+  expect(split).not.toBeNull()
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
+  act(() => { q(`[data-plan-item="${record}"]`)!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+  await waitFor(() => !!menuItem('Note…'), 'the menu')
+  await click(menuItem('Note…')!)
+  await waitFor(() => !!q('[data-day-note-state]'), 'the state picker')
+  await click([...document.querySelectorAll<HTMLButtonElement>('[data-day-note-state] button')].find((b) => b.textContent === 'Done')!)
+  await waitFor(async () => !!(await db.tasks.get(record))?.completed_at, 'the check-in done')
+  expect(await db.tasks.get(occurrenceId(split!.id, tomorrow))).toBeUndefined()
+  await page.unmount()
+})
+
 // PR 192 review: an open check-in whose day has passed still tells a screen reader it was missed.
 it('an open check-in on a past day reads "Missed" to a screen reader, with no word on screen (goal-plan-check-ins)', async () => {
   const today = logicalToday()
@@ -281,6 +331,29 @@ it('an open check-in on a past day reads "Missed" to a screen reader, with no wo
   await waitFor(() => !!q(`[data-plan-item="${record}"]`), 'planned')
   expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)?.textContent).toBe('Missed')
   expect(q(`[data-plan-item="${record}"] [data-plan-status-word]`)!.className).toContain('sr-only')
+  await page.unmount()
+})
+
+// goal-plan-notes: a check-in's note shows in its row.
+it('a check-in\'s note shows under its title on the plan (goal-plan-notes)', async () => {
+  const { gym, today, id, record } = await plannedGym()
+  await skipToday(gym, { today, failed: true })
+  await setDayNote(record, 'Knee **sore**, rested')
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q(`[data-plan-item="${record}"] [data-plan-checkin-note]`), 'the note')
+  expect(q(`[data-plan-item="${record}"] [data-plan-checkin-note]`)!.textContent).toBe('Knee sore, rested')
+  await page.unmount()
+})
+
+// goal-plan-pie: the plan's, month's and week's percentages each have a pie beside them.
+it('the plan\'s and each week\'s percentage has a pie beside it (goal-plan-pie)', async () => {
+  const { gym, today, id, record } = await plannedGym()
+  await skipToday(gym, { today })
+  await db.tasks.update(record, { skipped: false })
+  const page = await render(<GoalPage id={id} />)
+  await waitFor(() => !!q('[data-plan-score] [data-plan-pie] [data-progress-pie]'), 'the plan\'s pie')
+  expect(q('[data-plan-score]')!.textContent).toBe('100%')
+  expect(q('[data-plan-week] [data-group-detail] [data-plan-pie] [data-progress-pie]')).not.toBeNull()
   await page.unmount()
 })
 

@@ -1,0 +1,1 @@
+- Goal plans: a pie of the kept share beside each plan, month and week percentage and each Plan tab tally, and a habit check-in's note under its title.

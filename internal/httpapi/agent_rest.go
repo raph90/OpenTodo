@@ -232,7 +232,7 @@ func (s *Server) handleAgentWrite(w http.ResponseWriter, r *http.Request, u *aut
 		return
 	}
 	if route == agentLogHabit {
-		s.writeHabit(w, r, http.StatusOK)
+		s.writeLoggedHabit(w, r)
 		return
 	}
 	// A measure or activity answers as the session route does: the tool's result

@@ -25,3 +25,14 @@ export const AmongCounts: StoryObj = {
     </div>
   ),
 }
+
+/** As a pie beside a goal plan's percentage (goal-plan-pie): the kept share filled. */
+export const Pie: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-2 text-body">
+      {[0, 0.2, 0.5, 0.75, 1].map((v) => (
+        <span key={v} className="inline-flex items-center gap-1.5 tabular-nums"><ProgressRing value={v} pie />{Math.round(v * 100)}%</span>
+      ))}
+    </div>
+  ),
+}

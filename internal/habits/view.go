@@ -289,7 +289,7 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 }
 
 func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string, linked bool) ([]Write, error) {
-	if !IsOpen(row) {
+	if !IsOpen(row) && !EndedAfterPlanned(id, row, tasks, date) {
 		return nil, ErrNotAHabit
 	}
 	if _, ok := Rule(row); !ok {
@@ -338,18 +338,28 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 			existing = t
 		}
 	}
+	ended := !IsOpen(row)
 	if state == LogClear {
 		if existing == nil {
 			return nil, nil
 		}
-		return []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, nil
+		return reopenFreed(id, row, tasks, ended, []Write{{ID: rid, Patch: map[string]json.RawMessage{"deleted_at": opsync.JSONOf(now)}}}, now, today), nil
 	}
 	patch := map[string]json.RawMessage{"completed_at": opsync.JSONOf(now), "skipped": opsync.JSONOf(state == LogSkipped || state == LogFailed), "failed": opsync.JSONOf(state == LogFailed), "slipped": opsync.JSONOf(state == LogSlipped), "tiny": opsync.JSONOf(state == LogTiny)}
+	// A check-in of an ended habit keeps its first completion, which EndedAfterPlanned
+	// compares with the habit's end, so it can be corrected again (PR 193 review).
+	if ended && existing != nil && !opsync.IsNull(existing["completed_at"]) {
+		delete(patch, "completed_at")
+	}
 	if note != "" {
 		patch["description"] = opsync.JSONOf(note)
 	}
 	if existing != nil {
-		return []Write{{ID: rid, Patch: patch}}, nil
+		ws := []Write{{ID: rid, Patch: patch}}
+		if state == LogSkipped || state == LogFailed {
+			ws = reopenFreed(id, row, tasks, ended, ws, now, today)
+		}
+		return ws, nil
 	}
 	src := row
 	if piece != id {
@@ -362,6 +372,63 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	rec := opsync.HabitRecordFields(src, piece, date, now)
 	maps.Copy(rec, patch)
 	return []Write{{ID: rid, Create: true, Patch: rec}}, nil
+}
+
+// reopenFreed adds the habit's reopening to ws when it ended (repair, no free day left)
+// and the correction in ws frees a day again: a skip or a cleared day does not use a
+// `for N times` repetition (PR 193 review). Repair's own move comes with it.
+func reopenFreed(id string, row opsync.Entity, tasks []opsync.Entity, ended bool, ws []Write, now int64, today string) []Write {
+	if !ended {
+		return ws
+	}
+	open := maps.Clone(row)
+	open["completed_at"] = json.RawMessage("null")
+	after := make([]opsync.Entity, 0, len(tasks))
+	for _, t := range tasks {
+		if t.String("id") == id {
+			after = append(after, open)
+			continue
+		}
+		for _, w := range ws {
+			if w.ID == t.String("id") {
+				t = maps.Clone(t)
+				maps.Copy(t, w.Patch)
+			}
+		}
+		after = append(after, t)
+	}
+	fix, err := opsync.PlanRepair(id, open, after, today, now)
+	if err != nil {
+		return ws
+	}
+	if _, ends := fix["completed_at"]; ends {
+		return ws
+	}
+	patch := map[string]json.RawMessage{"completed_at": json.RawMessage("null")}
+	maps.Copy(patch, fix)
+	// A series standing past its rule's end has no day left, whatever repair says.
+	moved := maps.Clone(open)
+	maps.Copy(moved, patch)
+	if rule, ok := Rule(moved); ok && rule.Until() != "" && dueDate(moved) > rule.Until() {
+		return ws
+	}
+	return append(ws, Write{ID: id, Patch: patch})
+}
+
+// EndedAfterPlanned reports a habit that ended once that day's planned check-in was
+// logged (repair completes a series with no free day left): the check-in can still be
+// corrected (PR 192 review). A habit ended before it was logged is not reopened here.
+func EndedAfterPlanned(id string, row opsync.Entity, tasks []opsync.Entity, date string) bool {
+	if !IsHabit(row) || opsync.IsNull(row["completed_at"]) {
+		return false
+	}
+	rid := opsync.OccurrenceID(id, date)
+	for _, t := range tasks {
+		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && t.String("plan_goal_id") != "" {
+			return row.Number("completed_at") >= t.Number("completed_at")
+		}
+	}
+	return false
 }
 
 // planCurrent acts on the current occurrence: complete (done or tiny) or skip,
