@@ -77,7 +77,7 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
     if (r) showUndoToast(r.label, r.entry?.id ?? null)
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
-  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence }), undefined, isAvoidHabit(c.series))
+  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
 }
 
 /**

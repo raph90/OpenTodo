@@ -110,3 +110,42 @@ func TestPlanLogOnEndedSeries(t *testing.T) {
 		}
 	}
 }
+
+// PR 192 review: a habit that ends today, its planned check-in logged Failed and the
+// series completed by repair, still takes Done for that check-in; a habit ended before
+// its check-in was logged still refuses it.
+func TestPlanLogCorrectsAfterRepairEnds(t *testing.T) {
+	const today = "2026-10-15"
+	tasks := rows("every day until 2026-10-15", today, map[string]string{today: "open"}, nil)
+	tasks[1]["plan_goal_id"] = opsync.JSONOf("goal")
+	ws, err := PlanLog(series, tasks[0], tasks, today, LogFailed, "", 1000, today)
+	if err != nil {
+		t.Fatalf("Failed: %v", err)
+	}
+	tasks = applyWrites(tasks, ws)
+	fix, err := opsync.PlanRepair(series, tasks[0], tasks, today, 1001)
+	if err != nil {
+		t.Fatalf("PlanRepair: %v", err)
+	}
+	maps.Copy(tasks[0], fix)
+	if opsync.IsNull(tasks[0]["completed_at"]) {
+		t.Fatalf("repair left the series open: %v", tasks[0])
+	}
+	ws, err = PlanLog(series, tasks[0], tasks, today, LogDone, "", 1002, today)
+	if err != nil {
+		t.Fatalf("Done after repair: %v", err)
+	}
+	tasks = applyWrites(tasks, ws)
+	for _, r := range tasks {
+		if r.String("id") == opsync.OccurrenceID(series, today) && string(r["skipped"]) == "true" {
+			t.Errorf("today's record is still skipped: %v", r)
+		}
+	}
+
+	ended := rows("every day", today, map[string]string{"2026-10-14": "done"}, nil)
+	ended[1]["plan_goal_id"] = opsync.JSONOf("goal")
+	ended[0]["completed_at"] = opsync.JSONOf(int64(1))
+	if _, err := PlanLog(series, ended[0], ended, "2026-10-14", LogFailed, "", 1002, today); err != ErrNotAHabit {
+		t.Errorf("a habit ended before its check-in was logged: got %v, want ErrNotAHabit", err)
+	}
+}

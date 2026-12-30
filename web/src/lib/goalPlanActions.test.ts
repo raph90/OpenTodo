@@ -454,6 +454,23 @@ it('Undo of Done on the last planned check-in reopens the habit repair completed
   expect((await db.tasks.get(last))!.completed_at).toBeNull()
 })
 
+// PR 192 review: Skipped, then Done on the only repetition of an `every day for 1 time` habit
+// lets repair complete it; Undo of the Done restores Skipped, which frees the repetition again.
+it('Undo of Done after Skipped on the only repetition reopens the habit repair completed', async () => {
+  const once = await createTask({ title: 'Once', recurrence: 'every day for 1 time', due: { date: today } })
+  await updateTask(once, { habit: true })
+  await planOnDays('goal', { kind: 'habit', id: once }, [today], opts)
+  const id = occurrenceId(once, today)
+  await setPlannedDay(id, 'skipped', { today, now: Date.now() })
+  const done = (await setPlannedDay(id, 'done', { today, now: Date.now() + 10 }))!
+  const { planRepair } = await import('./seriesPlan')
+  await mutateMany(planRepair((await db.tasks.get(once))!, await db.tasks.toArray(), today, Date.now() + 1000))
+  expect((await db.tasks.get(once))!.completed_at).not.toBeNull()
+  await undoBatch(done.entry!.id, { today })
+  expect((await db.tasks.get(id))!.skipped).toBe(true)
+  expect((await db.tasks.get(once))!.completed_at).toBeNull()
+})
+
 // PR 192/193 review: Check in after Failed on today's planned check-in also answers an older
 // entry moved onto today, as every other check-in does, in the same step.
 it('Check in after Failed on today\'s planned check-in removes an older entry moved onto today', async () => {

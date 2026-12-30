@@ -289,7 +289,7 @@ func PlanLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 }
 
 func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, note string, now int64, today string, linked bool) ([]Write, error) {
-	if !IsOpen(row) {
+	if !IsOpen(row) && !EndedAfterPlanned(id, row, tasks, date) {
 		return nil, ErrNotAHabit
 	}
 	if _, ok := Rule(row); !ok {
@@ -362,6 +362,22 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 	rec := opsync.HabitRecordFields(src, piece, date, now)
 	maps.Copy(rec, patch)
 	return []Write{{ID: rid, Create: true, Patch: rec}}, nil
+}
+
+// EndedAfterPlanned reports a habit that ended once that day's planned check-in was
+// logged (repair completes a series with no free day left): the check-in can still be
+// corrected (PR 192 review). A habit ended before it was logged is not reopened here.
+func EndedAfterPlanned(id string, row opsync.Entity, tasks []opsync.Entity, date string) bool {
+	if !IsHabit(row) || opsync.IsNull(row["completed_at"]) {
+		return false
+	}
+	rid := opsync.OccurrenceID(id, date)
+	for _, t := range tasks {
+		if t.String("id") == rid && !t.Deleted() && !opsync.IsNull(t["completed_at"]) && t.String("plan_goal_id") != "" {
+			return row.Number("completed_at") >= t.Number("completed_at")
+		}
+	}
+	return false
 }
 
 // planCurrent acts on the current occurrence: complete (done or tiny) or skip,

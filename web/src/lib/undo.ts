@@ -841,9 +841,8 @@ export function undoBatch(id: string, opts: StepOptions = {}): Promise<UndoResul
     // after the batch: the habit reopens too (PR 193 review). Redo completes the check-in again,
     // and repair the habit.
     const { revivals } = await import('./planRevive')
-    // Only records whose completion this Undo actually took back: r.back holds the restored fields' forward values.
-    const reopened = r.back.inverse.flatMap((i) => i.entity === 'task' && i.patch.completed_at != null ? [i.entityId] : [])
-    const revive = await revivals(reopened, entry.created_at, opts.today ?? logicalToday())
+    // Only what this Undo actually took back: r.back holds the restored fields' forward values.
+    const revive = await revivals(r.back.inverse, entry.created_at, opts.today ?? logicalToday())
     if (revive.length) await mutateMany(revive)
     await db.assistantUndo.update(entry.id, { undone_at: Date.now(), redo: r.back })
     return { restored: r.restored, skipped: r.skipped, ...named(entry) }
