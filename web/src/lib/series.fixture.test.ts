@@ -187,3 +187,15 @@ describe('planActOn without a date on an ended series', () => {
     }
   })
 })
+
+// PR 192 review: repair leaves a series open while its last day is an open planned check-in.
+describe('planRepair with an open planned check-in on the last day', () => {
+  it('keeps the series open until the check-in is answered', () => {
+    const today = '2026-10-15'
+    const series = { id: 's', title: 'Gym', habit: true, recurrence: 'every day until 2026-10-15', due: { date: today }, labels: [], completed_at: null, deleted_at: null } as unknown as Task
+    const record = { id: occurrenceId('s', today), series_id: 's', occurrence_date: today, due: { date: today }, completed_at: null, deleted_at: null, plan_goal_id: 'goal' } as unknown as Task
+    const patch = (r: Task) => planRepair(series, [series, r], today, NOW)[0]?.patch as Record<string, unknown> | undefined
+    expect(patch(record)?.completed_at).toBeUndefined()
+    expect(patch({ ...record, completed_at: NOW } as Task)?.completed_at).toBe(NOW)
+  })
+})
