@@ -435,3 +435,25 @@ func TestMissedHabitIsNotLate(t *testing.T) {
 		t.Fatalf("overdue %v, today %v", overdue, today)
 	}
 }
+
+// PR 192 review: a habit that ended today once its planned check-in was logged Failed
+// (repair completes it) still takes Done for that check-in; one ended before its
+// check-in was logged is not an open habit.
+func TestLogHabitCorrectsPlannedAfterEnd(t *testing.T) {
+	f := habitFixture(t)
+	for _, h := range []struct {
+		id    string
+		ended int
+	}{{"swim", 10}, {"row", 3}} {
+		f.task("u1", h.id, h.id, map[string]any{"recurrence": "every day until 2026-10-12", "habit": true, "due": map[string]any{"date": "2026-10-13"}, "completed_at": h.ended})
+		f.task("u1", opsync.OccurrenceID(h.id, "2026-10-12"), h.id, map[string]any{"series_id": h.id, "occurrence_date": "2026-10-12", "due": map[string]any{"date": "2026-10-12"},
+			"completed_at": 5, "skipped": true, "failed": true, "plan_goal_id": "goal-1"})
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "swim", "date": "2026-10-12", "state": "done"})
+	if e := f.get("u1", opsync.OccurrenceID("swim", "2026-10-12")); string(e["skipped"]) == "true" {
+		t.Fatalf("the check-in is still skipped: %v", e)
+	}
+	if _, err := f.call(agent("u1"), "log_habit", map[string]any{"id": "row", "date": "2026-10-12", "state": "done"}); toolCode(err) != "not_a_habit" {
+		t.Fatalf("a habit ended before its check-in = %v", err)
+	}
+}

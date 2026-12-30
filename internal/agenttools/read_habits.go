@@ -131,6 +131,16 @@ func (snap *snapshot) habitOf(id string) (opsync.Entity, error) {
 	return t, nil
 }
 
+// loggableHabitOf is habitOf, also for a habit that ended once that day's planned
+// check-in was logged, so the check-in can be corrected (habits.EndedAfterPlanned).
+func (snap *snapshot) loggableHabitOf(id, date string) (opsync.Entity, error) {
+	t := snap.task(id)
+	if t != nil && snap.visible(t, true) && habits.EndedAfterPlanned(id, t, snap.tasks, date) {
+		return t, nil
+	}
+	return snap.habitOf(id)
+}
+
 func (r *Registry) getHabit(ctx context.Context, userID string, a args) (map[string]any, error) {
 	if err := a.only("", "id", "from", "to", "timezone"); err != nil {
 		return nil, err

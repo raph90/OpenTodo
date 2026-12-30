@@ -4,7 +4,14 @@
 import { createStore } from '../../lib/store'
 import type { DayCell } from '../../lib/habits'
 
-export interface DayNoteTarget { seriesId: string; date: string; occurrenceDate?: string; source?: 'today' }
+export interface DayNoteTarget {
+  seriesId: string
+  date: string
+  occurrenceDate?: string
+  source?: 'today'
+  /** A goal plan's check-in: that record, whichever piece of a split series it is on. */
+  recordId?: string
+}
 
 export const dayNote = createStore<DayNoteTarget | null>('dayNote', null)
 

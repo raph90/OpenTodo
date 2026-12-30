@@ -21,13 +21,21 @@ export async function usedUpBy(record: Task, since: number, today: string): Prom
   return rule && currentOccurrence(open, rule, await db.tasks.toArray(), today) === null ? series.id : null
 }
 
-/** After an Undo: the habits to reopen for the planned check-ins among `ids` it left open. */
-export async function revivals(ids: Iterable<string>, since: number, today: string): Promise<Change[]> {
+/**
+ * After an Undo: the habits to reopen for the planned check-ins it changed. `forward` holds what
+ * the Undo took back (each record's values before it). A check-in it left open may have used up
+ * its habit; one it turned from Done or Tiny back to Skipped or Failed frees a repetition again,
+ * as `freedBy` does for the change itself (PR 192 review).
+ */
+export async function revivals(forward: readonly { entity: string; entityId: string; patch: Record<string, unknown> }[], since: number, today: string): Promise<Change[]> {
   const out = new Map<string, Change>()
-  for (const id of new Set(ids)) {
-    const record = await db.tasks.get(id)
-    if (!record || record.deleted_at || record.completed_at || !isOccurrenceRecord(record)) continue
-    const series = await usedUpBy(record, since, today)
+  for (const c of forward) {
+    if (c.entity !== 'task') continue
+    const record = await db.tasks.get(c.entityId)
+    if (!record || record.deleted_at || !isOccurrenceRecord(record)) continue
+    const series = c.patch.completed_at != null && !record.completed_at
+      ? await usedUpBy(record, since, today)
+      : c.patch.skipped === false && record.skipped ? await freedBy({ ...record, ...c.patch } as Task, record, today) : null
     if (series) out.set(series, { entity: 'task', entityId: series, patch: { completed_at: null } })
   }
   return [...out.values()]

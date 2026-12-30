@@ -29,7 +29,7 @@ export function DayNoteHost() {
   return target && mine ? <DayNoteDialog {...target} onClose={() => dayNote.set(null)} /> : null
 }
 
-export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, source, onClose }: DayNoteTarget & { onClose: () => void }) {
+export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, source, recordId, onClose }: DayNoteTarget & { onClose: () => void }) {
   // Every workspace's: a goal's plan shows check-ins of habits in other workspaces too (PR 192 review).
   const tasks = useTasksOfEveryWorkspace()
   const today = useToday()
@@ -37,8 +37,10 @@ export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, sou
   if (!tasks || !series) return null
   const date = source === 'today' ? habitCheckDay(series, displayDate, tasks) : occurrenceDate ?? displayDate
   if (!date) return null
-  const piece = pieceFor(series, tasks, date)
-  const record = tasks.find((x) => x.id === occurrenceId(piece.id, date) && !x.deleted_at && x.completed_at)
+  // A plan's check-in names its record: after "This and following" it can stay on the first piece (PR 192 review).
+  const rid = recordId ?? occurrenceId(pieceFor(series, tasks, date).id, date)
+  const record = tasks.find((x) => x.id === rid && !x.deleted_at && x.completed_at)
+  const pick = (choice: 'done' | 'tiny' | 'skipped' | 'failed') => act(recordId ? pickPlanned(recordId, choice) : pickDay(seriesId, date, choice))
   const title = `${series.title || t('Untitled')} · ${formatDate(displayDate, 'full', undefined, today)}`
   return (
     <Dialog title={title} onClose={onClose} size="md" testId="day-note">
@@ -49,14 +51,21 @@ export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, sou
         </>
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('How did the day go?')} data-day-note-state>
-          <Button size="sm" variant="secondary" icon="check" onClick={() => act(pickDay(seriesId, date, 'done'))}>{t('Done')}</Button>
-          <Button size="sm" variant="secondary" icon="circle" onClick={() => act(pickDay(seriesId, date, 'tiny'))}>{t('Tiny version')}</Button>
-          <Button size="sm" variant="secondary" icon="minus" onClick={() => act(pickDay(seriesId, date, 'skipped'))}>{t('Skipped')}</Button>
-          <Button size="sm" variant="secondary" icon="x" onClick={() => act(pickDay(seriesId, date, 'failed'))}>{t('Failed')}</Button>
+          <Button size="sm" variant="secondary" icon="check" onClick={() => pick('done')}>{t('Done')}</Button>
+          <Button size="sm" variant="secondary" icon="circle" onClick={() => pick('tiny')}>{t('Tiny version')}</Button>
+          <Button size="sm" variant="secondary" icon="minus" onClick={() => pick('skipped')}>{t('Skipped')}</Button>
+          <Button size="sm" variant="secondary" icon="x" onClick={() => pick('failed')}>{t('Failed')}</Button>
         </div>
       )}
     </Dialog>
   )
+}
+
+/** A plan's check-in's state, written to that record as its menu does (goal-plan-check-ins). */
+async function pickPlanned(recordId: string, choice: 'done' | 'tiny' | 'skipped' | 'failed'): Promise<void> {
+  const { setPlannedDay } = await import('../../lib/goalPlanActions')
+  const r = await setPlannedDay(recordId, choice)
+  if (r) showUndoToast(r.label, r.entry?.id ?? null)
 }
 
 /**
