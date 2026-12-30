@@ -96,7 +96,8 @@ describe('Spans in the calendar', () => {
     await waitFor(() => bars(r.container, id).length > 0, 'the bar')
     const [bar] = bars(r.container, id)
     expect(bars(r.container, id)).toHaveLength(1)
-    expect(piece(bar).style.gridColumn).toBe('2 / span 3')
+    // The week's seven days follow the seven drawn before it, to scroll into (calendar-scroll-days).
+    expect(piece(bar).style.gridColumn).toBe('9 / span 3')
     expect(bar.className).toContain('ui-block')
     expect(bar.className).not.toContain('ui-block--event')
     // The project's hue, as its other tasks have.
@@ -112,8 +113,9 @@ describe('Spans in the calendar', () => {
     await r.unmount()
   })
 
-  it('a span past the shown week is squared off with a chevron on that side', async () => {
-    const id = await createTask({ title: 'Festival', start: '2026-11-07', due: { date: '2026-11-10' }, span: true })
+  it('a span past the drawn days is squared off with a chevron on that side', async () => {
+    // The week of 4 November is drawn with the weeks either side (calendar-scroll-days): 26 October to 15 November.
+    const id = await createTask({ title: 'Festival', start: '2026-11-14', due: { date: '2026-11-18' }, span: true })
     const r = await render(<CalendarView mode="week" date="2026-11-04" />)
     await waitFor(() => bars(r.container, id).length > 0, 'the bar')
     const [bar] = bars(r.container, id)
@@ -128,7 +130,8 @@ describe('Spans in the calendar', () => {
     const id = await trip({ due: { date: '2026-11-05', time: '17:00' } })
     const r = await render(<CalendarView mode="day" date="2026-11-05" />)
     await waitFor(() => bars(r.container, id).length > 0, 'the piece')
-    const [bar] = bars(r.container, id)
+    // The days either side are drawn too (calendar-scroll-days): the 5th's piece is the last.
+    const bar = bars(r.container, id).find((x) => x.querySelector('[data-span-position]')?.textContent === 'Day 3 of 3')!
     expect(bar.querySelector('[data-span-position]')!.textContent).toBe('Day 3 of 3')
     expect(bar.querySelector('[data-span-until]')!.textContent).toBe('until 17:00')
     expect(r.container.querySelector(`[data-block="${id}"]`)).toBeNull()
