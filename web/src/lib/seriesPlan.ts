@@ -83,11 +83,12 @@ export function planActOn(
   if (!rule) return null
   const list = [...tasks]
   const current = currentOccurrence(series, rule, list, today)
-  // A planned check-in is acted on even where the series has no free day left (PR 193 review).
-  if (current === null && date === null) return null
-  // Today's open check-in on a goal's plan is the one an undated check-in or skip means (fork change goal-plans D2).
-  const plannedToday = list.some((t) => t.id === occurrenceId(series.id, today) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && isRecordOf(series.id, t))
-  const on = date ?? (plannedToday && current !== null && today < current && (action.kind === 'complete' || action.kind === 'skip') ? today : current!)
+  // Today's open check-in on a goal's plan is the one an undated check-in or skip means (fork change goal-plans D2),
+  // also where the series has no free day left (PR 193 review).
+  const plannedToday = (action.kind === 'complete' || action.kind === 'skip')
+    && list.some((t) => t.id === occurrenceId(series.id, today) && !t.deleted_at && !t.completed_at && !!t.plan_goal_id && isRecordOf(series.id, t))
+  if (current === null && date === null && !plannedToday) return null
+  const on = date ?? (plannedToday && (current === null || today < current) ? today : current!)
   const recordId = occurrenceId(series.id, on)
   const existing = list.find((t) => t.id === recordId && !t.deleted_at && isRecordOf(series.id, t))
   // An open check-in on a goal's plan is its own day, even where it moved the series past it (fork change goal-plans D2).

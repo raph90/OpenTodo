@@ -27,9 +27,9 @@ export interface PlanResult {
   label: string
 }
 
-async function commit(changes: Change[], label: string): Promise<{ id: string } | null> {
+async function commit(changes: Change[], label: string, tallyLocked = false): Promise<{ id: string } | null> {
   await getDeviceId()
-  return applyBatch(await toProposed(changes), { source: 'action', label })
+  return applyBatch(await toProposed(changes), { source: 'action', label, ...(tallyLocked ? { tallyLocked: true } : {}) })
 }
 
 /** A due on `date`, keeping the time (and zone) of `from` when it has one. */
@@ -167,45 +167,49 @@ export async function completePlanned(taskId: string, opts: { done?: boolean; no
  * Tiny version on an open check-in, and reopening a done one, go through the tick, so a habit
  * linked to an activity logs it (and takes it back) as a tick does.
  */
-export async function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: number; today?: string } = {}) {
+export function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: number; today?: string } = {}) {
+  // Read, plan and write the day under one tally lock, as setPastDay does: a Clear running
+  // at the same time would otherwise undo the instances this step planned around (PR 192 review).
+  return withTallyLock(() => setPlannedDayNow(taskId, choice, opts))
+}
+
+async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?: number; today?: string }) {
   const task = await db.tasks.get(taskId)
   if (!task || task.deleted_at) return null
   const now = opts.now ?? Date.now()
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'
-  if (choice === 'clear') return reopenPlanned(task, kept && !task.slipped, now)
+  if (choice === 'clear') return reopenPlannedNow(task, kept && !task.slipped, now)
   // A habit with several times a day: the day's instances follow the whole-day choice, as on Habits.
   const date = task.occurrence_date ?? task.due?.date
   const extra = task.series_id && date ? await (await import('./habitActions')).dayChoiceExtras(task.series_id, date, choice, now) : []
-  if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny, extra })
+  if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny, extra, tallyLocked: true })
   const patch = { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
   const label = choice === 'failed' ? t('Marked {title} as failed', { title: task.title })
       : choice === 'skipped' ? t('Skipped {title}', { title: task.title })
         : choice === 'slipped' ? t('Marked {title} as slipped', { title: task.title })
           : t('Completed {title}', { title: task.title })
-  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra], label), label }
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra], label, true), label }
 }
 
 /**
  * Reopen a planned check-in, kept on the plan: a done one as its tick reopens it (planReopen,
  * so a linked activity's log goes too), the day's state flags reset, and the day's instances
- * and an amount habit's tallies taken back as Clear on Habits does, in one undoable batch
- * under the tally lock (PR 192 review).
+ * and an amount habit's tallies taken back as Clear on Habits does, in one undoable batch;
+ * the caller holds the tally lock (PR 192 review).
  */
-async function reopenPlanned(task: Task, ticked: boolean, now: number) {
+async function reopenPlannedNow(task: Task, ticked: boolean, now: number) {
   const { applyChanges, reopenDayExtras } = await import('./habitActions')
-  return withTallyLock(async () => {
-    const reset = { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
-    const own = ticked ? planReopen([task]) : [{ entity: 'task' as const, entityId: task.id, patch: {} }]
-    const mine = own.find((c) => c.entity === 'task' && c.entityId === task.id)
-    if (mine) Object.assign(mine.patch, reset)
-    else own.push({ entity: 'task', entityId: task.id, patch: reset })
-    const date = task.occurrence_date ?? task.due?.date
-    const extras = task.series_id && date ? await reopenDayExtras(task.series_id, date, now) : []
-    const label = t('Reopened {title}', { title: task.title })
-    const r = await applyChanges([...own, ...extras], label, { tallyLocked: true })
-    return { entry: r?.entry ?? null, label }
-  })
+  const reset = { completed_at: null, skipped: false, failed: false, tiny: false, slipped: false }
+  const own = ticked ? planReopen([task]) : [{ entity: 'task' as const, entityId: task.id, patch: {} }]
+  const mine = own.find((c) => c.entity === 'task' && c.entityId === task.id)
+  if (mine) Object.assign(mine.patch, reset)
+  else own.push({ entity: 'task', entityId: task.id, patch: reset })
+  const date = task.occurrence_date ?? task.due?.date
+  const extras = task.series_id && date ? await reopenDayExtras(task.series_id, date, now) : []
+  const label = t('Reopened {title}', { title: task.title })
+  const r = await applyChanges([...own, ...extras], label, { tallyLocked: true })
+  return { entry: r?.entry ?? null, label }
 }
 
 /** The id of the task → activity link a planned activity's task is made with. */
