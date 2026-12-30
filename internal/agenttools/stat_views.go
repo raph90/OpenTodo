@@ -7,6 +7,7 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/measures"
 	"github.com/OpenTodoApp/opentodo/internal/stats"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+	"github.com/OpenTodoApp/opentodo/internal/zoned"
 	"slices"
 	"strings"
 )
@@ -127,14 +128,12 @@ func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statRe
 			return
 		}
 		v.extra["confirmation_habit_id"] = hid
-		confirmed = map[string]bool{}
-		for _, c := range habits.DaysWith(hid, h, d.data.Tasks, from, d.today, d.today, d.md.opts) {
-			if c.State == habits.Done {
-				confirmed[c.Date] = true
-			}
-		}
+		confirmed = d.confirmedDays(hid, h, from)
 	}
 	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, d.data.Tallies), confirmed, from, d.today)
+	for len(days) > 0 && days[0].Date < start {
+		days = days[1:]
+	}
 	for _, day := range days {
 		v.levels = append(v.levels, day.Level)
 	}
@@ -144,6 +143,41 @@ func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statRe
 	v.sum = stats.MeasuredSummary(s, days, weeks, d.today)
 	v.extra["included_days"], v.extra["value"] = count, days[len(days)-1].Value
 	v.attribution = stats.Breakdown(v.sum.Change, []stats.Contribution{{Kind: "activity", Source: id, Stat: s.String("id"), Count: float64(count), Points: v.sum.Change}}, 0)
+}
+
+func (d *statData) confirmedDays(id string, h opsync.Entity, from string) map[string]bool {
+	confirmed := map[string]bool{}
+	// A zoned occurrence can cross midnight and the viewer's day boundary.
+	dues := map[string]*zoned.Due{}
+	for _, piece := range opsync.Lineage(id, h, d.data.Tasks) {
+		if habits.Goal(piece.Row) > 0 {
+			continue
+		}
+		for _, t := range d.data.Tasks {
+			if t.Deleted() || !opsync.IsRecordOf(piece.ID, t) {
+				continue
+			}
+			due := zoned.DecodeDue(t["due"])
+			if due == nil {
+				due = zoned.DecodeDue(piece.Row["due"])
+			}
+			dues[opsync.RecordDate(t)] = due
+		}
+	}
+	for _, c := range habits.DaysWith(id, h, d.data.Tasks, habits.AddDays(from, -2), habits.AddDays(d.today, 2), d.today, d.md.opts) {
+		if c.State != habits.Done {
+			continue
+		}
+		date := c.Date
+		if due := dues[date]; due != nil && due.TZ != nil && due.Time != nil {
+			due.Date = date
+			if ms, ok := zoned.DueInstantMs(due, d.loc); ok {
+				date = d.data.DayOf(float64(ms))
+			}
+		}
+		confirmed[date] = true
+	}
+	return confirmed
 }
 
 func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {

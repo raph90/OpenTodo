@@ -64,7 +64,8 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
   const range = c.yMax - c.yMin || 1
   const y = (v: number) => ((c.yMax - v) / range) * 100
   const line = (pts: Chart['actual']) => pts.map((p) => `${x(p.date).toFixed(2)},${y(p.value).toFixed(2)}`).join(' ')
-  const progressPath = goalChartPath(c.actual.map((p) => [x(p.date), y(p.value)]))
+  const gapBefore = (i: number) => !!c.bands && i > 0 && i < c.actual.length && daysBetweenISO(c.actual[i - 1].date, c.actual[i].date) > 1
+  const progressPath = goalChartPath(c.actual.map((p) => [x(p.date), y(p.value)]), gapBefore)
 
   const n = c.actual.length
   const first = c.actual[0]
@@ -172,7 +173,7 @@ export function GoalChart({ chart: c }: { chart: Chart }) {
           <div className="absolute inset-0" role="group" aria-label={t('Progress over time')} onKeyDown={move} data-goal-axis={`${c.start}/${c.end}`}>
             {c.actual.map((p, i) => {
               const on = active === i
-              const shown = dotsAll || i === n - 1 || on
+              const shown = dotsAll || i === n - 1 || on || gapBefore(i) || gapBefore(i + 1)
               return (
                 <button key={`${p.date}-${i}`} type="button" ref={(el) => { if (el) points.current.set(i, el); else points.current.delete(i) }}
                   tabIndex={i === cursor ? 0 : -1} aria-label={tip(i)}

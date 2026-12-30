@@ -7,7 +7,32 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
+
+func TestZonedActivityConfirmation(t *testing.T) {
+	f := newFixture(t)
+	f.put("u1", "user_prefs", "me", map[string]any{"day_start": "04:00"})
+	f.task("u1", "veg", "Vegetables", map[string]any{"habit": true, "habit_activity": true})
+	due := map[string]any{"date": "2026-10-13", "time": "01:00", "tz": "UTC"}
+	f.task("u1", "log", "Confirm", map[string]any{"habit": true, "recurrence": "every day", "due": due})
+	f.task("u1", opsync.OccurrenceID("log", "2026-10-13"), "Confirm", map[string]any{"series_id": "log", "due": due, "completed_at": 1})
+	f.put("u1", "stat", "rate", map[string]any{"kind": "measured", "title": "Rate", "activity_id": "veg", "confirmation_habit_id": "log", "window_days": 1, "zero": 0, "hundred": 1})
+	read := func() any {
+		return f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "rate", "timezone": "UTC"})["level"]
+	}
+	if got := read(); got != 0.0 {
+		t.Fatal(got)
+	}
+	f.put("u1", "stat", "rate", map[string]any{"measure_id": "stale"})
+	if got := read(); got != nil {
+		t.Fatal(got)
+	}
+	f.mustCall(agent("u1"), "update_stat", map[string]any{"id": "rate", "activity_id": "veg"})
+	if got := read(); got != 0.0 {
+		t.Fatal(got)
+	}
+}
 
 func TestStatWritePermissions(t *testing.T) {
 	f := newFixture(t)

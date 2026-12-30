@@ -33,12 +33,14 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
     const habit = data.tasks.find((t) => t.id === stat.confirmation_habit_id && isOpenHabit(t) && !isAvoidHabit(t))
     const start = stat.created_at ? data.dayOf(stat.created_at) : today
     const history = addDaysISO(today, -84)
-    const from = addDaysISO(start < history ? start : history, 1 - Math.min(3640, stat.window_days ?? 14))
+    const first = start < history ? start : history
+    const from = addDaysISO(first, 1 - Math.min(3640, stat.window_days ?? 14))
     const confirmed = habit && new Set(habitDays(habit, data.tasks, from, today, today, { ...data.habitOpts, tallies: data.tallies })
       .filter((d) => d.state === 'done').map((d) => d.date))
-    const { days, count } = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
+    const { days: rolling, count } = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
       ? rollingLevels(stat, dayTotals(activity.id, data.tallies), confirmed, from, today)
       : { days: [], count: 0 }
+    const days = rolling.filter((day) => day.date >= first)
     const s = measuredSummary(stat, count ? days : [], weeks, today)
     return { stat, levels: days, parts: new Map(), effects: [], summary: { ...s, moved: [] }, measured: { ...s, read: 'activity', includedDays: count },
       breakdown: breakdown(s.change, count ? [{ kind: 'activity', source: stat.activity_id, stat: stat.id, count, points: s.change }] : [], 0) }

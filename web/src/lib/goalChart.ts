@@ -331,6 +331,6 @@ export function statChart(levels: readonly GoalChartPoint[], today: string, days
     // A chosen period keeps its own start; on its first day the axis runs a day past it, never into the period before.
     start: start < last ? start : window ? start : addDaysISO(last, -1), end: window && start >= last ? addDaysISO(start, 1) : last, today: last === today ? today : null, percent: false, milestone: false, mean: null, unit: '',
     yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
-    status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
+    status: { now: actual.at(-1)?.date === last ? actual.at(-1)!.value : null, pace: null, delta: null, state: 'empty' },
   }
 }

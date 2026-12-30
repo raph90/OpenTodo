@@ -9,6 +9,17 @@ import vectors from './statLevel.vectors.json'
 import rolling from './rollingActivity.vectors.json'
 import { statViews } from './statViews'
 
+it('counts zoned confirmations on the logical day and hides warm-up dates', () => {
+  const due = { date: '2026-10-13', time: '01:00', tz: 'UTC' }
+  const tasks = [taskOf({ id: 'veg', habit: true, habit_activity: true }), { ...taskOf({ id: 'log', habit: true, recurrence: 'every day' }), due }, { ...taskOf({ record_of: 'log', date: due.date }), due }]
+  const stat = { ...OP_DEFAULTS.stat, id: 's', kind: 'measured', activity_id: 'veg', confirmation_habit_id: 'log', window_days: 1, zero: 0, hundred: 1, _clock: {} } as Stat
+  const read = () => statViews([stat], [], { tasks, tallies: [], readings: new Map(), dayOf, projects: [], labels: [], measures: [], habitOpts: { weekStart: 1, zone: 'UTC', dayStart: 240 } }, '2026-10-12', 1)[0]
+  expect(read().summary.level).toBe(0)
+  stat.confirmation_habit_id = null
+  stat.window_days = 14
+  expect(read().levels[0].date).toBe('2026-07-20')
+})
+
 it('uses confirmed amounts independent of the chart range and expires without losing history', () => {
   const s = { ...OP_DEFAULTS.stat, id: 's', kind: 'measured', activity_id: 'veg', confirmation_habit_id: 'log', zero: 0, hundred: 4, window_days: 14, _clock: {} } as Stat
   const tasks = [taskOf({ id: 'veg', habit: true, habit_activity: true }), taskOf({ id: 'log', habit: true, recurrence: 'every day', due: '2026-01-02' }), taskOf({ record_of: 'log', date: '2026-01-01' })]

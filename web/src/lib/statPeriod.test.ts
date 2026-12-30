@@ -154,6 +154,11 @@ describe('rangeBreakdown through layers of shared members', () => {
 
 
 describe('the page period (stat-page-periods)', () => {
+  it('keeps historical points without reporting an expired score today', () => {
+    const c = statChart([{ date: '2026-01-01', value: 50 }, { date: '2026-01-03', value: 70 }], '2026-01-04', 7, [])
+    expect(c.status.now).toBeNull()
+    expect(c.actual).toHaveLength(2)
+  })
   const levels = [
     { date: '2026-12-13', level: 50 }, { date: '2026-12-14', level: 52 }, { date: '2026-12-15', level: 49 },
     { date: '2026-12-16', level: 55 }, { date: '2026-12-17', level: 56 },

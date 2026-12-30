@@ -123,6 +123,9 @@ func (r *Registry) planStat(ctx context.Context, c Caller, a args, create bool) 
 }
 
 func (d *statData) activitySettings(cur opsync.Entity, a args, p map[string]json.RawMessage) error {
+	if a.present("activity_id") {
+		p["measure_id"] = nullRaw
+	}
 	if cur == nil {
 		p["window_days"], p["rate_period"] = raw(14), raw("day")
 		p["band_bad"], p["band_ok"], p["band_good"], p["band_excellent"] = raw(25), raw(50), raw(75), raw(100)
