@@ -168,13 +168,14 @@ export async function completePlanned(taskId: string, opts: { done?: boolean; no
  * Tiny version on an open check-in, and reopening a done one, go through the tick, so a habit
  * linked to an activity logs it (and takes it back) as a tick does.
  */
-export function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: number; today?: string } = {}) {
+/** `also`: changes that go with the day's choice in its batch (Check in's moved entries of today). */
+export function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: number; today?: string; also?: Change[] } = {}) {
   // Read, plan and write the day under one tally lock, as setPastDay does: a Clear running
   // at the same time would otherwise undo the instances this step planned around (PR 192 review).
   return withTallyLock(() => setPlannedDayNow(taskId, choice, opts))
 }
 
-async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?: number; today?: string }) {
+async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?: number; today?: string; also?: Change[] }) {
   const task = await db.tasks.get(taskId)
   if (!task || task.deleted_at) return null
   const now = opts.now ?? Date.now()
@@ -195,7 +196,7 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
   // Done turned Skipped or Failed frees a repetition repair may have used up: the habit reopens (PR 192 review).
   const freed = await freedBy(task, { ...task, ...patch }, opts.today ?? logicalToday())
   const revive: Change[] = freed ? [{ entity: 'task', entityId: freed, patch: { completed_at: null } }] : []
-  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra, ...stops, ...revive], label, true), label }
+  return { entry: await commit([{ entity: 'task', entityId: taskId, patch }, ...extra, ...stops, ...revive, ...(opts.also ?? [])], label, true), label }
 }
 
 /**

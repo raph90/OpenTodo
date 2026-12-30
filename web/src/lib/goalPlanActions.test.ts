@@ -453,3 +453,24 @@ it('Undo of Done on the last planned check-in reopens the habit repair completed
   await undoBatch(done.entry!.id, { today })
   expect((await db.tasks.get(last))!.completed_at).toBeNull()
 })
+
+// PR 192/193 review: Check in after Failed on today's planned check-in also answers an older
+// entry moved onto today, as every other check-in does, in the same step.
+it('Check in after Failed on today\'s planned check-in removes an older entry moved onto today', async () => {
+  const daily = await createTask({ title: 'Walk', recurrence: 'every day', due: { date: today } })
+  await updateTask(daily, { habit: true })
+  const series = (await db.tasks.get(daily))!
+  const yesterday = '2026-10-11'
+  const movedId = occurrenceId(daily, yesterday)
+  await db.tasks.put({ ...series, id: movedId, series_id: daily, occurrence_date: yesterday, due: { date: today }, habit: false, recurrence: null, completed_at: null })
+  await planOnDays('goal', { kind: 'habit', id: daily }, [today], opts)
+  const todayId = occurrenceId(daily, today)
+  await setPlannedDay(todayId, 'failed', { today, now: 1000 })
+  const { checkIn } = await import('./habitActions')
+  const r = await checkIn(daily, false, { today, now: 2000 })
+  expect(r?.recordId).toBe(todayId)
+  expect((await db.tasks.get(movedId))!.deleted_at).toBe(2000)
+  // One step: Undo brings the moved entry back with today's Failed.
+  await undoBatch(r!.entry!.id, { today })
+  expect((await db.tasks.get(movedId))!.deleted_at).toBeFalsy()
+})

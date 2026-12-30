@@ -368,7 +368,7 @@ export async function checkIn(seriesId: string, tiny = false, opts: { now?: numb
   // Done, as the plan's day menu does, also on a habit with no free day left (PR 193 review).
   const planned = rows.find((r) => !r.deleted_at && r.plan_goal_id && r.completed_at && !!r.series_id && isRecordOf(r.series_id, r) && recordDate(r) === today)
   if (planned) {
-    const r = await (await import('./goalPlanActions')).setPlannedDay(planned.id, tiny ? 'tiny' : 'done', { now: opts.now, today: localToday })
+    const r = await (await import('./goalPlanActions')).setPlannedDay(planned.id, tiny ? 'tiny' : 'done', { now, today: localToday, also: [...scheduledToday(rows, localToday, planned.id, now), ...extra] })
     return r ? { entry: r.entry, label: r.label, recordId: planned.id } : null
   }
   // Extra check-ins leave the next scheduled day alone. Target habits also log today when overdue.
