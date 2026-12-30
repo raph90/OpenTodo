@@ -496,7 +496,8 @@ export async function dayChoiceExtras(seriesId: string, date: string, choice: Da
   const piece = pieceFor(series, rows, date)
   const record = rows.find((r) => r.id === occurrenceId(piece.id, date) && !r.deleted_at)
   // A planned record keeps its own due when completed, moved or not (PR 193 review).
-  const shown = habitViewDate(piece, date, undefined, record?.due ?? piece.due)
+  // and stands on its own due's day once moved to another date (PR 192 review).
+  const shown = habitViewDate(piece, record?.due?.date ?? date, undefined, record?.due ?? piece.due)
   const instances = await dayInstanceChanges(series, shown, choice, now)
   if (choice !== 'clear' || habitGoal(series) <= 0) return instances
   const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))

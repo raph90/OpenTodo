@@ -752,3 +752,18 @@ it('dayChoiceExtras follows an open record moved across midnight', async () => {
   const days = new Set(changes.filter((c) => c.entity === 'habit_instance').map((c) => (c.patch as { date?: string }).date))
   expect([...days]).toEqual([due.date])
 })
+
+// PR 192 review: Done on a planned record moved to another date in Calendar sets the instances of the day it now stands on.
+it('dayChoiceExtras follows an open record moved to another date', async () => {
+  const now = Date.UTC(2026, 9, 14, 12)
+  const key = '2026-10-14'
+  const moved = '2026-10-15'
+  const times = ['19:00', '21:00']
+  const id = await habit('Read', 'every day', key)
+  await updateTask(id, { due: { date: key }, habit_times: times })
+  const series = (await db.tasks.get(id))!
+  await db.tasks.put({ ...series, id: occurrenceId(id, key), series_id: id, occurrence_date: key, due: { date: moved }, habit: false, recurrence: null, completed_at: null })
+  const changes = await dayChoiceExtras(id, key, 'done', now)
+  const days = new Set(changes.filter((c) => c.entity === 'habit_instance').map((c) => (c.patch as { date?: string }).date))
+  expect([...days]).toEqual([moved])
+})
