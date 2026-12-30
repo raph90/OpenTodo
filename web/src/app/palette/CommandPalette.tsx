@@ -25,8 +25,9 @@ import { canEditProject, roleOf } from '../../lib/sharing'
 import { useViewMode } from '../../lib/sections'
 import { NO_TASKS, useLiveTasks } from '../../lib/liveTasks'
 import type { User } from '../../lib/types'
-import { ComboboxField, ComboboxList, ComboboxPanel, Dialog, Confirmation } from '../../ui'
+import { Button, ComboboxField, ComboboxList, ComboboxPanel, Dialog, Confirmation } from '../../ui'
 import { useCombobox } from '../../ui'
+import { takeHeldText } from '../pullHold'
 import { CatalogueIcon, Icon } from '../../ui'
 import { currentFilter, listState } from '../listActions'
 import { NamePrompt } from '../NamePrompt'
@@ -57,8 +58,13 @@ export const PALETTE_LIMIT = 50
 const DEBOUNCE_MS = 150
 const RECENT = 10
 
-export default function CommandPalette({ user, onClose, showShortcuts, initialMode = 'search', initialText, logWin }: {
+/** The pulled Search's order (pull-down-search): projects, then the other items, then commands and settings. */
+const pulledRank = (e: Entry): number => (e.kind === 'project' ? 0 : e.kind === 'command' || e.kind === 'settings' ? 2 : 1)
+
+export default function CommandPalette({ user, onClose, showShortcuts, initialMode = 'search', initialText, logWin, pulled = false }: {
   user: User | null; onClose: () => void; showShortcuts: () => void; initialMode?: BarMode
+  /** Opened by pulling a page down (pull-down-search): the field at the top with Cancel, projects first. */
+  pulled?: boolean
   /** Text Add mode starts with (the workbench shows the chips with it). */
   initialText?: string
   /** Opened by "Log a win" (today-closed-list D6): Add mode with "Log as done" on. */
@@ -190,10 +196,17 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
     getKey: (e) => e.key, getLabel: labelOf, getSecondary: (e) => secondaryOf(e, false), getKeywords: (e) => e.keywords, getGroup: groupOf,
     // Completed tasks and archived projects come after the rest of their kind (GitHub issue #2426).
     getDemoted: (e) => !!e.marker?.split(' · ').some((m) => m === 'completed' || m === 'archived'),
+    getRank: pulled ? pulledRank : undefined,
     onPick: (e) => runEntry(e),
     onClose: () => { if (keepOpen.current) keepOpen.current = false; else onClose() },
   })
   useResetOnChange([state.query], () => setTyped(state.query))
+  // Letters typed while the pulled Search loaded went to the field the pull focused (PR 195 review).
+  useEffect(() => {
+    if (!pulled) return
+    const held = takeHeldText()
+    if (held) field.setQuery(held)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, on opening
   // The results for the text typed so far are on screen (performance-10k D4): once per typed
   // text, so the notes and filter results the debounced query adds later are outside the number.
   useEffect(() => { if (state.query.trim()) perfMark(SEARCH_RESULTS) }, [state.query])
@@ -242,24 +255,31 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
   const closesFromAdd = initialMode === 'add'
   const escape = () => (bar === 'search' || (bar === 'add' && closesFromAdd) ? onClose() : toMode('search'))
   // The selected task, named at the field's end: what the task commands act on.
-  const context = task ? (
+  // Not in the pulled Search: on a narrow phone the chip and Cancel would squeeze the field (PR 195 review).
+  const context = task && !pulled ? (
     <span className="inline-flex max-w-[14rem] shrink-0 items-center gap-1 truncate rounded-full border border-default px-2 py-0.5 text-meta text-muted" data-palette-context>
       <Icon name="check" size="xs" className="shrink-0" /><span className="truncate">{task.title || t('Untitled')}</span>
     </span>
   ) : undefined
   return (
-    <Dialog title={t('Search and commands')} label={t('Search and commands')} onClose={onClose} testId="command-palette" motion="fade" placement="palette"
-      onEscape={escape}>
+    <Dialog title={t('Search and commands')} label={t('Search and commands')} onClose={onClose} testId="command-palette" motion="fade" placement={pulled ? 'search' : 'palette'}
+      onEscape={escape} data-pulled-search={pulled || undefined}>
       <div data-combobox data-palette data-bar-mode-current={bar} onKeyDownCapture={onKeyDownCapture} className="max-sm:flex max-sm:min-h-0 max-sm:flex-1 max-sm:flex-col">
-        <ModeSwitch modes={modes} mode={bar} onMode={toMode} />
+        {!pulled && <ModeSwitch modes={modes} mode={bar} onMode={toMode} />}
         {bar === 'add' && <AddPanel initial={initialText} projectId={route.view === 'project' ? route.id : null} onAdd={(input) => addFromBar(input, route, user?.id)} onAddMany={(inputs) => addManyFromBar(inputs, route, user?.id)}
           onAddAndOpen={async (input) => { await addFromBar(input, route, user?.id, true); onClose() }}
           win={logWin ? { onLog: (input, open) => logWinFromBar(input, route, open).then(() => { if (open) onClose() }) } : undefined}
           escape={{ label: closesFromAdd ? t('Close') : t('Back'), run: escape }} />}
+        {bar === 'ask' && pulled && <div className="flex justify-end"><Button variant="ghost" size="sm" className="touch-target me-1" onClick={onClose} data-pulled-cancel>{t('Cancel')}</Button></div>}
         {bar === 'ask' && <AskPanel onSent={onClose} />}
         {(bar === 'search' || bar === 'commands') && <>
-          <ComboboxField state={field} look="palette" trailing={context} label={bar === 'commands' ? t('Run a command') : t('Search tasks, projects and commands')}
-            placeholder={bar === 'commands' ? t('Type a command…') : t('Search or type a command…')} expanded autoFocus />
+          <div className="flex items-center">
+            <div className="min-w-0 flex-1">
+              <ComboboxField state={field} look="palette" trailing={context} label={bar === 'commands' ? t('Run a command') : t('Search tasks, projects and commands')}
+                placeholder={bar === 'commands' ? t('Type a command…') : pulled ? t('Search') : t('Search or type a command…')} expanded autoFocus />
+            </div>
+            {pulled && <Button variant="ghost" size="sm" className="touch-target me-1 shrink-0" onClick={onClose} data-pulled-cancel>{t('Cancel')}</Button>}
+          </div>
           <ComboboxList state={state} look="palette" label={t('Results')} emptyText={t('Nothing matches. Try fewer letters, or a filter query.')}
             renderLeading={(e) => {
               const plain = <Icon name={e.icon ?? KIND_ICON[e.kind]} className="text-faint" />
@@ -267,7 +287,7 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
             }}
             renderTrailing={(e) => (e.shortcut ? <ShortcutKeys keys={e.shortcut} /> : null)}
             renderSecondary={(e) => { const s = notes.snippets.get(e.key); return s?.length ? <Snippet segments={s} lead={e.kind === 'note' ? e.marker : undefined} /> : null }} />
-          <BarFooter />
+          {!pulled && <BarFooter />}
         </>}
       </div>
     </Dialog>

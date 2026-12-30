@@ -16,6 +16,7 @@ import { registerListState, type ListState } from '../listActions'
 import { navigate, parseRoute, routePath } from '../router'
 import { Shell } from '../Shell'
 import CommandPalette from './CommandPalette'
+import { holdKeyboard } from '../pullHold'
 import { filterEntries, hasFilterTerm } from './filterEntries'
 import { buildEntries, makeTaskEntry } from './index'
 import { commands, type PaletteContext } from './registry'
@@ -229,6 +230,77 @@ describe('the box (2.2, 2.3, 5.2)', () => {
     const res = await axe.run(document.querySelector('[data-testid="command-palette"]')!, { rules: { 'color-contrast': { enabled: false } } })
     expect(res.violations.map((v) => v.id)).toEqual([])
     off()
+    await r.unmount()
+  })
+
+  // pull-down-search: the pulled Search has its field first, no mode tabs, Cancel, and projects before tasks and commands.
+  it('the pulled Search lists projects first, then tasks, then commands, and Cancel closes it', async () => {
+    await createTask({ title: 'Home insurance renewal' })
+    await createTask({ title: 'Call home' })
+    await createProject({ name: 'Renovation at home' })
+    navigate({ view: 'inbox' })
+    const onClose = vi.fn()
+    const r = await render(<CommandPalette user={user} onClose={onClose} showShortcuts={() => {}} pulled />)
+    await waitFor(() => !!field(), 'the field')
+    expect(document.querySelector('[data-palette] [role="tablist"]')).toBeNull()
+    expect(document.querySelector('[data-overlay-close]')).toBeNull()
+    await waitFor(() => document.activeElement === field(), 'the field focused')
+    await type(field(), 'home')
+    await waitFor(() => options().some((o) => o.includes('Renovation at home')) && options().some((o) => o.includes('Call home')))
+    const labels = options()
+    const at = (text: string) => labels.findIndex((o) => o.includes(text))
+    expect(at('Renovation at home')).toBe(0)
+    expect(at('Call home')).toBeGreaterThan(0)
+    // A command that matches ("Search Help for “home”") comes after every task.
+    await waitFor(() => options().some((o) => o.includes('Search Help')), 'the Help command')
+    expect(options().findIndex((o) => o.includes('Search Help'))).toBeGreaterThan(Math.max(at('Call home'), at('Home insurance renewal')))
+    ;(document.querySelector('[data-pulled-cancel]') as HTMLButtonElement).click()
+    expect(onClose).toHaveBeenCalled()
+    await r.unmount()
+  })
+
+  // PR 195 review: letters typed while the pulled Search loads went to the field the pull focused.
+  it('the pulled Search starts with what was typed into the field the pull focused', async () => {
+    holdKeyboard()
+    ;(document.activeElement as HTMLInputElement).value = 'reno'
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} pulled />)
+    await waitFor(() => field()?.value === 'reno', 'the typed text handed over')
+    await r.unmount()
+  })
+
+  // PR 195 review: the selected task's chip would squeeze the field and Cancel on a narrow phone.
+  it('the pulled Search leaves out the selected task\'s chip', async () => {
+    const t = task({ id: 'sel', title: 'A task with a rather long title that fills the chip' })
+    await db.tasks.put(t)
+    const off = registerListState(listFor(t))
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} pulled />)
+    await waitFor(() => !!field(), 'the field')
+    expect(document.querySelector('[data-palette-context]')).toBeNull()
+    await r.unmount()
+    const usual = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!document.querySelector('[data-palette-context]'), 'the chip in the usual Search')
+    await usual.unmount()
+    off()
+  })
+
+  it('the pulled Search keeps Cancel in Ask', async () => {
+    const onClose = vi.fn()
+    const r = await render(<CommandPalette user={user} onClose={onClose} showShortcuts={() => {}} initialMode="ask" pulled />)
+    await waitFor(() => !!document.querySelector('[data-pulled-cancel]'), 'Cancel in Ask')
+    ;(document.querySelector('[data-pulled-cancel]') as HTMLButtonElement).click()
+    expect(onClose).toHaveBeenCalled()
+    await r.unmount()
+  })
+
+  it('the usual Search keeps its order: a task that matches better comes before a project', async () => {
+    await createTask({ title: 'Home' })
+    await createProject({ name: 'Renovation at home' })
+    navigate({ view: 'inbox' })
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!field(), 'the field')
+    await type(field(), 'home')
+    await waitFor(() => options().some((o) => o.includes('Renovation at home')) && options().some((o) => o === 'Home' || o.startsWith('Home')))
+    expect(options().findIndex((o) => o.includes('Renovation at home'))).toBeGreaterThan(0)
     await r.unmount()
   })
 
