@@ -56,7 +56,7 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     await r.unmount()
   })
 
-  it('keeps the same groups on Notes, Habits, Activities and Goals, with no habits of the day or active goals', async () => {
+  it('keeps the same groups and shows open goals only on the Goals tab', async () => {
     await setHabitsOn(true)
     await setGoalsOn(true)
     const home = await createProject({ name: 'Home' })
@@ -67,12 +67,13 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     const project = () => r.container.querySelector(`[data-project-id="${home}"]`)
     await waitFor(() => !!project(), 'the Projects group on Today')
     const onToday = groups(r.container)
-    for (const route of [{ view: 'notes' }, { view: 'habits' }, { view: 'habits', tab: 'activities' }, { view: 'goals', tab: 'goals' }, { view: 'goals', tab: 'stats' }] as const) {
+    for (const route of [{ view: 'notes' }, { view: 'habits' }, { view: 'habits', tab: 'activities' }, { view: 'goals', entryTab: 'goals' }, { view: 'goals', tab: 'stats' }] as const) {
       await r.rerender(<Sidebar route={route as never} user={user} onAddTask={() => {}} />)
       await waitFor(() => !!project(), `the Projects group on ${JSON.stringify(route)}`)
       expect(groups(r.container)).toEqual(onToday)
-      // The Habits space's day and Active goals are gone; Add task stays.
-      expect(r.container.textContent).not.toContain('Get fit')
+      if (route.view === 'goals' && 'entryTab' in route) {
+        await waitFor(() => !!r.container.textContent?.includes('Get fit'), 'open goal on Goals')
+      } else expect(r.container.textContent).not.toContain('Get fit')
       expect(r.container.querySelector(`[data-space-habit="${read}"]`)).toBeNull()
       expect(r.container.querySelector('button[aria-label="Add task"]')).not.toBeNull()
     }

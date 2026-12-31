@@ -3,6 +3,7 @@
 // sub-goals, and period switcher (week, month, quarter, year, whole goal).
 import { useEffect, useState } from 'react'
 import { deleteGoal, removeGoalLink, setGoalLink, updateGoal } from '../../lib/goalActions'
+import { goalRelationships } from '../../lib/goalRelationships'
 import { goalDetail } from '../../lib/goalHistory'
 import { goalTrends } from '../../lib/trends'
 import { TrendPair } from '../TrendChange'
@@ -47,7 +48,7 @@ export function GoalPage({ id }: { id: string }) {
   const [period, setPeriod] = useState<GoalPeriod>('whole')
   const [editing, setEditing] = useState(false)
   const [describing, setDescribing] = useState(false)
-  const [linkKind, setLinkKind] = useState<'habit' | 'task' | 'project' | 'label'>('habit')
+  const [linkKind, setLinkKind] = useState<'habit' | 'task' | 'project' | 'label' | 'goal'>('habit')
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
   const [linking, setLinking] = useState(false)
@@ -72,7 +73,13 @@ export function GoalPage({ id }: { id: string }) {
   const pct = Math.round(ev.progress * 100)
   const overdue = goal.target_date && goal.target_date < today && !ev.onPace
   const expPct = Math.round(ev.expectedPace * 100)
-  const subGoals = model.goals.filter((g) => g.parent_id === goal.id)
+  const graph = model.ctx.relationships ?? goalRelationships(model.goals, model.links)
+  const children = graph.children.get(goal.id)
+  const subGoals = model.goals.filter((g) => children?.has(g.id))
+  const targets = linking && linkKind === 'goal'
+    ? model.goals.filter((g) => !children?.get(g.id)?.contributes && !graph.wouldCycle(goal.id, g.id))
+    : []
+  const validTarget = !!linkTarget && (linkKind !== 'goal' || targets.some((g) => g.id === linkTarget))
 
   const average = averageSettings(goal)
   const ref = average?.source === 'habit' || average?.source === 'activities' ? null : goal.metric_measure_id
@@ -179,15 +186,17 @@ export function GoalPage({ id }: { id: string }) {
                 <div className="min-w-0">
                   <span className="block truncate text-body text-default">{item.kind === 'metric' && metricName ? metricName : item.label}</span>
                   {item.kind === 'subgoal' ? (
-                    <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} />
+                    <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} legacy={!!children?.get(item.id)?.legacy} />
                   ) : (
                     <span className="text-meta text-muted">{item.kind} · {item.detail} · {t('weight {w}', { w: item.weight })}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-body font-medium tabular-nums text-strong">{Math.round(item.score * 100)}%</span>
-                  {(item.kind === 'habit' || item.kind === 'task' || item.kind === 'project' || item.kind === 'label') && (
-                    <Button size="sm" variant="ghost" onClick={() => act(removeGoalLink(item.id))}>{t('Remove')}</Button>
+                  {item.kind !== 'metric' && (
+                    <Button size="sm" variant="ghost" onClick={() => act(item.kind === 'subgoal'
+                      ? updateGoal(item.id, { parentEdits: [{ action: 'remove', parentId: goal.id }] })
+                      : removeGoalLink(item.id))}>{t('Remove')}</Button>
                   )}
                 </div>
               </li>
@@ -197,7 +206,7 @@ export function GoalPage({ id }: { id: string }) {
         {linking && <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!linkTarget) return
+            if (!validTarget) return
             const wNum = Number(linkWeight) > 0 ? Number(linkWeight) : 1
             act((async () => {
               await setGoalLink(goal.id, linkKind, linkTarget, wNum)
@@ -208,22 +217,27 @@ export function GoalPage({ id }: { id: string }) {
           }}
           className="flex flex-wrap items-center gap-2"
         >
-          <Select value={linkKind} onChange={(e) => { setLinkKind(e.target.value as 'habit' | 'task' | 'project' | 'label'); setLinkTarget('') }} className="w-28" aria-label={t('Link type')}>
+          <Select value={linkKind} onChange={(e) => { setLinkKind(e.target.value as typeof linkKind); setLinkTarget('') }} className="w-28" aria-label={t('Link type')}>
             <option value="habit">{t('Habit')}</option>
             <option value="task">{t('Task')}</option>
             <option value="project">{t('Project')}</option>
             <option value="label">{t('Label')}</option>
+            <option value="goal">{t('Goal')}</option>
           </Select>
-          <Select value={linkTarget} onChange={(e) => setLinkTarget(e.target.value)} className="w-52" aria-label={t('Target')}>
+          <Select value={validTarget ? linkTarget : ''} onChange={(e) => {
+            setLinkTarget(e.target.value)
+            if (linkKind === 'goal') setLinkWeight(String(children?.get(e.target.value)?.weight ?? 1))
+          }} className="w-52" aria-label={t('Target')}>
             <option value="">{t('Choose…')}</option>
             {linkKind === 'habit' && model.ctx.tasks.filter((x) => isOpenHabit(x) && !x.deleted_at).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
             {linkKind === 'task' && [...goalTasks(model.ctx.tasks).values()].map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
             {linkKind === 'project' && model.ctx.projects.filter((p) => !p.deleted_at).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             {linkKind === 'label' && model.ctx.labels.filter((l) => !l.deleted_at).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {targets.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
           </Select>
           <Input type="number" min={1} step={1} value={linkWeight} onChange={(e) => setLinkWeight(e.target.value)} className="w-20" aria-label={t('Weight')} />
-          <Button type="submit" size="sm" variant="secondary" disabled={!linkTarget}>{t('Link')}</Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => { setLinking(false); setLinkTarget('') }}>{t('Cancel')}</Button>
+          <Button type="submit" size="sm" variant="secondary" disabled={!validTarget}>{t('Link')}</Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => { setLinking(false); setLinkTarget(''); setLinkWeight('1') }}>{t('Cancel')}</Button>
         </form>}
       </section>
 
@@ -238,12 +252,13 @@ export function GoalPage({ id }: { id: string }) {
           <h2 className="mb-2 text-meta font-medium text-muted">{t('Sub-goals')}</h2>
           <ul className="space-y-1.5">
             {subGoals.map((sg) => {
-              const sev = model.evaluate(sg, subgoalPeriod(goal, sg, period))
+              const item = ev.items.find((i) => i.kind === 'subgoal' && i.id === sg.id)
+              const progress = item?.childProgress ?? model.evaluate(sg, subgoalPeriod(goal, sg, period)).progress
               return (
                 <li key={sg.id}>
                   <button type="button" onClick={() => navigate({ view: 'goals', id: sg.id })} className="surface-card flex w-full items-center justify-between px-3 py-2 text-start hover:bg-hover">
                     <span className="truncate text-body text-default"><GoalTitle goal={sg} /></span>
-                    <span className="text-meta tabular-nums text-muted">{Math.round(sev.progress * 100)}%</span>
+                    <span className="text-meta tabular-nums text-muted">{Math.round(progress * 100)}%</span>
                   </button>
                 </li>
               )
@@ -257,14 +272,16 @@ export function GoalPage({ id }: { id: string }) {
   )
 }
 
-function SubgoalWeight({ parentId, item }: { parentId: string; item: GoalItemScore }) {
+function SubgoalWeight({ parentId, item, legacy }: { parentId: string; item: GoalItemScore; legacy: boolean }) {
   const [value, setValue] = useState(String(item.weight))
   const changed = Number(value) !== item.weight
   return (
     <form className="mt-1 flex flex-wrap items-center gap-2" onSubmit={(e) => {
       e.preventDefault()
       const weight = Number(value)
-      if (changed && Number.isSafeInteger(weight) && weight > 0) act(setGoalLink(parentId, 'subgoal', item.id, weight))
+      if (changed && Number.isSafeInteger(weight) && weight > 0) {
+        act(updateGoal(item.id, { parentEdits: [{ action: 'edit', parentId, legacy, weight }] }))
+      }
     }}>
       <label className="flex items-center gap-2 text-meta text-muted">
         {t('Weight')}

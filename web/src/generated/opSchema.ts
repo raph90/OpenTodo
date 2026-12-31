@@ -1841,6 +1841,7 @@ export interface GoalFields {
  * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
  */
 export interface GoalLinkFields {
+  contributes?: boolean
   goal_id?: string
   target_kind?: string
   target_id?: string
@@ -2347,7 +2348,7 @@ export const OP_DEFAULTS = {
     title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, weight: 1, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, metric_measure_id: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
-    goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
+    contributes: true, goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalLink, 'id' | '_clock'>,
   goal_metric_entry: {
     goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', stat_id: null, position: 0, created_at: 0, deleted_at: null,

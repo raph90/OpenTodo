@@ -53,7 +53,7 @@ Sub-projects work like folders: "Work" can hold "Q4 launch", whose page links ba
 
 ## Dates
 
-**Dates…** in a project's menu sets an optional start, deadline and [time sector](time-sectors.md). A sub-project's sit inside its parent's; clashes are flagged. **Timeline** draws sub-projects as draggable bars; **Show as timeline** on the Projects page draws every project.
+**Dates…** sets a start, deadline and [time sector](time-sectors.md). Sub-project rows show their dates. They must fit the parent's dates; clashes are flagged. **Timeline** shows draggable sub-project bars. **Show as timeline** on the Projects page shows all projects.
 
 ## Duplicate a project or task
 

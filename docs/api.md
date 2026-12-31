@@ -3039,6 +3039,8 @@ curl -sSN "$OT/api/v1/sync/events?device=my-script" -H "Authorization: Bearer $T
 
 ## Behaviour notes
 
+Personal `goal_link` rows with `target_kind: "goal"` put `target_id` under `goal_id`. Each pair has its own `weight` and `contributes` (default `true`). A false value keeps the placement without adding to progress. The older `subgoal` kind only sets a weight for an existing `parent_id`.
+
 - Every write through this API is recorded in the operation log with server time. Connected devices are woken over the event stream and sync within a second or two; devices without a live stream pick the change up on their next poll (within 30 s), or immediately when they next edit or regain focus.
 - Writes to unknown fields or with wrong types are rejected as a whole; nothing is partially applied.
 - Deletes are tombstones. Use `include_deleted=true` or the export to see them.

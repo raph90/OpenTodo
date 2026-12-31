@@ -11,6 +11,7 @@ import type { Task } from './types'
 export type PlanStatus = 'kept' | 'missed' | 'pending' | 'excluded'
 
 export interface PlanContext {
+  parents?: ReadonlyMap<string, readonly string[]>
   today: string
   /** The logical day of an instant, in the user's zone. */
   dayOf: (ms: number) => string
@@ -102,9 +103,12 @@ type Planned = Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>
  * The goals whose plans a task is on (goal-plan-goals D1): `plan_goal_id` first, then
  * `plan_goal_ids`, each once. A task on any plan always has `plan_goal_id`.
  */
-export function planGoals(task: Planned): string[] {
+export function planGoals(task: Planned, parents?: PlanContext['parents']): string[] {
   if (!task.plan_goal_id) return []
-  return [...new Set([task.plan_goal_id, ...(task.plan_goal_ids ?? [])])]
+  const ids = new Set([task.plan_goal_id, ...(task.plan_goal_ids ?? [])])
+  // Only readers pass parents. Moving or removing a task uses its direct assignments.
+  if (parents) for (const id of ids) for (const parent of parents.get(id) ?? []) ids.add(parent)
+  return [...ids]
 }
 
 /** Whether a task is on a goal's plan. */
@@ -124,9 +128,9 @@ export function withoutGoal(task: Planned, goalId: string): Partial<Task> {
 }
 
 /** The tasks on a goal's plan: live, carrying its id. */
-export function planTasks(goalId: string, tasks: Iterable<Task>): Task[] {
+export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanContext['parents']): Task[] {
   const out: Task[] = []
-  for (const t of tasks) if (!t.deleted_at && onPlanOf(t, goalId)) out.push(t)
+  for (const t of tasks) if (!t.deleted_at && planGoals(t, parents).includes(goalId)) out.push(t)
   return out
 }
 
@@ -235,7 +239,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   for (const task of tasks) {
     const day = planDay(task)
     if (task.deleted_at || !day || day < range.from || day > range.to) continue
-    const goals = planGoals(task).filter((g) => listed.has(g))
+    const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
     if (!goals.length) continue
     const item: PlanItem = { task, day, status: planStatus(task, ctx) }
     all.push(item)

@@ -1,5 +1,5 @@
 // Create / edit goal dialog (OpenSpec change goals): title, start & target dates,
-// parent goal + counts_towards_parent, pinned_to_today, and optional metric config.
+// parent relationships, pinned_to_today, and optional metric config.
 // The Average metric's settings and a window for linked-item goals (goal-average-metric D5).
 import { useRef, useState, type FormEvent } from 'react'
 import { averageSettings, isAverageGoal } from '../../lib/goalAverage'
@@ -16,6 +16,7 @@ import type { Goal, GoalLink, GoalMetricEntry, Measure, Stat, Task, Effect } fro
 import { Button, CatalogueIcon, Dialog, DialogFooter, Field, IconPicker, Input, Menu, SegmentedControl, Select, Switch } from '../../ui'
 import { act } from '../actionError'
 import { DurationFields, durationValue } from './DurationFields'
+import { GoalParents, useGoalParents } from './GoalParents'
 import { habitNumberTitle } from './MeasuresTab'
 
 function wholeMinutes(value: number) {
@@ -57,11 +58,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   const [icon, setPickedIcon] = useState(goal?.icon ?? null)
   const [startDate, setStartDate] = useState(goal ? goal.start_date ?? '' : today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
-  const [parentId, setParentId] = useState(goal?.parent_id ?? '')
-  const [countsTowardsParent, setCountsTowardsParent] = useState(goal?.counts_towards_parent ?? false)
-  const [weights, setWeights] = useState<Record<string, string>>({})
-  const storedWeight = links.find((l) => !l.deleted_at && l.goal_id === parentId && l.target_kind === 'subgoal' && l.target_id === goal?.id)?.weight ?? 1
-  const weight = weights[parentId] ?? String(storedWeight)
+  const parents = useGoalParents(goal?.id, goals, links)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
   // Older averaging kinds open as Average, so saving writes the Average fields (D4).
   const [metricKind, setMetricKind] = useState(goal && isAverageGoal(goal) ? 'average' : goal?.metric_kind ?? '')
@@ -119,16 +116,13 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   function draft(time: FormData | null = null): GoalInput {
     const weeks = Math.max(0, Math.floor(Number(windowWeeks) || 0))
     const habitUnit = choices.find((c) => c.task.id === habitId)?.unit ?? ''
-    const value = Number(weight)
     return {
       title: title.trim(),
       icon,
       success_percent: success === '' ? null : Number(success),
       start_date: startDate || null,
       target_date: targetDate || null,
-      parent_id: parentId || null,
-      counts_towards_parent: parentId ? countsTowardsParent : false,
-      ...(parentId && countsTowardsParent && value !== storedWeight && Number.isSafeInteger(value) && value > 0 ? { relationshipWeight: { parentId, weight: value } } : {}),
+      ...(parents.edits.length && { parentEdits: parents.edits }),
       pinned_to_today: pinnedToToday,
       metric_kind: metricKind,
       metric_start: time ? durationValue(time, 'start') : metricKind && metricStart !== '' ? Number(metricStart) : null,
@@ -186,8 +180,6 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
     })())
   }
 
-  const parents = goals.filter((g) => !g.deleted_at && g.id !== goal?.id)
-
   return (
     <Dialog title={goal ? t('Edit goal') : t('New goal')} onClose={onClose} testId="goal-form">
       <form ref={form} className="space-y-4" onSubmit={submit} data-goal-form>
@@ -196,20 +188,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
           <Field label={t('Start date')}><Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setError(undefined) }} data-goal-start /></Field>
           <Field label={t('Target date')} error={error}><Input type="date" value={targetDate} onChange={(e) => { setTargetDate(e.target.value); setError(undefined) }} data-goal-target /></Field>
         </div>
-        {parents.length > 0 && (
-          <Field label={t('Parent goal')}>
-            <Select value={parentId} onChange={(e) => setParentId(e.target.value)} data-goal-parent>
-              <option value="">{t('None')}</option>
-              {parents.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-            </Select>
-          </Field>
-        )}
-        {parentId && (
-          <Switch checked={countsTowardsParent} onChange={setCountsTowardsParent} label={t('Counts towards parent')} />
-        )}
-        {parentId && countsTowardsParent && (
-          <Field label={t('Weight')}><Input type="number" min={1} step={1} value={weight} required onChange={(e) => setWeights({ ...weights, [parentId]: e.target.value })} className="w-20" data-goal-weight /></Field>
-        )}
+        <GoalParents {...parents} />
         <Switch checked={pinnedToToday} onChange={setPinnedToToday} label={t('Pin tracker to Today')} />
         {!metricKind && (
           <div className="grid grid-cols-2 gap-3">

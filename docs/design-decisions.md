@@ -13,6 +13,7 @@ Each row is a design choice the maintainer made, newest first. Read this page be
 
 | Date | Decision | From |
 | --- | --- | --- |
+| 2026-12-31 | Show one editable row per parent goal (A). A compact picker (B) saves space but hides the other weights. Rows let people compare contributions before saving. | `multi-parent-goals` |
 | 2026-12-31 | Review linked activity amounts in a sheet (B). Inline matching (A) leaves too little room to compare past entries on phones. | `linked-activity-logs` |
 | 2026-12-31 | Wrap action cards above the tasks or dashboard panels (A). A single column of compact rows (B) pushes the panels farther down on wide screens. Each habit keeps its own date. | `view-action-cards` |
 | 2026-12-31 | Show dated amounts directly in the activity stat breakdown (A) rather than hiding them behind a disclosure (B). The weekly rate and actual amount must be distinguishable at first glance. | `activity-logging-workflow` |

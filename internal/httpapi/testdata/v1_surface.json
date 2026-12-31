@@ -3306,6 +3306,7 @@
         "weekdays": "weekdays"
       },
       "goal_links": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -5368,6 +5369,7 @@
       "weight": "number"
     },
     "goal_link": {
+      "contributes": "bool",
       "created_at": "number",
       "deleted_at": "nullable_number",
       "goal_id": "string",
@@ -7411,6 +7413,7 @@
       "policy": "signed-in",
       "response": {
         "goal_links": "array",
+        "goal_links[].contributes": "bool",
         "goal_links[].created_at": "number",
         "goal_links[].deleted_at": "nullable_number",
         "goal_links[].goal_id": "string",
@@ -7424,6 +7427,7 @@
     "GET /api/v1/goal_links/{id}": {
       "policy": "signed-in",
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -10919,6 +10923,7 @@
     "PATCH /api/v1/goal_links/{id}": {
       "policy": "signed-in",
       "request": {
+        "contributes": "bool?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
@@ -10928,6 +10933,7 @@
         "weight": "number?"
       },
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -12989,6 +12995,7 @@
     "POST /api/v1/goal_links": {
       "policy": "signed-in",
       "request": {
+        "contributes": "bool?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
@@ -12998,6 +13005,7 @@
         "weight": "number?"
       },
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",

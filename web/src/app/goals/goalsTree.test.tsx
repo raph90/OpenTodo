@@ -4,9 +4,9 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../../lib/db'
-import { createGoal } from '../../lib/goalActions'
+import { createGoal, logGoalMetric, updateGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
-import { click, render, waitFor } from '../../ui/test-utils'
+import { click, key, render, waitFor } from '../../ui/test-utils'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 
 beforeEach(async () => {
@@ -20,6 +20,55 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('goals tree on the Goals screen', () => {
+  it('shows both paths to Run but only one tracker, history and completed row', async () => {
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const { default: GoalsScreen } = await import('./GoalsScreen')
+    const { GoalTrackerStrip } = await import('./GoalTrackers')
+    await setGoalsOn(true)
+    const dates = { start_date: null, target_date: null }
+    const fitness = await createGoal({ ...dates, title: 'Fitness' }, 1)
+    const race = await createGoal({ ...dates, title: 'Race' }, 2)
+    const run = await createGoal({ ...dates, title: 'Run', parent_id: fitness, pinned_to_today: true, metric_kind: 'total', metric_target: 10 }, 3)
+    await db.goalLinks.put({ id: 'race-run', goal_id: race, target_kind: 'goal', target_id: run, weight: 1, position: 1, created_at: 4, deleted_at: null, _clock: {} })
+    const r = await render(<><GoalsScreen entryTab="goals" /><GoalTrackerStrip today="2026-01-15" scope="today" /></>)
+    const rows = () => [...r.container.querySelectorAll<HTMLElement>('[data-goal-row]')].map((el) => el.dataset.goalRow)
+    const button = (id: string) => r.container.querySelector<HTMLButtonElement>(`[data-goal-row="${id}"] > div > button:last-child`)!
+    await waitFor(() => rows().length === 4 && !!r.container.querySelector('[data-goal-tracker]'), 'both paths')
+    expect(rows()).toEqual([fitness, run, race, run])
+    expect(r.container.querySelectorAll(`[data-goal-tracker="${run}"]`)).toHaveLength(1)
+    await key(button(fitness), 'ArrowLeft')
+    await waitFor(() => rows().length === 3, 'Fitness folded')
+    expect(rows()).toEqual([fitness, race, run])
+    await key(button(run), 'ArrowLeft')
+    expect(document.activeElement).toBe(button(race))
+    await key(button(fitness), 'ArrowRight')
+    await waitFor(() => rows().length === 4, 'both paths restored')
+    for (const el of r.container.querySelectorAll(`[data-goal-row="${run}"] button`)) {
+      await click(el)
+      expect(location.pathname).toBe(`/goals/${run}`)
+    }
+    await r.rerender(<GoalsScreen id={run} />)
+    await waitFor(() => !!r.container.querySelector('[aria-label="Metric history"]'), 'Run history')
+    await logGoalMetric(run, '2026-01-15', 2, 'Trail')
+    const entries = () => r.container.querySelectorAll('[aria-label="Metric history"] li')
+    await waitFor(() => entries().length > 0, 'Run reading')
+    expect(entries()).toHaveLength(1)
+    expect(entries()[0].textContent).toContain('Trail')
+    await updateGoal(fitness, { done_at: 5 })
+    await r.rerender(<GoalsScreen entryTab="goals" />)
+    await waitFor(() => rows().length === 2, 'one open parent')
+    expect(rows()).toEqual([race, run])
+    expect(button(run).closest('li')?.dataset.goalDepth).toBe('1')
+    await updateGoal(race, { done_at: 6 })
+    await waitFor(() => rows().length === 1, 'Run at the top level')
+    expect(button(run).closest('li')?.dataset.goalDepth).toBeUndefined()
+    await updateGoal(run, { done_at: 7 })
+    await waitFor(() => rows().length === 0, 'no open goals')
+    await click(r.container.querySelector('[aria-label="Completed"] button')!)
+    expect([...r.container.querySelectorAll('[aria-label="Completed"] li')].filter((el) => el.textContent?.includes('Run'))).toHaveLength(1)
+    await r.unmount()
+  })
+
   it('lists a subgoal right under its goal, indented', async () => {
     const { setGoalsOn } = await import('../../lib/goalPrefs')
     const { default: GoalsScreen } = await import('./GoalsScreen')

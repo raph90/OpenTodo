@@ -14,7 +14,7 @@ Choose **Progress** when creating a goal. To **Reach a target**, choose a [measu
 
 To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.
 
-For **Linked items**, open the goal and choose **Task** or **Project** under **Breakdown**. Select the item, give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed. You can also link habits and labels.
+For **Linked items**, open **Breakdown** and choose **Link…**. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed.
 
 Select **Choose icon** beside the title when you create or edit a goal. To replace or remove it, select the icon and choose another one or **No icon**. Save the goal to keep your choice.
 
@@ -57,7 +57,9 @@ Goals saved as **Average of entries**, **Running average** or **Daily rating** r
 
 ## Plan a goal
 
-A goal with an end date has a **Plan** on its page, below its breakdown: one week per row from this week to the week of the end date, with this week open and every day listed. Put the things that get you there on days:
+A goal with an end date has a **Plan** below its breakdown. Each week has a row, with this week open. The plan includes items from all nested sub-goals, even when they don't contribute to goal progress. Each item counts once per plan and once overall on the **Plan** tab. Checking it off updates the original. To remove an inherited item, open the plan where you added it.
+
+Put the things that get you there on days:
 
 - On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
@@ -104,7 +106,9 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 - **Habits**: share of due days kept, or of periods for a habit with a target. A check-in counts at once; a skipped day counts as missed, except during your away period; today waits until you check in or skip. A target's current period counts once the target is met.
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or average ([Track an average](#track-an-average)).
-- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
+- **Sub-goals**: choose **Goal** under **Breakdown** to link the same goal to several parents. It appears under each in the sidebar and Goals list. Each parent has its own **Weight** (default 1) and **Counts towards parent** setting. A weight of 2 gives twice the influence of 1. Removing a link keeps the goal and its history.
+
+For example, link "Run twice a week" to both "Fitness" and "Train for a 10K". Log each run once. Each parent uses its own scoring period. Moving the race deadline leaves the shared goal's dates alone. For an existing goal with just its original parent, narrowing the parent's dates still shortens the child's dates to fit.
 
 **Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.
 

@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { setListDisplay } from '../lib/listDisplay'
 import { saveQueryFilter, projectFilterKey } from '../lib/deviceFilters'
-import { applyOps, createProject, createTask, resetDeviceId } from '../lib/ops'
+import { applyOps, createProject, createTask, mutate, resetDeviceId } from '../lib/ops'
+import { datesText } from '../lib/projectDatesRule'
 import { createSection, saveViewMode } from '../lib/sections'
 import type { Op, Task, User } from '../lib/types'
 import { click, key, render, mockFetch, noPublicLinks, type, visibleText, waitFor } from '../ui/test-utils'
@@ -33,6 +34,19 @@ beforeEach(async () => {
 
 
 describe('sub-projects group', () => {
+  it('shows each sub-project’s own start and deadline without changing the open count', async () => {
+    const home = await createProject({ name: 'Home' })
+    const id = await createProject({ name: 'Kitchen', parent_id: home })
+    const r = await render(<TaskListView route={{ view: 'project', id: home }} />)
+    const row = () => r.container.querySelector<HTMLElement>(`[data-sub-project="${id}"]`)!
+    await waitFor(() => !!row(), 'sub-project')
+    for (const [start, deadline] of [['2026-03-02', '2026-03-09'], ['', '2026-03-09'], ['2026-03-02', ''], ['', '']]) {
+      await mutate('project', id, { start_date: start || null, deadline: deadline || null })
+      await waitFor(() => visibleText(row()) === `Kitchen${datesText({ start, deadline })}0`, 'sub-project dates')
+    }
+    await r.unmount()
+  })
+
   it('lists direct sub-projects with subtree counts above the first task, collapses per device, and is absent on a leaf', async () => {
     const home = await createProject({ name: 'Home' })
     const kitchen = await createProject({ name: 'Kitchen', parent_id: home })

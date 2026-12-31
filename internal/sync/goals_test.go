@@ -22,6 +22,8 @@ func TestGoalValidation(t *testing.T) {
 		{"goal", "counts_towards_parent", `true`},
 		{"goal_link", "goal_id", `"g1"`},
 		{"goal_link", "target_kind", `"habit"`},
+		{"goal_link", "target_kind", `"goal"`},
+		{"goal_link", "contributes", `false`},
 		{"goal_link", "weight", `2`},
 		{"goal_metric_entry", "date", `"2026-03-15"`},
 		{"goal_metric_entry", "value", `72.5`},
@@ -55,6 +57,8 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 		f.op("goal", "g-a", "start_date", `"2026-01-01"`),
 		f.op("goal", "g-a", "target_date", `"2026-06-30"`),
 		f.op("goal_link", "gl-a", "goal_id", `"g-a"`),
+		f.op("goal_link", "gl-a", "target_kind", `"goal"`),
+		f.op("goal_link", "gl-a", "contributes", `false`),
 		f.op("goal_metric_entry", "gm-a", "goal_id", `"g-a"`),
 	)
 	ops, _ := f.pullAll("bob", "B", 0)

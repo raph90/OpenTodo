@@ -1560,6 +1560,9 @@
   "Add panel": [
     "web/src/app/DashboardView.tsx"
   ],
+  "Add parent": [
+    "web/src/app/goals/GoalParents.tsx"
+  ],
   "Add passkey": [
     "web/src/app/SecurityPanel.tsx"
   ],
@@ -5460,7 +5463,10 @@
     "web/src/app/RemindersField.tsx"
   ],
   "Counts towards parent": [
-    "web/src/app/goals/GoalForm.tsx"
+    "web/src/app/goals/GoalParents.tsx"
+  ],
+  "Counts towards {name}": [
+    "web/src/app/goals/GoalParents.tsx"
   ],
   "Courses, deadlines, steady practice": [
     "web/src/lib/setupPresets.ts"
@@ -9579,7 +9585,9 @@
     "web/src/app/goals/GoalNote.tsx"
   ],
   "Goal not found": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/GoalParents.tsx",
+    "web/src/lib/goalActions.ts"
   ],
   "Goals": [
     "web/src/app/AppearanceSection.tsx",
@@ -9587,12 +9595,16 @@
     "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/goals/goalsTabs.ts",
     "web/src/lib/shortcuts.ts"
   ],
   "Goals and stats": [
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Goals cannot form a loop.": [
+    "web/src/lib/goalActions.ts"
   ],
   "Goals is off": [
     "web/src/app/goals/GoalsScreen.tsx"
@@ -10346,6 +10358,9 @@
   ],
   "Ignore": [
     "web/src/app/ImportScreen.tsx"
+  ],
+  "Ignored to prevent a loop": [
+    "web/src/app/goals/GoalParents.tsx"
   ],
   "Image": [
     "web/src/app/MarkdownView.tsx",
@@ -14726,7 +14741,6 @@
     "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/ProjectPickerField.tsx",
     "web/src/app/completed/CompletedOptionsBody.tsx",
-    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/people/PersonForm.tsx",
     "web/src/app/review/ProjectWalk.tsx",
     "web/src/app/rules/RuleFields.tsx",
@@ -16700,7 +16714,10 @@
     "web/src/app/people/words.ts"
   ],
   "Parent goal": [
-    "web/src/app/goals/GoalForm.tsx"
+    "web/src/app/goals/GoalParents.tsx"
+  ],
+  "Parent goals": [
+    "web/src/app/goals/GoalParents.tsx"
   ],
   "Parent project": [
     "web/src/app/SidebarProjects.tsx",
@@ -18436,6 +18453,7 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/GoalParents.tsx",
     "web/src/app/habits/activities/OneOffDialog.tsx",
     "web/src/app/people/PersonTies.tsx",
     "web/src/app/routines/RoutineAddress.tsx",
@@ -18557,6 +18575,7 @@
     "web/src/app/ShareDialog.tsx",
     "web/src/app/WorkspaceMembers.tsx",
     "web/src/app/YourAppsSettings.tsx",
+    "web/src/app/goals/GoalParents.tsx",
     "web/src/app/goals/StatEffectsEditor.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/habits/ActivityFields.tsx",
@@ -22016,7 +22035,7 @@
     "web/src/app/ShareSubprojects.tsx"
   ],
   "Subgoals of {name}": [
-    "web/src/app/goals/GoalsScreen.tsx"
+    "web/src/app/goals/GoalsSidebar.tsx"
   ],
   "Subject": [
     "web/src/lib/desk.ts",
@@ -27082,12 +27101,16 @@
     "web/src/app/task-detail/RepeatSentence.tsx"
   ],
   "Weight": [
-    "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/GoalParents.tsx",
     "web/src/app/goals/StatParts.tsx"
   ],
   "Weight for {name}": [
-    "web/src/app/goals/GoalPage.tsx"
+    "web/src/app/goals/GoalPage.tsx",
+    "web/src/app/goals/GoalParents.tsx"
+  ],
+  "Weight must be a positive integer.": [
+    "web/src/lib/goalActions.ts"
   ],
   "Weight of {name}": [
     "web/src/app/goals/StatParts.tsx"

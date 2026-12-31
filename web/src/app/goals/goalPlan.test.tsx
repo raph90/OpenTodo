@@ -27,6 +27,24 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const q = (s: string) => document.querySelector<HTMLElement>(s)
 
+it('checks off a child task from its parent without changing the assignment', async () => {
+  const today = logicalToday()
+  const parent = await createGoal({ title: 'Fitness', start_date: today, target_date: today })
+  const child = await createGoal({ title: 'Run', start_date: today, target_date: today, parent_id: parent })
+  const id = await createTask({ title: 'Training' })
+  await planOnDays(child, { kind: 'task', id }, [today], { today })
+  const page = await render(<GoalPage id={parent} />)
+  const row = `[data-plan-item="${id}"]`
+  await waitFor(() => !!q(row), 'inherited task')
+  await click(q(`${row} [data-plan-check]`)!)
+  await waitFor(() => q(row)?.dataset.planStatus === 'kept', 'kept on parent')
+  expect(await db.tasks.get(id)).toMatchObject({ plan_goal_id: child, completed_at: expect.any(Number) })
+  await click(q(`${row} [aria-label="Menu for Training"]`)!)
+  await waitFor(() => !!q('[role="menu"]'), 'item menu')
+  expect(q('[role="menu"]')?.textContent).not.toContain('Remove from plan')
+  await page.unmount()
+})
+
 it('lists the weeks to the end date, this week open with seven days, and no score', async () => {
   const today = logicalToday()
   const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })

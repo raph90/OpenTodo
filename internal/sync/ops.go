@@ -1358,6 +1358,7 @@ var Schema = map[string]map[string]Field{
 	// goal_link: links a personal goal to a habit series, project or label with
 	// a weight (OpenSpec change goals, design D1).
 	"goal_link": {
+		"contributes": {Kind: kBool, Default: `true`},
 		"goal_id":     {Kind: kString, Default: `""`},
 		"target_kind": {Kind: kString, Default: `""`},
 		"target_id":   {Kind: kString, Default: `""`},

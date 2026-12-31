@@ -12,7 +12,8 @@ import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays, use
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
-import { useGoalLinkRows, useProjectsOfEveryWorkspace, useUserPrefsRow } from '../../lib/localData'
+import { useGoalLinkRows, useGoalRows, useProjectsOfEveryWorkspace, useUserPrefsRow } from '../../lib/localData'
+import { goalRelationships } from '../../lib/goalRelationships'
 import { goalDeadlines, type PlanDeadline } from '../../lib/projectDates'
 import { navigate } from '../router'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
@@ -98,17 +99,21 @@ export function PlanScore({ score, size = 12 }: { score: number; size?: 12 | 14 
 /** How a plan's items are judged today: the away period and which series are habits. */
 export function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
   const prefs = useUserPrefsRow()
+  const goals = useGoalRows()
+  const links = useGoalLinkRows()
+  const parents = useMemo(() => goalRelationships(goals, links).parents, [goals, links])
   return useMemo(() => ({
+    parents,
     today, dayOf: (ms: number) => logicalDay(ms), away: parseAway(prefs?.away),
     habits: new Set(tasks.filter((x) => x.habit && !x.series_id).map((x) => x.id)),
     avoid: new Set(tasks.filter((x) => x.habit && !x.series_id && x.habit_mode === 'avoid').map((x) => x.id)),
-  }), [tasks, today, prefs?.away])
+  }), [tasks, today, prefs?.away, parents])
 }
 
 /** A goal's plan, ready to draw: null for a goal without an end date. */
 export function useGoalPlan(goal: Goal, tasks: readonly Task[], today: string) {
   const ctx = usePlanContext(tasks, today)
-  return useMemo(() => goal.target_date ? goalPlan(goal.target_date, planTasks(goal.id, tasks), ctx, (iso) => weekStartOf(iso)) : null,
+  return useMemo(() => goal.target_date ? goalPlan(goal.target_date, planTasks(goal.id, tasks, ctx.parents), ctx, (iso) => weekStartOf(iso)) : null,
     [goal.id, goal.target_date, tasks, ctx])
 }
 
@@ -121,7 +126,7 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
     for (const x of tasks) {
       if (x.deleted_at || !planDay(x)) continue
       // Scored on each goal's plan it is on (goal-plan-goals).
-      for (const g of planGoals(x)) {
+      for (const g of planGoals(x, ctx.parents)) {
         if (!ended.has(g)) continue
         const list = byGoal.get(g)
         if (list) list.push(planStatus(x, ctx))
@@ -271,7 +276,7 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
   // A check-in completes as its own record (completePlanned): its series may stand past its day.
   const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
-  const remove = () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
+  const remove = onPlanOf(task, goalId) ? () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) })) : undefined
   const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
   return (
     // Right-click opens the row's menu (goal-plan-check-ins).
@@ -294,7 +299,7 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
               title: t('Move to'), source: days.filter((d) => d !== item.day).map((d) => ({ d })), getKey: (x: { d: string }) => x.d,
               getLabel: (x: { d: string }) => formatDateHeading(x.d, today), onPick: (x: { d: string }) => { move(x.d) },
             } },
-            { id: 'remove', kind: 'action', label: t('Remove from plan'), icon: 'x', onSelect: remove },
+            ...(remove ? [{ id: 'remove', kind: 'action' as const, label: t('Remove from plan'), icon: 'x' as const, onSelect: remove }] : []),
           ],
         }]} />
     </li>

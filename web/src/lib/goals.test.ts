@@ -2,6 +2,7 @@ import { goalEntries } from './measures'
 import { averageOf, averageSettings, habitValues } from './goalAverage'
 import { occurrenceId } from './ids'
 import { goalDetail } from './goalHistory'
+import { goalRelationships } from './goalRelationships'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addDaysISO, setDateTime } from './dates'
 import { goalChart, recordedAxis } from './goalChart'
@@ -17,6 +18,44 @@ const mkGoal = (over: Partial<Goal> = {}): Goal => ({
   color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null,
   metric_unit: '', metric_direction: '', metric_window_weeks: 0,
   done_at: 0, position: 0, created_at: 1, deleted_at: null, _clock: {}, ...over,
+})
+
+describe('shared goal contributions', () => {
+  const link = (parent: string, child: string, weight = 1) => ({
+    id: `${parent}:${child}`, goal_id: parent, target_id: child, target_kind: 'goal', weight,
+    position: 0, created_at: 1, deleted_at: null, _clock: {},
+  })
+  const goals = ['health', 'fitness', 'race', 'run', 'rest'].map((id) => mkGoal({ id, done_at: id === 'run' ? 1 : 0 }))
+  const [health, fitness, race] = goals
+  it('resolves concurrent cycles and duplicate pairs identically in either replay order', () => {
+    const links = [link('health', 'run'), link('run', 'rest'), link('rest', 'health'), link('health', 'run')]
+    const a = goalRelationships(goals, links)
+    const b = goalRelationships(goals, [...links].reverse())
+    expect(a.edges).toEqual(b.edges)
+    expect(a.blocked).toEqual(b.blocked)
+    expect(a.edges).toHaveLength(2)
+    expect(a.blocked).toHaveLength(1)
+    expect(a.wouldCycle('health', 'health')).toBe(true)
+    expect(a.wouldCycle(a.blocked[0].parentId, a.blocked[0].childId)).toBe(true)
+  })
+  const ctx = { goals, tasks: [], projects: [], labels: [], entries: [], links: [
+    link('health', 'fitness'), link('health', 'race'), link('fitness', 'run', 3),
+    link('race', 'run'), link('fitness', 'rest'), link('race', 'rest'),
+  ] }
+  it('weights one history independently in two branches without adding it again at the root', () => {
+    expect(evaluateGoal(fitness, ctx).progress).toBe(0.75)
+    expect(evaluateGoal(race, ctx).progress).toBe(0.5)
+    expect(evaluateGoal(health, ctx).progress).toBe(0.625)
+  })
+
+  it('keeps legacy membership over duplicate links and ignores detached weights and disabled contributions', () => {
+    const child = mkGoal({ id: 'run', parent_id: 'race', counts_towards_parent: true, done_at: 1 })
+    const links = [{ ...link('fitness', 'run', 5), target_kind: 'subgoal' }, { ...link('fitness', 'rest'), contributes: false },
+      link('race', 'run', 4), link('race', 'rest')]
+    const context = { ...ctx, goals: goals.map((g) => g.id === child.id ? child : g), links }
+    expect(evaluateGoal(fitness, context).items).toEqual([])
+    expect(evaluateGoal(race, context).progress).toBe(0.5)
+  })
 })
 
 const mkTask = (over: Partial<Task> = {}): Task => ({
@@ -384,6 +423,17 @@ describe('ongoing goal calculation', () => {
   ]
   const ctx = { tasks, links: [link], goals: [parent, rating], projects: [], labels: [], entries: [entry('2026-01-02', 7), entry('2026-01-03', 9)] }
 
+  it('uses the selected parent window for a shared average and its chart', () => {
+    const short = mkGoal({ id: 'short', target_date: null, metric_window_weeks: 1 })
+    const shared = { ...ctx, goals: [...ctx.goals, short], tasks: [], links: [
+      { ...link, id: 'shared', goal_id: short.id, target_kind: 'goal', target_id: rating.id },
+    ], entries: [...ctx.entries, entry('2026-01-10', 5)] }
+    const week = goalDetail(short, shared, 'whole', '2026-01-11')
+    expect(week.progress).toBeCloseTo(0.5)
+    expect(goalChart(short, [], week, '2026-01-11').actual.at(-1)?.value).toBeCloseTo(50)
+    expect(goalDetail(parent, shared, 'whole', '2026-01-11').progress).toBeCloseTo(0.7)
+  })
+
   it('uses the same weights and closed habit days for the trend and calculation', () => {
     const ev = goalDetail(parent, ctx, 'whole', '2026-01-03')
     expect(ev.items[0].detail).toBe('1/2')
@@ -392,6 +442,13 @@ describe('ongoing goal calculation', () => {
     expect(ev.history?.[0].value).toBeCloseTo(90)
     expect(ev.progress).toBeCloseTo(0.6)
     expect(goalChart(parent, [], ev, '2026-01-03').actual.at(-1)?.value).toBeCloseTo(60)
+  })
+
+  it('keeps chart history when a child is only a navigation parent', () => {
+    const nested = mkGoal({ id: 'nested' })
+    const placement = { ...link, id: 'placement', goal_id: rating.id, target_kind: 'goal', target_id: nested.id, contributes: false }
+    const ev = goalDetail(parent, { ...ctx, goals: [...ctx.goals, nested], links: [link, placement] }, 'whole', '2026-01-03')
+    expect(ev.history?.[0].value).toBeCloseTo(90)
   })
 
   it('averages only live readings in the selected period, including multiple logs on one day', () => {

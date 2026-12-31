@@ -602,6 +602,9 @@
       "GoalLink": {
         "description": "goal_link: links a personal goal to a habit series, project or label with a weight (OpenSpec change goals, design D1).",
         "properties": {
+          "contributes": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": "number"
           },
@@ -16537,6 +16540,7 @@
                 "example": {
                   "goal_links": [
                     {
+                      "contributes": false,
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
                       "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16585,6 +16589,7 @@
           "content": {
             "application/json": {
               "example": {
+                "contributes": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16595,6 +16600,9 @@
               },
               "schema": {
                 "properties": {
+                  "contributes": {
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "type": "number"
                   },
@@ -16631,6 +16639,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16708,6 +16717,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16753,6 +16763,7 @@
           "content": {
             "application/json": {
               "example": {
+                "contributes": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16763,6 +16774,9 @@
               },
               "schema": {
                 "properties": {
+                  "contributes": {
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "type": "number"
                   },
@@ -16799,6 +16813,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
