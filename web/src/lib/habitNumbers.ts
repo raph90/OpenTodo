@@ -157,7 +157,7 @@ export function habitNumberSeries(
     }
   }
   const progress = history && (ref.number === 'streak' || ref.number === 'strength')
-  if (progress) eachHabitProgress(series, all, { ...opts, tallies }, start, today, (date, streak, strength) => {
+  if (progress) eachHabitProgress(series, all, { ...opts, tallies }, start, today, ref.number === 'strength', (date, streak, strength) => {
     out.push(reading(date, ref.number === 'streak' ? streak : strength))
   })
   for (let d = progress ? today : start; d <= today; d = addDaysISO(d, 1)) {

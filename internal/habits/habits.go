@@ -487,8 +487,49 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	return st
 }
 
+// Each historical reading uses its own frequency over the whole prefix. There
+// are at most 364 frequencies; advance each only over steps it has not seen.
+func historicalStrength(rule recurrence.Rule, due string, steps *[]float64) func(string) int {
+	type progress struct {
+		n     int
+		value float64
+	}
+	cache := map[float64]progress{}
+	next := ""
+	var alpha float64
+	return func(date string) int {
+		if len(*steps) == 0 {
+			return 0
+		}
+		if next <= date && next != due {
+			next = due
+			if date < due {
+				next = AddDays(date, 1)
+				for i := range 400 {
+					d := AddDays(date, i+1)
+					if rule.Until() != "" && d > rule.Until() {
+						break
+					}
+					if rule.Scheduled(due, d) {
+						next = d
+						break
+					}
+				}
+			}
+			alpha = StrengthAlpha(Frequency(rule, next))
+		}
+		p := cache[alpha]
+		for _, share := range (*steps)[p.n:] {
+			p.value = p.value*(1-alpha) + alpha*share
+		}
+		p.n = len(*steps)
+		cache[alpha] = p
+		return round(p.value)
+	}
+}
+
 // EachProgress walks closed days once. Today's open occurrence still uses ComputeWith.
-func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts Options, from, today string, emit func(string, int, int)) {
+func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts Options, from, today string, strengthNeeded bool, emit func(string, int, int)) {
 	m := measureOf(id, series, tasks, opts)
 	due := dueDate(series)
 	if m == nil || due == "" {
@@ -506,13 +547,19 @@ func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts O
 	}
 	alpha := StrengthAlpha(f)
 	streak, strength, count, skipped := 0, 0.0, 0, false
+	var steps []float64
+	strengthAt := historicalStrength(rule, due, &steps)
 	step := func(share float64) {
 		if share >= 1 {
 			streak++
 		} else {
 			streak = 0
 		}
-		strength = strength*(1-alpha) + alpha*share
+		if periodic {
+			strength = strength*(1-alpha) + alpha*share
+		} else if strengthNeeded && (share > 0 || len(steps) > 0) {
+			steps = append(steps, share)
+		}
 	}
 	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
 		date := isoOf(z)
@@ -550,7 +597,7 @@ func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts O
 			streak = 0
 		}
 		if date >= from {
-			emit(date, streak, round(strength))
+			emit(date, streak, strengthAt(date))
 		}
 		// A clean day counts tomorrow; a slip counts immediately.
 		if avoid && active && mark != Slipped {

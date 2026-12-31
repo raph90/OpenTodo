@@ -603,8 +603,34 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
   }
 }
 
+// Advance each of the at most 364 possible frequencies only over unseen steps.
+function historicalStrength(rule: Rule, series: Task, opts: HabitOptions, steps: number[]) {
+  const due = series.due!.date
+  const cache = new Map<number, { n: number; value: number }>()
+  let next = '', alpha = 0
+  return (date: string) => {
+    if (!steps.length) return 0
+    if (next <= date && next !== due) {
+      next = due
+      if (date < due) {
+        next = addDays(date, 1)
+        for (let i = 1; i <= 400; i++) {
+          const day = addDays(date, i)
+          if (rule.until && day > rule.until) break
+          if (scheduled(rule, due, day)) { next = day; break }
+        }
+      }
+      alpha = strengthAlpha(frequency(rule, habitViewDate(series, next, opts)))
+    }
+    const p = cache.get(alpha) ?? { n: 0, value: 0 }
+    while (p.n < steps.length) p.value = p.value * (1 - alpha) + alpha * steps[p.n++]
+    cache.set(alpha, p)
+    return Math.round(p.value * 100)
+  }
+}
+
 /** Walk closed days once. Today's open occurrence still uses habitStats. */
-export function eachHabitProgress(series: Task, rows: readonly Task[], opts: HabitOptions, from: string, today: string,
+export function eachHabitProgress(series: Task, rows: readonly Task[], opts: HabitOptions, from: string, today: string, strengthNeeded: boolean,
   emit: (date: string, streak: number, strength: number) => void) {
   const m = measureOf(series, rows, opts)
   const rule = habitRule(series)
@@ -615,9 +641,12 @@ export function eachHabitProgress(series: Task, rows: readonly Task[], opts: Hab
   const f = target ? (target.period === 'week' ? 1 / 7 : 12 / 365) : frequency(rule, due)
   const alpha = strengthAlpha(f)
   let streak = 0, strength = 0, count = 0, skipped = false
+  const steps: number[] = []
+  const strengthAt = historicalStrength(rule, series, opts, steps)
   const step = (share: number) => {
     streak = share >= 1 ? streak + 1 : 0
-    strength = strength * (1 - alpha) + alpha * share
+    if (target) strength = strength * (1 - alpha) + alpha * share
+    else if (strengthNeeded && (share || steps.length)) steps.push(share)
   }
   for (let z = dayOf(firstDay(due, m.records, m.historyStart)), end = dayOf(today); z < end; z++) {
     const date = isoOf(z)
@@ -639,7 +668,7 @@ export function eachHabitProgress(series: Task, rows: readonly Task[], opts: Hab
     } else if (active && date < due) step(kept(mark) ? 1 : 0)
     else if (date === due && kept(mark)) step(1)
     else if (date === due && mark === 'failed') streak = 0
-    if (date >= from) emit(date, streak, Math.round(strength * 100))
+    if (date >= from) emit(date, streak, strengthAt(date))
     // A clean day counts tomorrow; a slip counts immediately.
     if (avoid && active && mark !== 'slipped') step(1)
   }

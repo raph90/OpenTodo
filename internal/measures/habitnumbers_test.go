@@ -84,6 +84,29 @@ func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
 	}
 }
 
+func TestExplicitStartPreservesHistoricalStrength(t *testing.T) {
+	const start = "2026-03-01"
+	const today = "2026-12-15"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day until 2026-03-31", "due": map[string]string{"date": today}})
+	rows := []opsync.Entity{h}
+	for i := range 31 {
+		date := habits.AddDays(start, i)
+		rows = append(rows, ent(map[string]any{"id": opsync.OccurrenceID("h", date), "series_id": "h", "due": map[string]string{"date": date}, "completed_at": 1}))
+	}
+	ref := HabitRef{SeriesID: "h", Number: "strength"}
+	before := HabitSeries(ref, h, rows, today, habits.Options{}, "")
+	h["habit_start_date"] = opsync.JSONOf(start)
+	after := HabitSeries(ref, h, rows, today, habits.Options{}, "")
+	if len(after) != len(before) || len(after) < 15 || after[14].Value != 55 {
+		t.Fatalf("expected March 15 strength 55, got %v readings", len(after))
+	}
+	for i, r := range before {
+		if after[i].Date != r.Date || after[i].Value != r.Value {
+			t.Fatalf("%s: %v instead of %v", r.Date, after[i].Value, r.Value)
+		}
+	}
+}
+
 func BenchmarkExplicitHabitHistory(b *testing.B) {
 	const today = "2026-10-12"
 	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2024-01-01"})

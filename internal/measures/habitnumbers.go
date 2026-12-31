@@ -247,7 +247,7 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 		}
 	}
 	if pieces[0].Row.String("habit_start_date") != "" && (ref.Number == "streak" || ref.Number == "strength") {
-		habits.EachProgress(ref.SeriesID, series, tasks, opts, start, today, func(date string, streak, strength int) {
+		habits.EachProgress(ref.SeriesID, series, tasks, opts, start, today, ref.Number == "strength", func(date string, streak, strength int) {
 			value := streak
 			if ref.Number == "strength" {
 				value = strength
