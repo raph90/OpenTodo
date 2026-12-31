@@ -1,0 +1,1 @@
+- **Phone calendar.** Swiping the time grid no longer changes dates. Use the arrows to move between periods.

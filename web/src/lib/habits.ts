@@ -223,13 +223,19 @@ export function scheduled(rule: Rule, dueDate: string | null, date: string): boo
  * even when it was moved to another day (series-exceptions); detached copies made
  * before records carried one are not records.
  */
-export function recordsByDate(seriesId: string, tasks: Iterable<Task>): Map<string, RecordMark> {
+export function recordsByDate(seriesId: string, tasks: Iterable<Task>, avoid?: boolean): Map<string, RecordMark> {
   const out = new Map<string, RecordMark>()
   for (const task of tasks) {
     if (task.deleted_at || !isRecordOf(seriesId, task)) continue
-    out.set(recordDate(task) as string, task.completed_at ? (task.skipped ? (task.failed ? 'failed' : 'skipped') : task.slipped ? 'slipped' : task.tiny ? 'tiny' : 'done') : 'open')
+    out.set(recordDate(task) as string, task.completed_at ? recordOutcome(task, avoid) : 'open')
   }
   return out
+}
+
+/** A miss overrides the legacy skip flag. The current mode names it across the whole lineage. */
+export function recordOutcome(task: Task, avoid = !!task.slipped): Exclude<RecordMark, 'open' | 'partial'> {
+  if (task.failed || task.slipped) return avoid ? 'slipped' : 'failed'
+  return task.skipped ? 'skipped' : task.tiny ? 'tiny' : 'done'
 }
 
 /**
@@ -245,7 +251,7 @@ export function recordedOn(tasks: readonly Task[]): (series: Task, date: string)
     if (!days) {
       days = new Set()
       const rows = rowsOf(series)
-      for (const piece of lineageOf(series, rows)) for (const [d, mark] of recordsByDate(piece.task.id, rows)) if (marks(mark)) days.add(d)
+      for (const piece of lineageOf(series, rows)) for (const [d, mark] of recordsByDate(piece.task.id, rows)) if (mark !== 'open') days.add(d)
       cache.set(series.id, days)
     }
     return days.has(date)
@@ -379,7 +385,7 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, inc
   const rows = [...tasks]
   // Completion-relative habits still need occurrence keys, but have no calendar statistics.
   const m: Measure | null = scheduleOf(series, rows) ?? (includeUnscheduled && isZoned(series.due) ? {
-    sched: (date) => date === series.due?.date, records: recordsByDate(series.id, rows),
+    sched: (date) => date === series.due?.date, records: recordsByDate(series.id, rows, isAvoidHabit(series)),
     pieceOf: () => series, ids: new Set([series.id]),
   } : null)
   if (!m) return null
@@ -460,14 +466,14 @@ function scheduleOf(series: Task, list: readonly Task[]): Measure | null {
   const historyStart = historyRoot(series, list)?.habit_start_date
   if (pieces.length === 1) {
     const dueDate = series.due?.date ?? null
-    return { historyStart, sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list), pieceOf: () => series, ids: new Set([series.id]) }
+    return { historyStart, sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list, isAvoidHabit(series)), pieceOf: () => series, ids: new Set([series.id]) }
   }
   const records = new Map<string, RecordMark>()
   const synthetic = new Set<string>()
   const parts = pieces.map((p, i) => {
     const end = pieceEnd(pieces, i)
     const last = p.task.due?.date
-    for (const [d, m] of recordsByDate(p.task.id, list)) records.set(d, m)
+    for (const [d, m] of recordsByDate(p.task.id, list, isAvoidHabit(series))) records.set(d, m)
     if (p.task.id !== series.id && p.task.completed_at && last && (!end || last <= end) && !records.has(last)) {
       records.set(last, 'done')
       synthetic.add(last)
@@ -648,7 +654,9 @@ export function eachHabitProgress(series: Task, rows: readonly Task[], opts: Hab
     if (target) strength = strength * (1 - alpha) + alpha * share
     else if (strengthNeeded && (share || steps.length)) steps.push(share)
   }
-  for (let z = dayOf(firstDay(due, m.records, m.historyStart)), end = dayOf(today); z < end; z++) {
+  const first = dayOf(firstDay(due, m.records, m.historyStart))
+  let cursor = first
+  for (let z = first, end = dayOf(today); z < end; z++) {
     const date = isoOf(z)
     const mark = m.records.get(date)
     if (target) {
@@ -662,15 +670,24 @@ export function eachHabitProgress(series: Task, rows: readonly Task[], opts: Hab
       }
       continue
     }
-    const active = mark !== 'skipped' && isScheduled(m.sched, m.records, date)
-    if (avoid) {
-      if (mark === 'slipped') step(0)
-    } else if (active && date < due) step(kept(mark) ? 1 : 0)
-    else if (date === due && kept(mark)) step(1)
-    else if (date === due && mark === 'failed') streak = 0
+    if (!avoid) {
+      // An early occurrence belongs to yesterday on screen but is not part of
+      // yesterday's saved history until its stored occurrence date is reached.
+      while (cursor <= z) {
+        const day = isoOf(cursor)
+        const key = m.occurrenceOn ? m.occurrenceOn(day) : day
+        if (key && key > date) break
+        cursor++
+        const outcome = m.records.get(day)
+        if (outcome === 'skipped' || !isScheduled(m.sched, m.records, day)) continue
+        if (day < due) step(kept(outcome) ? 1 : 0)
+        else if (day === due && kept(outcome)) step(1)
+        else if (day === due && outcome === 'failed') streak = 0
+      }
+    } else if (mark === 'slipped') step(0)
     if (date >= from) emit(date, streak, strengthAt(date))
     // A clean day counts tomorrow; a slip counts immediately.
-    if (avoid && active && mark !== 'slipped') step(1)
+    if (avoid && mark !== 'skipped' && mark !== 'slipped' && isScheduled(m.sched, m.records, date)) step(1)
   }
 }
 
@@ -880,7 +897,7 @@ export function monthGrid(series: Task, tasks: Iterable<Task>, year: number, mon
 export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to: string, today: string, opts?: HabitOptions): DayCell[] {
   const m = measureOf(series, tasks, opts, true)
   const dueDate = series.due && habitViewDate(series, series.due.date, opts)
-  const records = m?.records ?? recordsByDate(series.id, tasks)
+  const records = m?.records ?? recordsByDate(series.id, tasks, isAvoidHabit(series))
   const first = dueDate ? firstDay(dueDate, records, m?.historyStart) : null
   const avoid = isAvoidHabit(series)
   const target = m && habitTarget(series)

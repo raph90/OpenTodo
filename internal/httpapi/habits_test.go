@@ -21,6 +21,22 @@ func habitEnv(t *testing.T) (*env, string) {
 	return e, out["id"].(string)
 }
 
+func TestAvoidOutcomeREST(t *testing.T) {
+	e, id := habitEnv(t)
+	resp, out := e.do("PATCH", "/api/v1/tasks/"+id, map[string]any{"habit_mode": "avoid", "habit_start_date": "2026-10-10"})
+	e.mustStatus(resp, 200, out)
+	for _, tc := range []struct {
+		state  string
+		streak float64
+	}{{"failed", 0}, {"skipped", 2}, {"slipped", 0}, {"clear", 2}} {
+		resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"state": tc.state})
+		e.mustStatus(resp, 200, out)
+		if h := out["habit"].(map[string]any); h["streak"] != tc.streak || h["current_date"] != "2026-10-12" {
+			t.Fatalf("%s: %v", tc.state, h)
+		}
+	}
+}
+
 func TestHabitStartDateREST(t *testing.T) {
 	e, id := habitEnv(t)
 	path := "/api/v1/tasks/" + id

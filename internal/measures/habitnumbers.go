@@ -136,7 +136,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 			case d.State == habits.Done || d.State == habits.Tiny:
 				kept++
 				due++
-			case d.State == habits.Failed:
+			case d.State == habits.Failed || d.State == habits.Slipped:
 				due++
 			case (d.State == habits.Partial || d.State == habits.Missed) && d.Date != today:
 				due++
@@ -166,7 +166,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 		// old value no longer counts.
 		pieces := opsync.HabitLineage(id, series, rows)
 		for _, t := range rows {
-			if t.Deleted() || opsync.RecordDate(t) != date || t.Number("completed_at") == 0 || t.Bool("skipped") {
+			if t.Deleted() || opsync.RecordDate(t) != date || t.Number("completed_at") == 0 || t.Bool("skipped") || t.Bool("failed") || t.Bool("slipped") {
 				continue
 			}
 			for _, p := range pieces {

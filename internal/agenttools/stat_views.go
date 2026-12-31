@@ -130,7 +130,8 @@ func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statRe
 		v.extra["confirmation_habit_id"] = hid
 		confirmed = d.confirmedDays(hid, h, from)
 	}
-	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, d.data.Tallies), confirmed, from, d.today)
+	tallies := habits.EffectiveTallies(d.data.Tasks, d.effects, d.data.Tallies)
+	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, tallies), confirmed, from, d.today)
 	for len(days) > 0 && days[0].Date < start {
 		days = days[1:]
 	}

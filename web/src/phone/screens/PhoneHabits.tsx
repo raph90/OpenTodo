@@ -73,7 +73,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, place, instances }
     if (goal > 0) return openSetAmount(series.id, day)
     const key = selected && dayKey(selected)
     if (!key) return
-    if (avoid) return act(pickDay(series.id, key, state === 'slipped' ? 'clear' : 'slipped'))
+    if (avoid) return act(pickDay(series.id, key, kept ? 'slipped' : 'clear'))
     act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
@@ -111,7 +111,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, place, instances }
         {!past && bar && <span className="mt-1 min-w-0 max-w-full overflow-hidden" data-phone-week><TargetBar thread={bar} /></span>}
       </button>
       <button type="button" onClick={tap} data-check-in={series.id} data-kept={kept || undefined} data-later={!past && check === 'later' || undefined}
-        aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
+        disabled={avoid && (!selected || !editableDay(selected, today))} aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : state === 'slipped' ? t('Clear slip for {title}', { title }) : `${t('Clear')}: ${title}`) : t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
         className="press-selected flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-clip-content p-2 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
         <DayMark state={state} later={!past && check === 'later'} share={share} size="xl" />
       </button>

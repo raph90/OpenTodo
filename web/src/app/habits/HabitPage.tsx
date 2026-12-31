@@ -96,13 +96,15 @@ function Tiles({ task, stats, rows, today, opts, total }: { task: Task; stats: H
 function LogToday({ task, state, today, tally }: { task: Task; state: CheckState; today: string; tally?: string }) {
   const kept = state === 'kept'
   if (isAvoidHabit(task)) {
+    if (state === 'later') return null
     return (
       <div className="flex flex-wrap items-center gap-2" data-habit-log>
-        <Button size="sm" variant={kept ? 'secondary' : 'ghost'} icon={kept ? 'x' : 'rotate-ccw'} aria-pressed={!kept}
+        <Button size="sm" variant={kept ? 'secondary' : 'ghost'} icon={kept ? 'x' : 'rotate-ccw'} aria-pressed={!kept} aria-label={state === 'slipped' ? t('Clear slip') : undefined}
           onClick={() => act(onCheck(task, state, today))} data-check-in={task.id} data-kept={kept || undefined}>
-          {kept ? t('Log slip') : t('Slipped today')}
+          {kept ? t('Log slip') : state === 'slipped' ? t('Slipped today') : t('Clear')}
         </Button>
-        {kept && (
+        {state === 'skipped' && <Button size="sm" variant="ghost" icon="x" onClick={() => act(skipToday(task, today, true))}>{t('Log slip')}</Button>}
+        {state !== 'skipped' && (
           <Tooltip label={t('Skip this day')}>
             <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(skipToday(task, today))} data-log-skip>{t('Skip')}</Button>
           </Tooltip>
@@ -136,6 +138,7 @@ function LogToday({ task, state, today, tally }: { task: Task; state: CheckState
           <Button size="sm" variant="ghost" icon="arrow-right" onClick={() => act(skipToday(task, today))} data-log-skip>{t('Skip')}</Button>
         </Tooltip>
       )}
+      {skip && <Button size="sm" variant="ghost" icon="x" onClick={() => act(skipToday(task, today, true))}>{t('Failed')}</Button>}
     </div>
   )
 }

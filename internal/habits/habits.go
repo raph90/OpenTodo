@@ -172,25 +172,27 @@ func AddDays(date string, n int) string { return isoOf(dayOf(date) + n) }
 // ---- records and the measure ----
 
 // recordsByDate maps the dates of seriesID's live records to their mark.
-func recordsByDate(seriesID string, tasks []opsync.Entity, into map[string]string) {
+func recordsByDate(seriesID string, tasks []opsync.Entity, into map[string]string, avoid bool) {
 	for _, t := range tasks {
 		if t.Deleted() || !opsync.IsRecordOf(seriesID, t) {
 			continue
 		}
-		into[opsync.RecordDate(t)] = markOf(t)
+		into[opsync.RecordDate(t)] = markOf(t, avoid)
 	}
 }
 
-func markOf(t opsync.Entity) string {
+func markOf(t opsync.Entity, avoid bool) string {
 	switch {
 	case opsync.IsNull(t["completed_at"]):
 		return markOpen
-	case string(t["skipped"]) == "true" && string(t["failed"]) == "true":
+	// The active mode names the same miss, even across a split or a mode change.
+	case t.Bool("failed") || t.Bool("slipped"):
+		if avoid {
+			return Slipped
+		}
 		return Failed
 	case string(t["skipped"]) == "true":
 		return Skipped
-	case string(t["slipped"]) == "true":
-		return Slipped
 	case string(t["tiny"]) == "true":
 		return Tiny
 	}
@@ -275,7 +277,7 @@ func scheduleOf(id string, series opsync.Entity, tasks []opsync.Entity) *measure
 		if row != nil {
 			last = dueDate(row)
 		}
-		recordsByDate(p.ID, tasks, m.records)
+		recordsByDate(p.ID, tasks, m.records, IsAvoid(series))
 		if len(pieces) > 1 && p.ID != id && row != nil && !opsync.IsNull(row["completed_at"]) && last != "" && (p.End == "" || last <= p.End) {
 			if _, has := m.records[last]; !has {
 				m.records[last] = Done
@@ -733,7 +735,7 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 	if m != nil {
 		records = m.records
 	} else {
-		recordsByDate(id, tasks, records)
+		recordsByDate(id, tasks, records, IsAvoid(series))
 	}
 	first := ""
 	if due != "" {

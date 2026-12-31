@@ -215,7 +215,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 				if n := text(t, "description"); n != "" {
 					notes[opsync.RecordDate(t)] = n
 				}
-				if v := ValueOf(t); v != nil {
+				if v := ValueOf(t); v != nil && kept(markOf(t, IsAvoid(row))) {
 					values[opsync.RecordDate(t)] = v
 				}
 			}
@@ -302,6 +302,9 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		return nil, ErrFuture
 	}
 	avoid := IsAvoid(row)
+	if avoid && state == LogFailed {
+		state = LogSlipped
+	}
 	if avoid && (state == LogDone || state == LogTiny) {
 		return nil, ErrInvalidState
 	}

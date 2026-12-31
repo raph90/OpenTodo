@@ -34,9 +34,9 @@ On the task, choose **Add → Activity**; the task’s **Effects** line then nam
 Add labels and a **Section** in the editor. **More actions** sorts by name or groups by section, label or stat. Grouped by section, **Add section** makes one, and its menu renames, moves or deletes it. This device remembers your choices.
 
 - Tap an activity to open its page.
-- Tap **+** to log the usual amount. Tap **Undo** to remove it.
+- Tap **+** to choose the amount, day and optional note. **Log** saves it; **Undo** removes it.
 - On a phone, a row's **⋯** menu logs, asks for an amount, tracks time or schedules a task.
-- Type in **Search activities** to find one. Press Enter to log the top match, or tap its **+**.
+- Type in **Search activities**. Enter logs the top match immediately; **+** lets you choose the day.
 - **Long press**, right-click or press the context-menu key to enter an amount, day and optional note. You can also open an activity and choose **Log**.
 - **Log activity…** in the command menu takes a name and an amount: `choc 45`.
 - For something that happens once, choose **More actions → Log a one-off…**: name it, pick the day and what it moved. It stays out of your list but shows under **One-offs** for two days.

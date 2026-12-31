@@ -7,6 +7,7 @@ import { addDaysISO, compareDue, formatDateHeading, localDate, localDueOf } from
 import type { RowLayout } from './rowLayout'
 import { db, getMeta, setMeta } from './db'
 import { dashboardRef, itemAvailable } from './dashboardItems'
+import { checkCards, viewCard } from './viewCards'
 import { compile, filterScope, mentionsState, namesWorkspace, parse, withCompletedTasks, type FilterContext, type Node } from './filter'
 import type { BoardTemplate } from './boardTemplates'
 import { activeLabels } from './labels'
@@ -209,8 +210,8 @@ export function activeViews(views: View[]): View[] {
 // ---- writes (all through the op log) ----
 
 /** Throws a readable error when a list view's query does not parse; dashboards carry no query. */
-function checkQuery(query: string, kind: ViewKind): void {
-  if (kind === 'dashboard') return
+function checkQuery(query: string, kind: ViewKind, cards?: string[]): void {
+  if (kind === 'dashboard' || (!query.trim() && cards?.length)) return
   if (!query.trim()) throw new Error(t('The query must not be empty'))
   parse(query) // FilterSyntaxError carries the message shown by the Filter view
 }
@@ -221,6 +222,7 @@ async function liveViews(): Promise<View[]> {
 
 export interface NewView {
   name: string
+  cards?: string[]
   query?: string
   kind?: ViewKind
   group_by?: GroupBy
@@ -244,7 +246,8 @@ export async function createView(input: NewView): Promise<string> {
   if (!name) throw new Error(t('A view needs a name'))
   const kind = input.kind ?? 'list'
   const query = kind === 'dashboard' ? '' : (input.query ?? '').trim()
-  checkQuery(query, kind)
+  if (input.cards) checkCards(input.cards, [])
+  checkQuery(query, kind, input.cards)
   const id = uuid()
   const now = Date.now()
   let position = now
@@ -258,6 +261,7 @@ export async function createView(input: NewView): Promise<string> {
     position,
     color: input.color ?? VIEW_DEFAULTS.color,
     panels: [],
+    ...(input.cards?.length ? { cards: input.cards } : {}),
     // Display options only when they differ from the defaults, so a plain view's ops stay as before.
     ...(input.layout && input.layout !== 'list' ? { layout: input.layout } : {}),
     ...(input.show_completed ? { show_completed: true } : {}),
@@ -271,7 +275,7 @@ export async function createView(input: NewView): Promise<string> {
   return id
 }
 
-export type ViewPatch = Partial<Pick<View, 'name' | 'query' | 'group_by' | 'sort_by' | 'sort_dir' | 'color' | 'position' | 'layout' | 'show_completed' | 'hidden_props' | 'row_layout' | 'icon' | 'card_notes' | 'subtasks' | 'undated'>>
+export type ViewPatch = Partial<Pick<View, 'name' | 'query' | 'cards' | 'group_by' | 'sort_by' | 'sort_dir' | 'color' | 'position' | 'layout' | 'show_completed' | 'hidden_props' | 'row_layout' | 'icon' | 'card_notes' | 'subtasks' | 'undated'>>
 
 /** Edit a view: one op per changed field. The kind is fixed at creation; panels go through setPanels. */
 export async function updateView(id: string, patch: ViewPatch): Promise<void> {
@@ -281,15 +285,16 @@ export async function updateView(id: string, patch: ViewPatch): Promise<void> {
   for (const [k, v] of Object.entries(patch)) {
     const cur = (view as unknown as Record<string, unknown>)[k]
     // A list compares by its items: the same hidden properties are no change.
-    if (Array.isArray(v) && Array.isArray(cur) ? v.join() !== cur.join() : cur !== v) next[k] = v
+    if (Array.isArray(v) && Array.isArray(cur) ? v.length !== cur.length || v.some((x, i) => x !== cur[i]) : cur !== v) next[k] = v
   }
   if (typeof next.name === 'string') {
     next.name = next.name.trim()
     if (!next.name) throw new Error(t('A view needs a name'))
   }
-  if (typeof next.query === 'string') {
-    next.query = next.query.trim()
-    checkQuery(next.query as string, viewOptions(view).kind)
+  if (patch.cards) checkCards(patch.cards, view.panels)
+  if (typeof next.query === 'string') next.query = next.query.trim()
+  if (next.query !== undefined || next.cards !== undefined) {
+    checkQuery(patch.query ?? view.query, viewOptions(view).kind, patch.cards ?? view.cards)
   }
   if (Object.keys(next).length === 0) return
   await mutate('view', id, next)
@@ -364,7 +369,11 @@ export async function setPanels(dashboardId: string, panels: string[]): Promise<
       if (isDashboard(v)) throw new Error('A dashboard cannot contain another dashboard')
     }
     if (unique.length === dash.panels.length && unique.every((id, i) => id === dash.panels[i])) return
-    await mutate('view', dashboardId, { panels: unique })
+    const cards = dash.cards?.filter((ref) => {
+      const card = viewCard(ref)
+      return card?.id !== 'panel' || unique.includes(`activity:${card.target}`)
+    })
+    await mutate('view', dashboardId, { panels: unique, ...(cards?.length !== dash.cards?.length ? { cards } : {}) })
   })
 }
 
@@ -476,13 +485,14 @@ export function viewScope<C extends ViewContext>(c: Pick<Compiled, 'every'>, ctx
  * completed matches too: the query is read as `(query) & (open | completed)`, so a
  * query that names a state itself is unchanged.
  */
-export function compileView(view: Pick<View, 'query'>, given: FilterContext, withCompleted = false): Compiled | { ok: false; error: string } {
+export function compileView(view: Pick<View, 'query' | 'cards'>, given: FilterContext, withCompleted = false): Compiled | { ok: false; error: string } {
   let ast: Node | null
   try {
     ast = parse(view.query)
   } catch (e) {
     return { ok: false, error: (e as Error).message }
   }
+  if (!ast && view.cards?.length && !view.query.trim()) return { ok: true, test: () => false, every: false, warnings: [] }
   if (!ast) return { ok: false, error: t('This view has no query') }
   if (withCompleted && !mentionsState(ast)) ast = withCompletedTasks(ast)
   const ctx = filterScope(ast, given)

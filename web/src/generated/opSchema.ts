@@ -687,6 +687,7 @@ export interface ViewFields {
   position?: number
   color?: string
   panels?: string[]
+  cards?: string[]
   on_drop?: OnDropRule | null
   /**
    * Display options of a list view (OpenSpec change views-and-display): the layout
@@ -1917,6 +1918,8 @@ export interface MeasureFields {
  * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
  */
 export interface EffectFields {
+  /** Private activity pairs: proportional quantity and historical decisions. */
+  activity_link?: string
   source_kind?: string
   source_id?: string
   target_kind?: string
@@ -2256,6 +2259,9 @@ export interface HabitTallyFields {
   deleted_at?: number | null
   /** Original series dates and occurrence state, stamped with a direct activity completion. */
   activity_restore?: ActivityRestore | null
+  /** Date moves replace an immutable tally. Retain one original identity and clock. */
+  log_origin?: string
+  log_revision?: number
 }
 
 /**
@@ -2299,7 +2305,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, icon: null, created_at: 0, deleted_at: null, workspace_id: null, group_by: '', sort_by: '', sort_dir: '', row_layout: '', hidden_props: [], undated: '', completed: '', manual_order: [],
   } satisfies Omit<Label, 'id' | '_clock'>,
   view: {
-    name: '', query: '', kind: 'list', group_by: 'project', sort_by: 'due', sort_dir: 'asc', pinned: false, position: 0, color: '#64748b', panels: [], on_drop: null, layout: 'list', show_completed: false, hidden_props: [], undated: '', row_layout: '', card_notes: false, subtasks: '', created_at: 0, deleted_at: null, workspace_id: null, icon: null, manual_order: [],
+    name: '', query: '', kind: 'list', group_by: 'project', sort_by: 'due', sort_dir: 'asc', pinned: false, position: 0, color: '#64748b', panels: [], cards: [], on_drop: null, layout: 'list', show_completed: false, hidden_props: [], undated: '', row_layout: '', card_notes: false, subtasks: '', created_at: 0, deleted_at: null, workspace_id: null, icon: null, manual_order: [],
   } satisfies Omit<View, 'id' | '_clock'>,
   reminder: {
     task_id: '', kind: 'relative', offset_minutes: null, fire_at: null, delivered_at: null, dismissed_at: null, created_at: 0, deleted_at: null, radius_m: null, urgent: false, repeat_minutes: null,
@@ -2350,7 +2356,7 @@ export const OP_DEFAULTS = {
     title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, tracker_section_id: null, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
-    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
+    activity_link: '', source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
   } satisfies Omit<Effect, 'id' | '_clock'>,
   stat: {
     title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, activity_id: null, confirmation_habit_id: null, window_days: 14, rate_period: 'day', read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
@@ -2386,7 +2392,7 @@ export const OP_DEFAULTS = {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
   habit_tally: {
-    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null,
+    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null, log_origin: '', log_revision: 0,
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
     series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,

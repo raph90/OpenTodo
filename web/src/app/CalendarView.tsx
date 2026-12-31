@@ -146,7 +146,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   const prefs = useGridPrefs()
   // Below 640 px the Week is an agenda grouped by day, or a three-day grid chosen on this device (#2724).
   const wide = useWide(), phone = mode === 'week' && !wide, phoneGrid = phone && !!prefs.phoneWeekGrid, agenda = phone && !phoneGrid
-  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, { period, dates, scrolledWeek } = useCalendarPeriod(mode, span, anchor, resolved.weekStart, agenda)
+  const shownDays = daysShown.use(), span = mode === 'day' ? 1 : mode === 'days' ? shownDays : phoneGrid ? PHONE_WEEK_DAYS : 7, { period, dates, scrolledWeek } = useCalendarPeriod(mode, span, anchor, resolved.weekStart, wide)
   const showCompleted = useCalendarShowCompleted()
 
   const projects = useLiveProjects()
@@ -321,7 +321,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // A task's right-click menu, as in a list (calendar-task-menu); a lifted drag keeps the right-click.
   const taskMenu = useCalendarTaskMenu(useCallback((id: string) => rawMap.has(blockTaskId(id)), [rawMap]), setOpenId, !!drag)
   const step = (dir: 1 | -1) => goTo(stepPeriod(period, dir, scrolledWeek))
-  useScrollDays(scroller, dates, period.length, !agenda, () => !!drag || !!placing, (first) => goTo(settleOn(first, mode === 'week' && span === 7)))
+  useScrollDays(scroller, dates, period.length, wide, () => !!drag || !!placing, (first) => goTo(settleOn(first, mode === 'week' && span === 7)))
   const { color: { hueOf } } = chrome, gestures: AddGestures | undefined = previewing ? undefined : chrome.add
 
   const status = previewing && desktopHead
@@ -360,7 +360,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
 
         {/* Focusable, so the grid scrolls with the keyboard even when no block is in view (axe scrollable-region-focusable). */}
         <div ref={scroller} className="ui-scroller add-room-end relative min-h-0 flex-1 overflow-auto outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-focus"
-          style={!agenda ? { touchAction: 'pan-x pan-y', scrollSnapType: 'x mandatory', scrollPaddingInlineStart: '3rem' } : undefined} data-calendar-scroller data-main-scroller data-scroll-x tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')}>
+          style={wide ? { touchAction: 'pan-x pan-y', scrollSnapType: 'x mandatory', scrollPaddingInlineStart: '3rem' } : agenda ? undefined : { touchAction: 'pan-y', overflowX: 'hidden' }} data-calendar-scroller data-main-scroller data-scroll-x={wide || undefined} tabIndex={0} role="region" aria-label={mode === 'day' ? t('Day calendar') : t('Week calendar')}>
           {agenda ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} dayLength={prefs.dayLength}
@@ -496,6 +496,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   const allDayOpen = useAllDayExpanded()
   // On a touch screen or a narrow window the lanes fold and scroll inside a capped region (GitHub issue 775).
   const compact = useCompactLane()
+  const wide = useWide()
   const { pieces: cappedPieces, hiddenOn } = bandLayout(dates, spans, ALL_DAY_CAP)
   const spanRowsOn = (date: string) => cappedPieces.filter((p) => p.first <= date && date <= p.last).length
   // The whole all-day section folds to one row of counts (calendar-allday-fold D2); a selected item of it shows it (D5).
@@ -536,7 +537,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
     </div>
   )
   return (
-    <div className="min-w-full" style={{ width: gridWidth(mode, days.length / 3, 3) }}>
+    <div className="min-w-full" style={{ width: wide ? gridWidth(mode, days.length / 3, 3) : '100%' }}>
       {/* Sticky header: day name, capacity, the span band, the all-day strip and the unscheduled lane of each column. */}
       {(spans.length === 0 || folded) && (!compact || folded) ? (
         <div className="sticky top-0 z-sticky flex border-b border-default bg-surface">

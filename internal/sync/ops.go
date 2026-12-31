@@ -505,6 +505,7 @@ var Schema = map[string]map[string]Field{
 		"position": {Kind: kNumber, Default: `0`},
 		"color":    {Kind: kString, Default: `"#64748b"`},
 		"panels":   {Kind: kStringList, Default: `[]`},
+		"cards":    {Kind: kStringList, Default: `[]`},
 		"on_drop":  {Kind: kRule, Default: `null`},
 		// Display options of a list view (OpenSpec change views-and-display): the layout
 		// (an enumeration carried as a string), whether completed matches are listed, and
@@ -1418,6 +1419,9 @@ var Schema = map[string]map[string]Field{
 	// content. Personal, unique id on the server; skipped by readers while its
 	// source or target is deleted.
 	"effect": {
+		// Private activity pairs: proportional quantity and historical decisions.
+		"activity_link": {Kind: kString, Default: `""`},
+
 		"source_kind": {Kind: kString, Default: `"activity"`},
 		"source_id":   {Kind: kString, Default: `""`},
 		"target_kind": {Kind: kString, Default: `""`},

@@ -57,7 +57,7 @@ func applyViewDefaults(body map[string]json.RawMessage) {
 			body[f] = v
 		}
 	}
-	if _, has := body["query"]; !has && kindOf(body, nil) == "dashboard" {
+	if _, has := body["query"]; !has && (kindOf(body, nil) == "dashboard" || viewopts.HasCards(body["cards"])) {
 		body["query"] = json.RawMessage(`""`)
 	}
 }
@@ -76,6 +76,53 @@ func kindOf(body map[string]json.RawMessage, existing opsync.Entity) string {
 	return "list"
 }
 
+func (s *Server) checkViewCards(ctx context.Context, uid, kind string, body map[string]json.RawMessage, existing opsync.Entity) error {
+	var panels []string
+	if kind == "dashboard" {
+		p, ok := body["panels"]
+		if !ok {
+			p = existing["panels"]
+		}
+		_ = json.Unmarshal(p, &panels)
+	}
+	err := viewopts.CheckCards(body["cards"], existing["cards"], panels, func(target string) (opsync.Entity, error) {
+		return s.sync.Get(ctx, uid, "task", target)
+	})
+	if errors.Is(err, viewopts.ErrCard) {
+		return invalidView("view.cards: %s", err)
+	}
+	if err != nil {
+		return err
+	}
+	if _, set := body["query"]; !set && kind == "list" && strings.TrimSpace(existing.String("query")) == "" && !viewopts.HasCards(body["cards"]) {
+		return invalidView("view.query is required without cards")
+	}
+	return nil
+}
+
+func prunePanelCards(body map[string]json.RawMessage, existing opsync.Entity, panels []string) {
+	var refs []string
+	if json.Unmarshal(existing["cards"], &refs) != nil {
+		return
+	}
+	kept := slices.DeleteFunc(refs, func(ref string) bool {
+		panel, override := strings.CutPrefix(ref, "panel:log:")
+		return override && !slices.Contains(panels, panel)
+	})
+	if len(kept) != len(refs) {
+		body["cards"] = opsync.JSONOf(kept)
+	}
+}
+
+func checkViewRequired(body map[string]json.RawMessage) error {
+	for _, field := range []string{"name", "query"} {
+		if _, has := body[field]; !has {
+			return invalidView("view.%s is required", field)
+		}
+	}
+	return nil
+}
+
 // checkView validates a view create (existing == nil) or patch. Values of the wrong
 // JSON type are left to the op schema validation in Apply so the two never disagree.
 func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
@@ -91,11 +138,8 @@ func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]
 		return v, true
 	}
 	if existing == nil {
-		if _, has := body["name"]; !has {
-			return invalidView("view.name is required")
-		}
-		if _, has := body["query"]; !has {
-			return invalidView("view.query is required")
+		if err := checkViewRequired(body); err != nil {
+			return err
 		}
 	}
 	if name, ok := str("name"); ok && strings.TrimSpace(name) == "" {
@@ -115,8 +159,15 @@ func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]
 		}
 	}
 	kind := kindOf(body, existing)
+	cards := existing["cards"]
+	if raw, changed := body["cards"]; changed {
+		cards = raw
+		if err := s.checkViewCards(ctx, uid, kind, body, existing); err != nil {
+			return err
+		}
+	}
 	if q, ok := str("query"); ok {
-		if strings.TrimSpace(q) == "" && kind == "list" {
+		if strings.TrimSpace(q) == "" && kind == "list" && !viewopts.HasCards(cards) {
 			return invalidView("view.query must not be empty")
 		}
 		if err := filter.Parse(q); err != nil {
@@ -156,6 +207,9 @@ func (s *Server) checkView(ctx context.Context, uid, id string, body map[string]
 		}
 		if len(panels) > maxPanels {
 			return invalidView("view.panels holds at most %d panels", maxPanels)
+		}
+		if _, set := body["cards"]; !set && kind == "dashboard" {
+			prunePanelCards(body, existing, panels)
 		}
 		seen := map[string]bool{}
 		var part *opsync.Partition

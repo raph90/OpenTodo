@@ -6,7 +6,7 @@ import { db, tableOf } from './db'
 import { activityRestore, planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
-import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isAvoidHabit, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
 import { wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
@@ -74,7 +74,7 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 }
 
 // A slip of an avoidance habit is a recorded day, not a serving of its linked activity (PR 193 review).
-const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped && !row.slipped
+const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped && !row.failed && !row.slipped
 
 export type CheckInDays = Map<string, { date: string; ids: string[] }>
 
@@ -181,7 +181,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
     seen.add(id)
     const series = await db.tasks.get(id)
     if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
-    if (!isOpenHabit(series)) continue
+    if (!isOpenHabit(series) || isAvoidHabit(series)) continue
     const lineage = await lineageRows(id)
     const rows = allowed ? lineage.filter(allowed) : lineage
     const piece = pieceFor(series, rows, date)
@@ -410,7 +410,7 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: { batch: Chan
     let targets = links.filter((e) => e.source_id === id)
     if (!targets.length) continue
     const series = await db.tasks.get(id)
-    if (!series || isGraduated(series)) continue
+    if (!series || isGraduated(series) || isAvoidHabit(series)) continue
     const nextSeries = { ...series, ...pending.get(`task:${id}`) }
     const final = (done(series) || done(nextSeries)) && series.due?.date === date && isOpenHabit({ ...series, completed_at: null })
     if (!final && !isOpenHabit(series)) continue

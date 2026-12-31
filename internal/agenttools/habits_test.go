@@ -528,3 +528,22 @@ func TestLogHabitCorrectsPlannedAfterEnd(t *testing.T) {
 		t.Fatalf("a habit ended before its check-in = %v", err)
 	}
 }
+
+func TestAvoidLogNeverServes(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "avoid", "Avoid", map[string]any{"habit": true, "habit_mode": "avoid", "recurrence": "every day", "due": map[string]any{"date": "2026-10-10"}})
+	f.put("u1", "effect", "link", map[string]any{"source_kind": "habit", "source_id": "avoid", "target_kind": "activity", "target_id": "choc"})
+	for _, state := range []string{"failed", "skipped", "slipped", "clear"} {
+		f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "avoid", "state": state})
+		rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+		if err != nil || habits.ActivityTotals("choc", rows)["2026-10-12"] != 25 {
+			t.Errorf("%s changed servings: %v, %v", state, rows, err)
+		}
+		if state == "failed" {
+			rec := f.get("u1", opsync.OccurrenceID("avoid", "2026-10-12"))
+			if !rec.Bool("slipped") || rec.Bool("skipped") || rec.Bool("failed") {
+				t.Errorf("legacy input wrote %v", rec)
+			}
+		}
+	}
+}

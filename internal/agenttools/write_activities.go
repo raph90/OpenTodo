@@ -329,6 +329,7 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 		device = "token:" + c.TokenID
 	}
 	aid := t.String("id")
+	d.tallies = habits.EffectiveTallies(d.snap.tasks, d.effects, d.tallies)
 	writes, sum, err := habits.PlanActivityLog(aid, t, d.tallies, date, amount, exact, device, stamp(), today)
 	switch {
 	case errors.Is(err, habits.ErrFuture):

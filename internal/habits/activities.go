@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/OpenTodoApp/opentodo/internal/ids"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -44,26 +45,45 @@ func PlanActivityLog(id string, row opsync.Entity, tallies []opsync.Entity, date
 	if exact == nil && (!(add > 0) || math.IsInf(add, 0)) || exact != nil && (!(*exact >= 0) || math.IsInf(*exact, 0)) {
 		return nil, 0, ErrBadAmount
 	}
-	tid := TallyID(id, date, device)
-	own, mine := 0.0, false
-	for _, x := range tallies {
-		if x.String("id") == tid && !x.Deleted() {
-			own, mine = max(x.Number("count"), 0), true
-		}
-	}
-	others := ActivityTotals(id, tallies)[date] - own
-	next := own + add
+	sum := ActivityTotals(id, tallies)[date]
 	if exact != nil {
-		next = OwnForExact(others, *exact)
+		add = *exact - sum
 	}
-	w := Write{Entity: "habit_tally", ID: tid, Patch: map[string]json.RawMessage{"count": opsync.JSONOf(next)}}
-	if !mine {
-		w.Create = true
-		for k, v := range map[string]any{"series_id": id, "date": date, "device": device, "created_at": now, "deleted_at": nil} {
+	if add > 0 {
+		key := device + ":log:" + ids.New()
+		w := Write{Entity: "habit_tally", ID: TallyID(id, date, key), Create: true, Patch: map[string]json.RawMessage{"count": opsync.JSONOf(add)}}
+		for k, v := range map[string]any{"series_id": id, "date": date, "device": key, "created_at": now, "deleted_at": nil} {
 			w.Patch[k] = opsync.JSONOf(v)
 		}
+		return []Write{w}, sum + add, nil
 	}
-	return []Write{w}, others + next, nil
+	var mine []opsync.Entity
+	total := 0.0
+	for _, x := range tallies {
+		if x.String("series_id") != id || x.String("date") != date || x.Deleted() || x.Number("count") <= 0 {
+			continue
+		}
+		if key := x.String("device"); key == device || strings.HasPrefix(key, device+":log:") {
+			mine = append(mine, x)
+		} else {
+			total += x.Number("count")
+		}
+	}
+	sort.Slice(mine, func(i, j int) bool {
+		if a, b := mine[i].Number("created_at"), mine[j].Number("created_at"); a != b {
+			return a < b
+		}
+		return mine[i].String("id") < mine[j].String("id")
+	})
+	var writes []Write
+	for _, row := range mine {
+		count := min(row.Number("count"), max(0, *exact-total))
+		if count != row.Number("count") {
+			writes = append(writes, Write{Entity: "habit_tally", ID: row.String("id"), Patch: map[string]json.RawMessage{"count": opsync.JSONOf(count)}})
+		}
+		total += count
+	}
+	return writes, total, nil
 }
 
 // MatchActivity is the twin of web matchActivity: an activity whose name,

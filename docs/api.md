@@ -1159,7 +1159,8 @@ A saved view is a named filter query with presentation options (OpenSpec `custom
 | Field | Type | Notes |
 | --- | --- | --- |
 | `name` | string | required on create, must not be blank |
-| `query` | string | required on create for list views; must parse under the grammar in [`docs/filters.md`](filters.md), at most 4,096 characters and 64 levels of `(` and `!`; otherwise 400 with the parser's message (`view.query: Unknown term "urgent" at position 6`); may be empty for dashboards |
+| `query` | string | required for list views without cards; must parse under the grammar in [`docs/filters.md`](filters.md), at most 4,096 characters and 64 levels of `(` and `!`; otherwise 400 with the parser's message (`view.query: Unknown term "urgent" at position 6`); may be empty for dashboards or lists with cards. A list without a query returns empty `tasks` and `warnings`. |
+| `cards` | string[] | up to 100 ordered references, replaced together. Use `card-id:action:kind:target-id` with a unique card id. Use `open` or `log` for `activity`, `open` or `check` for `habit`. On a dashboard, `panel:log:activity:target-id` changes an existing activity panel instead of adding a card. |
 | `kind` | `"list"` or `"dashboard"` | default `list`; cannot be changed after creation |
 | `group_by` | `"project"`, `"due"`, `"deadline"`, `"priority"`, `"label"`, `"assignee"`, `"workspace"` or `"none"` | default `project` |
 | `sort_by` | `due`, `priority`, `position`, `created`, `deadline`, `title`, `urgency` or `field:<definition-id>` (canonical UUID) | default `due` (undated tasks last; tasks without a deadline last under `deadline`); `urgency` orders by the [urgency score](urgency-order.md), computed on each device and never stored |

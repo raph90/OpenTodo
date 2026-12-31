@@ -95,6 +95,14 @@ describe('several goals (goal-plan-goals)', () => {
 describe('checkInMark (goal-plan-check-ins)', () => {
   const day = '2026-01-14'
   const rec = (extra: Partial<Task>) => task({ due: day, record: true, habit: true }, extra)
+  it('excuses an Avoid skip but not a failure with a compatibility skip flag', () => {
+    const avoid = { ...ctx, today: day, avoid: new Set(['gym']) }
+    const skip = rec({ completed_at: noon(day), skipped: true })
+    expect(planStatus(skip, avoid)).toBe('excluded')
+    expect(planStatus(rec({}), avoid)).toBe('kept')
+    expect(planStatus({ ...skip, failed: true }, avoid)).toBe('missed')
+    expect(checkInMark({ ...skip, failed: true }, avoid)).toBe('slipped')
+  })
   it('reads a habit check-in\'s day as its own screens do', () => {
     expect(checkInMark(rec({}), ctx)).toBe('open')
     expect(checkInMark(rec({ completed_at: noon(day) }), ctx)).toBe('done')

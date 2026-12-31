@@ -59,6 +59,28 @@ const CTX: ViewContext = { today: TODAY, labels: LABELS, projects: PROJECTS, tas
 const ids = (ts: Task[]) => ts.map((t) => t.id)
 
 describe('createView / updateView / deleteView', () => {
+  it('syncs cards as one ordered field, separate from task results and panels', async () => {
+    const cards = [...Array.from({ length: 8 }, (_, i) => `c${i}:log:activity:a${i}`), 'last:check:habit:h']
+    const id = await createView({ name: 'Training', cards })
+    const saved = (await db.views.get(id))!
+    expect(runView(saved, CTX)).toMatchObject({ ok: true, tasks: [], warnings: [] })
+    expect(evaluateViews([saved], CTX).get(id)).toMatchObject({ ok: true, count: 0 })
+    await expect(updateView(id, { cards: [] })).rejects.toThrow()
+    await expect(updateView(id, { query: 'p1 & (' })).rejects.toThrow()
+    await updateView(id, { query: 'p1', cards: [...cards].reverse() })
+    const edited = (await db.views.get(id))!
+    expect(evaluateViews([edited], CTX).get(id)).toMatchObject({ count: 3 })
+    expect(edited.cards).toEqual([...cards].reverse())
+    const ops = (await db.outbox.toArray()).filter((op) => op.entityId === id)
+    expect(ops.filter((op) => op.field === 'cards')).toHaveLength(2)
+    db = useDatabase(`cards-${n++}`)
+    await applyOps(ops.reverse())
+    expect((await db.views.get(id))?.cards).toEqual(edited.cards)
+    const dashboard = await createView({ name: 'Review', kind: 'dashboard', cards })
+    const panels = await Promise.all(Array.from({ length: 6 }, (_, i) => createView({ name: `List ${i}`, query: 'p1' })))
+    await setPanels(dashboard, panels)
+    expect(await db.views.get(dashboard)).toMatchObject({ panels, cards })
+  })
   it('creates a pinned list view through the op log with default options, last in order', async () => {
     const a = await createView({ name: ' Work tomorrow ', query: '@work & due <= tomorrow & p1' })
     const b = await createView({ name: 'Waiting', query: '@waiting', pinned: false })

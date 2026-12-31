@@ -19,7 +19,7 @@ func init() {
 	register(tool{def: func(Caller) Definition {
 		return writeDef("log_habit", "Log a habit",
 			"Log a habit for a day as the app does: done, tiny (the tiny version, which counts as done), skipped (excused: keeps the streak and counts nowhere), failed (did not do it: breaks the streak and counts against the habit) or clear (the day reads as missed). "+
-				"Today, or the habit's current occurrence, completes, skips or fails it and moves it to its next date; an earlier scheduled day only gets its record. "+
+				"On a build habit, today or the current occurrence moves the series on; an earlier scheduled day only gets its record. On an avoidance habit use slipped (also accepts failed), skipped or clear to restore a clean day; none move the series. "+
 				"A day after today is refused. note is that day's check-in note. "+
 				"For an amount habit (amount in list_habits, such as 8 glasses), give amount to add to the day or set_amount for the day's exact amount instead of state: the day is done once it reaches the habit's amount. "+
 				"For a measured habit (measure in list_habits, such as pages), give value for the day's number: alone it logs the day done, or give it with state done or tiny.",
@@ -290,6 +290,9 @@ func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay C
 	}
 	if amount != nil {
 		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount, overlay)
+	}
+	if habits.IsAvoid(t) && state == habits.LogFailed {
+		state = habits.LogSlipped
 	}
 	var writes []habits.Write
 	if hasValue {

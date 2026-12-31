@@ -4,6 +4,7 @@
 // plan out in weeks, and scores how closely it was kept. It never changes the
 // goal's own progress.
 import { addDaysISO } from './dates'
+import { recordOutcome } from './habits'
 import { isOccurrenceRecord } from './recurring'
 import type { Task } from './types'
 
@@ -17,6 +18,7 @@ export interface PlanContext {
   away?: { from: string; to: string } | null
   /** Ids of habits: a habit's check-in counts for its own day, whenever it was ticked. */
   habits?: ReadonlySet<string>
+  avoid?: ReadonlySet<string>
 }
 
 /** The day a planned item is on: its due date, or null when it has none. */
@@ -29,12 +31,15 @@ export const planDay = (task: Pick<Task, 'due'>): string | null => task.due?.dat
  */
 export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
   const day = planDay(task)
+  if (task.completed_at && (task.slipped || task.failed)) return 'missed'
+  if (task.series_id && ctx.avoid?.has(task.series_id)) {
+    if (task.completed_at && task.skipped) return 'excluded'
+    return day && day <= ctx.today ? 'kept' : 'pending'
+  }
   if (task.completed_at && task.skipped) {
     const away = ctx.away && day && ctx.away.from <= day && day <= ctx.away.to
     return away ? 'excluded' : 'missed'
   }
-  // A slip of an avoidance habit is recorded as a day with a mark, but it is a miss (PR 193 review).
-  if (task.completed_at && task.slipped) return 'missed'
   if (task.completed_at && day) {
     if ((isOccurrenceRecord(task) && !!task.series_id && !!ctx.habits?.has(task.series_id)) || ctx.dayOf(task.completed_at) <= day) return 'kept'
     return 'missed'
@@ -47,11 +52,10 @@ export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
 export type CheckInMark = 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped' | 'open'
 
 /** The day mark of a planned habit check-in, or null when the item is not one (a task, an activity, a repeating task's occurrence). */
-export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits'>): CheckInMark | null {
+export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits' | 'avoid'>): CheckInMark | null {
   if (!isOccurrenceRecord(task) || !task.series_id || !ctx.habits?.has(task.series_id)) return null
   if (!task.completed_at) return 'open'
-  if (task.skipped) return task.failed ? 'failed' : 'skipped'
-  return task.slipped ? 'slipped' : task.tiny ? 'tiny' : 'done'
+  return recordOutcome(task, ctx.avoid?.has(task.series_id))
 }
 
 /** Kept ÷ (kept + missed) as a whole percentage, or null while nothing is counted. */

@@ -45,6 +45,20 @@ describe('a habit number\'s history', () => {
     expect(readings[0]?.date).toBe('2026-10-15')
   })
 
+  it('preserves the stored cutoff and projected due date for early morning readings', () => {
+    const due = (date: string) => ({ date, time: '01:00', tz: 'UTC' })
+    const h = { ...series, due: due('2026-10-16') }
+    const logs = ['2026-10-12', '2026-10-13'].map((date) => rec(date, { due: due(date) }))
+    const opts = { zone: 'UTC', dayStart: 240 }
+    for (const number of ['streak', 'strength'] as const) {
+      const ref = { seriesId: h.id, number, weeks: 1 }
+      const original = habitNumberSeries(ref, [h, ...logs], '2026-10-15', opts)
+      const extended = habitNumberSeries(ref, [{ ...h, habit_start_date: '2026-10-12' }, ...logs], '2026-10-15', opts)
+      expect(extended.filter((r) => r.date && r.date >= '2026-10-12')).toEqual(original)
+      if (number === 'streak') expect(extended.find((r) => r.date === '2026-10-13')?.value).toBe(2)
+    }
+  })
+
   it('preserves historical strength before a rule ends when the start is made explicit', () => {
     const h = { ...series, recurrence: 'every day until 2026-03-31' }
     const logs = Array.from({ length: 31 }, (_, i) => rec(addDaysISO('2026-03-01', i)))

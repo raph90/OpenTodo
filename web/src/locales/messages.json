@@ -1053,6 +1053,10 @@
   "Achieving": [
     "web/src/app/goals/GoalPage.tsx"
   ],
+  "Action for {name}": [
+    "web/src/app/DashboardView.tsx",
+    "web/src/app/views/ViewCards.tsx"
+  ],
   "Actions": [
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/TaskListView.tsx",
@@ -1155,6 +1159,7 @@
     "web/src/app/WorkspaceControl.tsx",
     "web/src/app/assistant/blocks/ActivityBlock.tsx",
     "web/src/app/habits/activities/ActivitiesTab.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx",
@@ -1449,6 +1454,9 @@
   "Add calendar": [
     "web/src/app/CalendarFeedsPanel.tsx"
   ],
+  "Add card": [
+    "web/src/app/views/ViewCards.tsx"
+  ],
   "Add channel": [
     "web/src/app/NotificationChannelEditor.tsx",
     "web/src/app/NotificationChannels.tsx"
@@ -1585,6 +1593,9 @@
   ],
   "Add sections": [
     "web/src/app/menus/ListModeStep.tsx"
+  ],
+  "Add separately": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Add snippets": [
     "web/src/app/task-detail/BillingGroup.tsx"
@@ -2221,11 +2232,13 @@
   "Amount": [
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/habits/AmountDialog.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/habits/activities/OneOffDialog.tsx"
   ],
   "Amount ({unit})": [
     "web/src/app/habits/AmountDialog.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/LogDialog.tsx"
   ],
   "Amount per day": [
@@ -3072,6 +3085,7 @@
     "web/src/app/Setup.tsx",
     "web/src/app/TriageView.tsx",
     "web/src/app/focus/FocusView.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/help/HelpView.tsx",
     "web/src/app/palette/CommandPalette.tsx",
     "web/src/app/people/AddressBooks.tsx",
@@ -3773,6 +3787,7 @@
     "web/src/app/habits/AmountDialog.tsx",
     "web/src/app/habits/HabitForm.tsx",
     "web/src/app/habits/activities/ActivityForm.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/LogActivityHost.tsx",
     "web/src/app/habits/activities/LogDialog.tsx",
     "web/src/app/habits/activities/OneOffDialog.tsx",
@@ -3838,8 +3853,11 @@
     "web/src/lib/settingsCopy.ts"
   ],
   "Cards": [
+    "web/src/app/FilterView.tsx",
+    "web/src/app/SavedViewView.tsx",
     "web/src/app/themes/EditorSections.tsx",
-    "web/src/app/views/DisplayOptionsBody.tsx"
+    "web/src/app/views/DisplayOptionsBody.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Cards, rows and dialogs.": [
     "web/src/app/themes/templateText.ts"
@@ -4067,7 +4085,8 @@
   "Check in": [
     "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/habits/HabitPage.tsx",
-    "web/src/app/habits/HabitRow.tsx"
+    "web/src/app/habits/HabitRow.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Check in early": [
     "web/src/app/habits/HabitPage.tsx"
@@ -4081,11 +4100,15 @@
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/habits/partners/PartnerSections.tsx",
     "web/src/app/today/DayEntryRow.tsx",
+    "web/src/app/views/ViewCards.tsx",
     "web/src/lib/assistant.ts",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Check in {title} early ({date})": [
     "web/src/app/habits/HabitRow.tsx"
+  ],
+  "Check the quantities and choose an available activity.": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Check your email": [
     "web/src/app/AuthScreen.tsx",
@@ -4279,6 +4302,7 @@
     "web/src/app/people/ImportPeople.tsx"
   ],
   "Choose an activity…": [
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/EffectsEditor.tsx",
     "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
@@ -4340,6 +4364,9 @@
   ],
   "Choose how many times, from 1 to {max}.": [
     "web/src/app/habits/HabitForm.tsx"
+  ],
+  "Choose how to count this log…": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Choose icon": [
     "web/src/app/WorkspaceGeneral.tsx",
@@ -4433,6 +4460,8 @@
     "web/src/app/calendar/SlotDialog.tsx",
     "web/src/app/goals/planSelection.tsx",
     "web/src/app/habits/DayMenu.tsx",
+    "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitRow.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
   "Clear a note": [
@@ -4461,7 +4490,9 @@
     "web/src/app/assistant/MemorySettings.tsx"
   ],
   "Clear slip": [
-    "web/src/app/habits/HabitRow.tsx"
+    "web/src/app/habits/HabitPage.tsx",
+    "web/src/app/habits/HabitRow.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Clear slip for {title}": [
     "web/src/app/habits/HabitRow.tsx",
@@ -4543,6 +4574,7 @@
     "web/src/app/OAuthConsent.tsx",
     "web/src/app/OutgoingEmailPanel.tsx",
     "web/src/app/PanelFrame.tsx",
+    "web/src/app/SavedViewView.tsx",
     "web/src/app/ShareDialog.tsx",
     "web/src/app/SsoPanel.tsx",
     "web/src/app/ThemeAbout.tsx",
@@ -5389,6 +5421,9 @@
   "Count from when I complete it": [
     "web/src/app/task-detail/RepeatSentence.tsx"
   ],
+  "Count log on {date}": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Count meetings in capacity": [
     "web/src/app/CalendarSettings.tsx",
     "web/src/lib/settingsCopy.ts"
@@ -5976,6 +6011,9 @@
     "web/src/app/sidebarDestinations.tsx",
     "web/src/app/surfaces/todayView.ts"
   ],
+  "Day for {name}": [
+    "web/src/app/views/ViewCards.tsx"
+  ],
   "Day length": [
     "web/src/app/CalendarSettings.tsx",
     "web/src/lib/settingsCopy.ts"
@@ -5990,7 +6028,6 @@
     "web/src/lib/review.ts"
   ],
   "Day skipped": [
-    "web/src/lib/habitActions.ts",
     "web/src/lib/occurrenceActions.ts",
     "web/src/lib/undoActions.ts"
   ],
@@ -7068,6 +7105,9 @@
   "Duplicate a project": [
     "web/src/app/TemplateDialogs.tsx"
   ],
+  "Duplicate card": [
+    "web/src/lib/viewCards.ts"
+  ],
   "Duplicate the selected task and its subtasks": [
     "web/src/lib/shortcuts.ts"
   ],
@@ -7147,6 +7187,9 @@
   "Earlier log": [
     "web/src/app/habits/activities/ActivityPage.tsx"
   ],
+  "Earlier total": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Earlier versions": [
     "web/src/app/WhatsNew.tsx"
   ],
@@ -7166,6 +7209,7 @@
     "web/src/app/goals/MeasurePage.tsx",
     "web/src/app/goals/MetricHistory.tsx",
     "web/src/app/goals/StatPage.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx",
     "web/src/app/people/Circles.tsx",
     "web/src/app/people/PersonPage.tsx",
@@ -8336,6 +8380,7 @@
     "web/src/app/IssuesPanel.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
+    "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/app/routines/RoutinesDevice.tsx",
     "web/src/app/routines/RunHistory.tsx",
@@ -8645,6 +8690,9 @@
   "Find a workspace…": [
     "web/src/app/menus/projectMenu.tsx"
   ],
+  "Find an activity or habit…": [
+    "web/src/app/views/ViewCards.tsx"
+  ],
   "Find an activity…": [
     "web/src/app/task-detail/TaskActivityPicker.tsx"
   ],
@@ -8791,6 +8839,9 @@
   "Fix {fg} on {bg}": [
     "web/src/app/themes/ContrastPanel.tsx"
   ],
+  "Fixed amount per log": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Fixed to a time zone (now):": [
     "web/src/app/task-detail/ZoneControl.tsx"
   ],
@@ -8913,6 +8964,9 @@
   ],
   "For each item": [
     "web/src/app/routines/StepCard.tsx"
+  ],
+  "For every ({unit})": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "For every project": [
     "web/src/app/FieldsDialog.tsx"
@@ -10193,6 +10247,9 @@
   "How to connect a calendar app": [
     "web/src/app/CaldavPanel.tsx"
   ],
+  "How to count": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "How to install": [
     "web/src/app/CaptureSettings.tsx"
   ],
@@ -10803,6 +10860,9 @@
   "Indigo": [
     "web/src/lib/colourNames.ts"
   ],
+  "Individual logs unavailable": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Info": [
     "web/src/app/notes/NoteDetails.tsx",
     "web/src/app/themes/tokenNames.ts"
@@ -10861,6 +10921,9 @@
   ],
   "Introduction": [
     "web/src/app/desk/FormBuilder.tsx"
+  ],
+  "Invalid card": [
+    "web/src/lib/viewCards.ts"
   ],
   "Invalid date \"{date}\" at position {pos}": [
     "web/src/lib/filter/parse.ts"
@@ -11050,6 +11113,7 @@
   ],
   "Item unavailable": [
     "web/src/app/DashboardView.tsx",
+    "web/src/app/views/ViewCards.tsx",
     "web/src/lib/views.ts"
   ],
   "Items that already exist": [
@@ -11828,6 +11892,7 @@
     "web/src/ui/AccentPicker.tsx"
   ],
   "Link activity": [
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/task-detail/TaskTimeline.tsx"
   ],
   "Link address": [
@@ -11869,6 +11934,9 @@
   ],
   "Linked accounts": [
     "web/src/lib/settingsCopy.ts"
+  ],
+  "Linked activities": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Linked from": [
     "web/src/app/connections/ConnectionsDialog.tsx",
@@ -12195,10 +12263,15 @@
     "web/src/app/task-list/ListGroups.tsx"
   ],
   "Log activity": [
-    "web/src/app/habits/activities/LogActivityHost.tsx"
+    "web/src/app/DashboardView.tsx",
+    "web/src/app/habits/activities/LogActivityHost.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Log activity…": [
     "web/src/app/palette/registry.ts"
+  ],
+  "Log amount": [
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Log an amount…": [
     "web/src/app/habits/activities/ActivitiesTab.tsx"
@@ -12214,9 +12287,11 @@
   ],
   "Log slip": [
     "web/src/app/habits/HabitPage.tsx",
-    "web/src/app/habits/HabitRow.tsx"
+    "web/src/app/habits/HabitRow.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Log slip for {title}": [
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/TodayStrip.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
@@ -12245,14 +12320,17 @@
     "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Log {amount} {title}": [
-    "web/src/app/habits/activities/ActivitiesTab.tsx",
     "web/src/lib/assistant.ts"
   ],
   "Log {habit} as {state} on {date}": [
     "web/src/lib/rules/sentence.ts"
   ],
   "Log {title}": [
-    "web/src/app/habits/activities/LogDialog.tsx"
+    "web/src/app/habits/activities/LogDialog.tsx",
+    "web/src/app/views/ViewCards.tsx"
+  ],
+  "Log {title}…": [
+    "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
   "Logged as done": [
     "web/src/app/palette/addFromBar.ts"
@@ -12270,6 +12348,9 @@
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/lib/settingsCopy.ts",
     "web/src/page/FormLook.tsx"
+  ],
+  "Logs changed. Go back and review them again.": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Long": [
     "web/src/app/focus/FocusSettings.tsx"
@@ -12573,6 +12654,9 @@
   ],
   "Match the tasks this condition does not match": [
     "web/src/app/filter/ConditionEditor.tsx"
+  ],
+  "Match {entry}": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Matching settings": [
     "web/src/app/SettingsView.tsx"
@@ -13221,10 +13305,12 @@
     "web/src/ui/MoveHandle.tsx"
   ],
   "Move {nameOf} earlier": [
-    "web/src/app/DashboardView.tsx"
+    "web/src/app/DashboardView.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Move {nameOf} later": [
-    "web/src/app/DashboardView.tsx"
+    "web/src/app/DashboardView.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Move {name}": [
     "web/src/app/LabelsView.tsx",
@@ -13951,6 +14037,9 @@
   "No activities match": [
     "web/src/app/habits/activities/ActivitiesTab.tsx"
   ],
+  "No activities or habits available.": [
+    "web/src/app/views/ViewCards.tsx"
+  ],
   "No activities yet": [
     "web/src/app/habits/activities/GoalEffectsField.tsx"
   ],
@@ -14405,6 +14494,7 @@
   ],
   "No reading": [
     "web/src/app/DashboardItems.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx",
     "web/src/app/goals/StatsTab.tsx"
   ],
@@ -14779,6 +14869,9 @@
   "Not connected yet": [
     "web/src/app/people/PhoneContacts.tsx"
   ],
+  "Not counted": [
+    "web/src/app/goals/StatBreakdown.tsx"
+  ],
   "Not done": [
     "web/src/app/MarkdownView.tsx"
   ],
@@ -14846,6 +14939,7 @@
   "Not scheduled": [
     "web/src/app/RemindersField.tsx",
     "web/src/app/ScheduleSheet.tsx",
+    "web/src/app/views/ViewCards.tsx",
     "web/src/lib/facets.ts"
   ],
   "Not scheduled: neither this task nor a task above it has a deadline.": [
@@ -16025,10 +16119,15 @@
     "web/src/app/datetime/DateField.tsx"
   ],
   "Open details": [
+    "web/src/app/DashboardView.tsx",
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/surfaces/taskSheetView.ts",
     "web/src/app/task-list/InlineEditor.tsx",
+    "web/src/app/views/ViewCards.tsx",
     "web/src/lib/rowClickPref.ts"
+  ],
+  "Open details for {name}": [
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Open in Help": [
     "web/src/app/help/HelpPanel.tsx"
@@ -17730,6 +17829,9 @@
     "web/src/app/task-detail/Facets.tsx",
     "web/src/app/task-detail/TaskFacts.tsx"
   ],
+  "Proportional to amount": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Proposal": [
     "web/src/app/routines/RunHistory.tsx"
   ],
@@ -18469,7 +18571,8 @@
     "web/src/app/task-detail/RotationEditor.tsx",
     "web/src/app/task-detail/TaskActivityPicker.tsx",
     "web/src/app/task-detail/TaskEffectsEditor.tsx",
-    "web/src/app/task-list/ListFilter.tsx"
+    "web/src/app/task-list/ListFilter.tsx",
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Remove {name} from {group}": [
     "web/src/app/WorkspaceGroups.tsx"
@@ -19068,6 +19171,12 @@
   "Review interval: {every}": [
     "web/src/app/menus/reviewMenu.ts"
   ],
+  "Review linked logs": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
+  "Review logs": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Review on a rhythm|method": [
     "web/src/lib/method/vocabulary.json"
   ],
@@ -19529,6 +19638,9 @@
   "Save it": [
     "web/src/app/notes/VoiceNoteDialog.tsx"
   ],
+  "Save link": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
   "Save my key": [
     "web/src/app/assistant/AssistantSettings.tsx"
   ],
@@ -19583,6 +19695,9 @@
   ],
   "Saved": [
     "web/src/app/routines/RoutineEditor.tsx"
+  ],
+  "Saved activity link": [
+    "web/src/lib/activityLinkActions.ts"
   ],
   "Saved locations": [
     "web/src/app/locations/LocationEditor.tsx"
@@ -19718,6 +19833,9 @@
   ],
   "Score an area of life that your actions move, such as nutrition or focus.": [
     "web/src/app/goals/StatsTab.tsx"
+  ],
+  "Score: {score}": [
+    "web/src/app/goals/StatBreakdown.tsx"
   ],
   "Scrim": [
     "web/src/app/themes/tokenNames.ts"
@@ -21065,6 +21183,7 @@
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/habits/HabitReadingDialog.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/review/ProjectWalk.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
@@ -21113,6 +21232,7 @@
     "web/src/app/calendar/MonthRow.tsx",
     "web/src/app/calendar/SpanBand.tsx",
     "web/src/app/calendar/WeekAgenda.tsx",
+    "web/src/app/goals/planCheckIn.tsx",
     "web/src/app/habits/DayMenu.tsx",
     "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/habits/TodayStrip.tsx",
@@ -21146,7 +21266,9 @@
     "web/src/lib/habitActions.ts"
   ],
   "Slipped": [
+    "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/habits/DayMenu.tsx",
+    "web/src/app/habits/DayNoteDialog.tsx",
     "web/src/app/review/MonthlyLook.tsx",
     "web/src/phone/screens/PhoneHabits.tsx"
   ],
@@ -25340,6 +25462,9 @@
     "web/src/app/InviteLinksSection.tsx",
     "web/src/app/PublicLinksSection.tsx"
   ],
+  "Too many matches to save in one link.": [
+    "web/src/lib/activityLinkActions.ts"
+  ],
   "Too many new sandboxes from your network. Try again in an hour.": [
     "web/src/lib/demo.ts"
   ],
@@ -25787,7 +25912,8 @@
     "web/src/lib/views.ts"
   ],
   "Unavailable": [
-    "web/src/app/TaskTemplates.tsx"
+    "web/src/app/TaskTemplates.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "Unavailable custom field": [
     "web/src/app/views/DisplayOptionsBody.tsx",
@@ -25833,6 +25959,9 @@
     "web/src/app/surfaces/quickAddView.ts",
     "web/src/app/task-detail/TaskEffectsEditor.tsx",
     "web/src/app/themes/ThemeEditor.tsx"
+  ],
+  "Undo check-in": [
+    "web/src/app/views/ViewCards.tsx"
   ],
   "Undo import": [
     "web/src/app/ImportScreen.tsx"
@@ -25924,6 +26053,7 @@
   ],
   "Unlink": [
     "web/src/app/SsoPanel.tsx",
+    "web/src/app/habits/activities/ActivityLinks.tsx",
     "web/src/app/task-detail/EventLine.tsx"
   ],
   "Unlink from {place}": [
@@ -30651,6 +30781,9 @@
   "{agent} works in {project}": [
     "web/src/app/AgentAccountsSection.tsx"
   ],
+  "{amount} from {activity}": [
+    "web/src/app/habits/activities/ActivityPage.tsx"
+  ],
   "{amount} in the last 4 weeks": [
     "web/src/app/habits/activities/ActivityPage.tsx"
   ],
@@ -30661,6 +30794,12 @@
   "{amount} of {goal} {unit}": [
     "web/src/app/habits/habitText.ts",
     "web/src/lib/habitActions.ts"
+  ],
+  "{amount} per log": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
+  ],
+  "{amount} per {quantity}": [
+    "web/src/app/habits/activities/ActivityLinks.tsx"
   ],
   "{archivesError} You can still upload an archive.": [
     "web/src/app/RestoreSection.tsx"
@@ -30960,6 +31099,7 @@
     "web/src/app/WorkspaceControl.tsx"
   ],
   "{included} of {total} days counted": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx"
   ],
   "{inviter} invited you to the workspace {name} as {role}.": [
@@ -32519,9 +32659,11 @@
     "web/src/app/habits/HabitPage.tsx"
   ],
   "{rate} per day": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx"
   ],
   "{rate} per week": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/goals/StatParts.tsx"
   ],
   "{ratio} to 1, needs {min} to 1": [

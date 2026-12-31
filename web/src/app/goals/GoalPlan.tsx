@@ -101,6 +101,7 @@ export function usePlanContext(tasks: readonly Task[], today: string): PlanConte
   return useMemo(() => ({
     today, dayOf: (ms: number) => logicalDay(ms), away: parseAway(prefs?.away),
     habits: new Set(tasks.filter((x) => x.habit && !x.series_id).map((x) => x.id)),
+    avoid: new Set(tasks.filter((x) => x.habit && !x.series_id && x.habit_mode === 'avoid').map((x) => x.id)),
   }), [tasks, today, prefs?.away])
 }
 

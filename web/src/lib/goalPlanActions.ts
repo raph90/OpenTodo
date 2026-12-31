@@ -7,7 +7,7 @@ import { planReopen, toProposed } from './bulk'
 import { db, type AssistantUndo } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
-import { habitRule, scheduled } from './habits'
+import { habitRule, isAvoidHabit, scheduled } from './habits'
 import { getDeviceId, planTask, trackingStops, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { freedBy, usedUpBy } from './planRevive'
@@ -15,7 +15,7 @@ import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { withTallyLock } from './tallyLock'
 import { t } from './i18n'
-import type { DayChoice } from './habitLog'
+import { dayChoiceFor, type DayChoice } from './habitLog'
 import type { Due, Task } from './types'
 import { onPlanOf, planGoals, withGoal, withoutGoal } from './goalPlan'
 
@@ -151,7 +151,10 @@ export async function completePlanned(taskId: string, opts: { done?: boolean; no
   const task = await db.tasks.get(taskId)
   // A habit's check-in: its circle sets the whole day as the menu does, instances and tallies with it (PR 193 review).
   const series = task && isOccurrenceRecord(task) && task.series_id ? await db.tasks.get(task.series_id) : undefined
-  if (series?.habit) return (await setPlannedDay(taskId, (opts.done ?? true) ? 'done' : 'clear', opts)) ?? { entry: null, label: '' }
+  if (series?.habit) {
+    const choice = isAvoidHabit(series) ? (task?.completed_at ? 'clear' : 'slipped') : (opts.done ?? true) ? 'done' : 'clear'
+    return (await setPlannedDay(taskId, choice, opts)) ?? { entry: null, label: '' }
+  }
   // A skipped or failed check-in is completed in one step: done, the skip and the failure cleared.
   if (task?.completed_at && (task.skipped || task.failed) && (opts.done ?? true)) {
     const label = t('Completed {title}', { title: task.title })
@@ -178,6 +181,12 @@ export function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: n
 async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?: number; today?: string; also?: Change[] }) {
   const task = await db.tasks.get(taskId)
   if (!task || task.deleted_at) return null
+  const series = task.series_id ? await db.tasks.get(task.series_id) : undefined
+  if (series) {
+    const outcome = dayChoiceFor(series, choice)
+    if (!outcome) return null
+    choice = outcome
+  }
   const now = opts.now ?? Date.now()
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'

@@ -122,6 +122,21 @@ describe('own order of habits', () => {
     expect(stripHabits(tasks, '2026-11-11', undefined, habitRank([read, run])).map((x) => x.task.title)).toEqual(['Read', 'Run', 'Stretch'])
   })
 
+  it('the phone sheet can excuse a slip without checking in or moving the anchor', async () => {
+    const id = await habit('No soda', null, { habit_mode: 'avoid', day_part: 'morning' })
+    const r = await render(<PhoneHabits />)
+    await waitFor(() => !!document.querySelector('[data-habit-group="done"] button'), 'Done today')
+    await click(document.querySelector<HTMLElement>('[data-habit-group="done"] button')!)
+    await click((await menuItems(id)).find((x) => x.textContent?.includes('Log slip'))!)
+    await waitFor(() => !!document.querySelector('[data-ring="slipped"]'), 'the slip')
+    const items = await menuItems(id)
+    expect(items.some((x) => x.textContent?.includes('Mark as failed'))).toBe(false)
+    await click(items.find((x) => x.textContent?.includes('Skip this day'))!)
+    await waitFor(async () => (await db.tasks.where('series_id').equals(id).first())?.skipped === true, 'the skip')
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-11-11')
+    await r.unmount()
+  })
+
   it('The phone hold sheet offers Move up and Move down', async () => {
     await habit('Run', '07:00', { day_part: 'morning' })
     const read = await habit('Read', '08:00', { day_part: 'morning' })

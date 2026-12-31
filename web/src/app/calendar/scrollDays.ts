@@ -105,12 +105,12 @@ export function stepPeriod(period: readonly string[], dir: 1 | -1, scrolledWeek:
 
 /**
  * The period shown (`period`) and the days drawn (`dates`): the time grid draws as many days
- * again on each side, to scroll into; the agenda only the period. A week a scroll settled on
+ * again on each side, to scroll into; phones draw only the period. A week a scroll settled on
  * starts on that day; any other date starts on the preferred weekday.
  */
-export function useCalendarPeriod(mode: string, span: number, anchor: string, weekStart: number, agenda: boolean) {
+export function useCalendarPeriod(mode: string, span: number, anchor: string, weekStart: number, sideways: boolean) {
   const scrolledWeek = mode === 'week' && span === 7 && freeWeekStart === anchor
   const period = useMemo(() => (mode === 'days' || span < 7 || scrolledWeek ? daysFrom(anchor, span) : weekDates(anchor, weekStart)), [mode, span, anchor, weekStart, scrolledWeek])
-  const dates = useMemo(() => (agenda ? period : drawnDays(period)), [agenda, period])
+  const dates = useMemo(() => (sideways ? drawnDays(period) : period), [sideways, period])
   return { period, dates, scrolledWeek }
 }

@@ -15,6 +15,12 @@ import type { HabitTally, Task } from './types'
 /** `failed`: a skip that counts against the habit (habit-failed D1). */
 export type DayChoice = 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped' | 'clear'
 
+export function dayChoiceFor(series: Task, choice: DayChoice): DayChoice | null {
+  if (!isAvoidHabit(series)) return choice === 'slipped' ? null : choice
+  if (choice === 'done' || choice === 'tiny') return null
+  return choice === 'failed' ? 'slipped' : choice
+}
+
 /** Today's check-in also answers the other open entries moved to today (habit-scheduled-entry). */
 export function movedEntries(rows: readonly Task[], today: string, recordId: string): Task[] {
   return rows.filter((x) => x.series_id && x.id !== recordId && !x.completed_at && !x.deleted_at && localDate(x.due) === today)
@@ -45,6 +51,9 @@ function movedWithRecord(series: Task, record: Task): boolean {
  * Callers that write the tallies themselves (planAmount) pass none.
  */
 export function planPastDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string | null, tallies: readonly HabitTally[] = []): Change[] | null {
+  const outcome = dayChoiceFor(series, choice)
+  if (!outcome) return null
+  choice = outcome
   const piece = pieceFor(series, tasks, date)
   const id = occurrenceId(piece.id, date)
   const existing = tasks.find((x) => x.id === id && !x.deleted_at)

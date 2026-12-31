@@ -3262,6 +3262,7 @@
         "visibility": "string"
       },
       "effects": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -3839,6 +3840,7 @@
       },
       "views": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -4207,6 +4209,7 @@
     },
     "create_view": {
       "arguments": {
+        "cards": "array?",
         "client_request_id": "string?",
         "color": "string?",
         "group_by": "string?",
@@ -5211,6 +5214,7 @@
     },
     "update_view": {
       "arguments": {
+        "cards": "array?",
         "color": "string?",
         "group_by": "string?",
         "icon": "string|null?",
@@ -5275,6 +5279,7 @@
       "visibility": "string"
     },
     "effect": {
+      "activity_link": "string",
       "amount": "number",
       "cap": "nullable_number",
       "created_at": "number",
@@ -5400,6 +5405,8 @@
       "date": "date",
       "deleted_at": "nullable_number",
       "device": "string",
+      "log_origin": "string",
+      "log_revision": "number",
       "note": "string",
       "series_id": "id"
     },
@@ -5905,6 +5912,7 @@
     },
     "view": {
       "card_notes": "bool",
+      "cards": "string_list",
       "color": "string",
       "created_at": "number",
       "deleted_at": "nullable_number",
@@ -7188,6 +7196,7 @@
       "policy": "signed-in",
       "response": {
         "effects": "array",
+        "effects[].activity_link": "string",
         "effects[].amount": "number",
         "effects[].cap": "nullable_number",
         "effects[].created_at": "number",
@@ -7208,6 +7217,7 @@
     "GET /api/v1/effects/{id}": {
       "policy": "signed-in",
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -10266,6 +10276,7 @@
       "response": {
         "views": "array",
         "views[].card_notes": "bool",
+        "views[].cards": "string_list",
         "views[].color": "string",
         "views[].created_at": "number",
         "views[].deleted_at": "nullable_number",
@@ -10295,6 +10306,7 @@
       "policy": "signed-in",
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -10805,6 +10817,7 @@
     "PATCH /api/v1/effects/{id}": {
       "policy": "signed-in",
       "request": {
+        "activity_link": "string?",
         "amount": "number?",
         "cap": "nullable_number?",
         "created_at": "number?",
@@ -10821,6 +10834,7 @@
         "weight": "number?"
       },
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -11839,6 +11853,7 @@
       "policy": "signed-in",
       "request": {
         "card_notes": "bool?",
+        "cards": "string_list?",
         "color": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
@@ -11864,6 +11879,7 @@
       },
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -12822,6 +12838,7 @@
     "POST /api/v1/effects": {
       "policy": "signed-in",
       "request": {
+        "activity_link": "string?",
         "amount": "number?",
         "cap": "nullable_number?",
         "created_at": "number?",
@@ -12838,6 +12855,7 @@
         "weight": "number?"
       },
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -16141,6 +16159,7 @@
       "policy": "signed-in",
       "request": {
         "card_notes": "bool?",
+        "cards": "string_list?",
         "color": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
@@ -16166,6 +16185,7 @@
       },
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",

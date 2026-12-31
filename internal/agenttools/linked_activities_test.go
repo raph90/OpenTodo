@@ -1,0 +1,51 @@
+package agenttools
+
+import (
+	"testing"
+
+	"github.com/OpenTodoApp/opentodo/internal/ids"
+)
+
+func TestLinkedActivityTotals(t *testing.T) {
+	f := activityFixture(t)
+	link := func(source, target, config string, amount float64) {
+		f.put("u1", "effect", ids.NameID("activity-activity", source+":"+target), map[string]any{
+			"source_kind": "activity", "source_id": source, "target_kind": "activity", "target_id": target, "amount": amount, "activity_link": config,
+		})
+	}
+	link("chores", "takeaway", `{}`, 1)
+	link("chores", "choc", `{"per":50}`, 4)
+	log := func(id, field string, value float64) float64 {
+		item := f.mustCall(agent("u1"), "log_activity", map[string]any{"id": id, field: value})["results"].([]map[string]any)[0]
+		return item["total"].(float64)
+	}
+	log("chores", "amount", 150)
+	log("chores", "amount", 50)
+	check := func(choc, takeaway float64) {
+		t.Helper()
+		list := f.mustCall(agent("u1"), "list_activities", nil)["activities"].([]map[string]any)
+		if list[0]["today"] != choc || list[2]["today"] != takeaway {
+			t.Fatalf("wrong linked totals: %v", list)
+		}
+	}
+	check(41, 2)
+	f.put("u1", "stat", "rate", map[string]any{"kind": "measured", "title": "Rate", "activity_id": "takeaway", "window_days": 1, "zero": 0, "hundred": 4})
+	if got := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "rate"})["level"]; got != 50.0 {
+		t.Fatalf("linked reading = %v", got)
+	}
+	rest, err := f.reg.ActivitiesRoute(t.Context(), "u1", []byte(`{}`))
+	if err != nil || rest["activities"].([]map[string]any)[2]["today"] != 2.0 {
+		t.Fatalf("REST activities = %v, %v", rest, err)
+	}
+	if total := log("takeaway", "set_total", 3); total != 3 {
+		t.Fatalf("set total = %v", total)
+	}
+	check(41, 3)
+	log("takeaway", "set_total", 0)
+	check(41, 2)
+	link("takeaway", "chores", `{}`, 1)
+	check(41, 0)
+	if list := f.mustCall(agent("u2"), "list_activities", nil)["activities"].([]map[string]any); len(list) != 0 {
+		t.Fatalf("another user sees %v", list)
+	}
+}

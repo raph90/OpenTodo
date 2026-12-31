@@ -28,7 +28,7 @@ import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesO
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planLog, planPastDay, planSetDay, planUncheck, scheduledToday } from './habitLog'
+import { dayChoiceFor, planLog, planPastDay, planSetDay, planUncheck, scheduledToday } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
@@ -455,6 +455,9 @@ export function setPastDay(seriesId: string, date: string, choice: DayChoice, no
 async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, now: number, today: string) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
+  const outcome = dayChoiceFor(series, choice)
+  if (!outcome) return null
+  choice = outcome
   const rows = await lineageRows(seriesId)
   const piece = pieceFor(series, rows, date)
   const recordId = occurrenceId(piece.id, date)
@@ -475,7 +478,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const kept = date === checkDate && (choice === 'done' || choice === 'tiny')
   const also = kept ? scheduledToday(rows, today, recordId, now) : []
   const label = choice === 'clear'
-    ? (isAvoidHabit(series) ? t('Slip cleared') : t('Day cleared'))
+    ? (isAvoidHabit(series) && (record?.failed || record?.slipped) ? t('Slip cleared') : t('Day cleared'))
     : choice === 'slipped'
       ? t('Slip logged')
       : t('Day changed')
@@ -570,7 +573,7 @@ export async function setDayNote(recordId: string, text: string) {
  */
 export async function setDayValue(recordId: string, value: number | null, note?: string) {
   const record = await db.tasks.get(recordId)
-  if (!record || record.deleted_at || !record.completed_at || record.skipped) return null
+  if (!record || record.deleted_at || !record.completed_at || record.skipped || record.slipped || record.failed) return null
   const patch: Partial<Task> = {}
   if (value !== (record.habit_value ?? null)) patch.habit_value = value
   const text = note?.trim()
@@ -680,8 +683,8 @@ export async function skipToday(seriesId: string, opts: { now?: number; today?: 
   const quiet = day ? movedQuiet(day.records, day.reminders, opts.now ?? Date.now()) : []
   if (series && isAvoidHabit(series)) {
     const today = opts.today ?? logicalToday()
-    const changes = planPastDay(series, await lineageRows(seriesId), today, 'skipped', opts.now ?? Date.now(), today)
-    return changes ? apply(changes, t('Day skipped')) : null
+    const key = habitCheckDay(series, today, await lineageRows(seriesId))
+    return key ? setPastDay(seriesId, key, opts.failed ? 'slipped' : 'skipped', opts.now, today) : null
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip', failed: opts.failed }, quiet.length ? { ...opts, also: async () => quiet } : opts)
 }

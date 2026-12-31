@@ -124,6 +124,10 @@
       "Effect": {
         "description": "effect: what logging an activity moves (OpenSpec change activities, D3): amount per unit logged, added to a counted measure or counted towards an Average goal \"from activities\". Ids and a number only, so nothing is content. Personal, unique id on the server; skipped by readers while its source or target is deleted.",
         "properties": {
+          "activity_link": {
+            "description": "Private activity pairs: proportional quantity and historical decisions.",
+            "type": "string"
+          },
           "amount": {
             "type": "number"
           },
@@ -2046,6 +2050,12 @@
           "card_notes": {
             "description": "The Board layout's notes preview (OpenSpec change board-polish, design D4): each card shows two lines of its notes as plain text. A setting, not user text, so not content; missing reads as off.",
             "type": "boolean"
+          },
+          "cards": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "color": {
             "type": "string"
@@ -13827,6 +13837,7 @@
                 "example": {
                   "effects": [
                     {
+                      "activity_link": "example",
                       "amount": 1,
                       "cap": 1,
                       "created_at": 1794906000000,
@@ -13890,6 +13901,9 @@
               },
               "schema": {
                 "properties": {
+                  "activity_link": {
+                    "type": "string"
+                  },
                   "amount": {
                     "type": "number"
                   },
@@ -14030,6 +14044,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "activity_link": "example",
                   "amount": 1,
                   "cap": 1,
                   "created_at": 1794906000000,
@@ -14082,6 +14097,7 @@
           "content": {
             "application/json": {
               "example": {
+                "activity_link": "example",
                 "amount": 1,
                 "cap": 1,
                 "created_at": 1794906000000,
@@ -14099,6 +14115,9 @@
               },
               "schema": {
                 "properties": {
+                  "activity_link": {
+                    "type": "string"
+                  },
                   "amount": {
                     "type": "number"
                   },
@@ -14162,6 +14181,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "activity_link": "example",
                   "amount": 1,
                   "cap": 1,
                   "created_at": 1794906000000,
@@ -61241,6 +61261,9 @@
                   "views": [
                     {
                       "card_notes": false,
+                      "cards": [
+                        "example"
+                      ],
                       "color": "#3b82f6",
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
@@ -61315,6 +61338,9 @@
             "application/json": {
               "example": {
                 "card_notes": false,
+                "cards": [
+                  "example"
+                ],
                 "color": "#3b82f6",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
@@ -61348,6 +61374,12 @@
                 "properties": {
                   "card_notes": {
                     "type": "boolean"
+                  },
+                  "cards": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "color": {
                     "type": "string"
@@ -61447,6 +61479,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
@@ -61554,6 +61589,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
@@ -61625,6 +61663,9 @@
             "application/json": {
               "example": {
                 "card_notes": false,
+                "cards": [
+                  "example"
+                ],
                 "color": "#3b82f6",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
@@ -61658,6 +61699,12 @@
                 "properties": {
                   "card_notes": {
                     "type": "boolean"
+                  },
+                  "cards": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "color": {
                     "type": "string"
@@ -61757,6 +61804,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,

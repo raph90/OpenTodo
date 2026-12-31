@@ -35,11 +35,12 @@ import { moveItems } from '../menus/objectMenu'
 import type { HabitMove } from './useHabitsModel'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
-export type CheckState = 'kept' | 'due' | 'later'
+export type CheckState = 'kept' | 'due' | 'later' | 'slipped' | 'skipped'
 
 export function checkStateOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): CheckState {
   const state = dayStateOf(series, rows, today, today, opts)
   if (state === 'done' || state === 'tiny') return 'kept'
+  if (isAvoidHabit(series)) return state === 'slipped' || state === 'skipped' ? state : 'later'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
   return !series.due || habitViewDate(series, series.due.date, opts) <= today || habitGoal(series) > 0 || habitTarget(series) || openRecordOn(series, rows, today) ? 'due' : 'later'
@@ -60,14 +61,12 @@ export function openHabit(id: string): void {
  */
 export function checkInItems(series: Task, state: CheckState, today: string, o: { instances?: boolean } = {}): ActionItem[] {
   if (isAvoidHabit(series)) {
-    return state === 'kept'
-      ? [
-          { kind: 'action', id: 'slipped', label: t('Log slip'), icon: 'x', shortcut: 'Space', onSelect: () => pickDay(series.id, today, 'slipped') },
-          { kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => skipWithUndo(series.id) },
-        ]
-      : [
-          { kind: 'action', id: 'clear', label: t('Clear slip'), icon: 'rotate-ccw', shortcut: 'Space', onSelect: () => pickDay(series.id, today, 'clear') },
-        ]
+    if (state === 'later') return []
+    const items: ActionItem[] = []
+    if (state !== 'slipped') items.push({ kind: 'action', id: 'slipped', label: t('Log slip'), icon: 'x', shortcut: state === 'kept' ? 'Space' : undefined, onSelect: () => skipToday(series, today, true) })
+    if (state !== 'skipped') items.push({ kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => skipToday(series, today) })
+    if (state !== 'kept') items.push({ kind: 'action', id: 'clear', label: state === 'slipped' ? t('Clear slip') : t('Clear'), icon: 'rotate-ccw', shortcut: 'Space', onSelect: () => onCheck(series, state, today) })
+    return items
   }
   const step = habitStep(series)
   if (habitGoal(series) > 0) {
@@ -92,9 +91,9 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
 
 /** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes); `failed` marks it failed. */
 export async function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
-  if (!habitTarget(series)) return skipWithUndo(series.id, failed)
+  if (!habitTarget(series) && !isAvoidHabit(series)) return skipWithUndo(series.id, failed)
   const date = habitCheckDay(series, today, await lineageRows(series.id))
-  if (date) return pickDay(series.id, date, failed ? 'failed' : 'skipped')
+  if (date) return pickDay(series.id, date, failed ? (isAvoidHabit(series) ? 'slipped' : 'failed') : 'skipped')
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
@@ -143,10 +142,12 @@ export function habitActionItems(series: Task, state: CheckState, today: string,
  * Check in, or take it back (habits-complete D4): a toggle that is pressed while the habit
  * is kept today and keeps its name. An amount habit's button always adds its step.
  */
-export function onCheck(series: Task, state: CheckState, today?: string): Promise<void> {
+export async function onCheck(series: Task, state: CheckState, today?: string): Promise<void> {
   if (isAvoidHabit(series)) {
-    const d = today ?? logicalToday()
-    return pickDay(series.id, d, state === 'kept' ? 'slipped' : 'clear')
+    if (state === 'later') return
+    const d = habitCheckDay(series, today ?? logicalToday(), await lineageRows(series.id))
+    if (d) return pickDay(series.id, d, state === 'kept' ? 'slipped' : 'clear')
+    return
   }
   if (state === 'kept' && habitGoal(series) === 0) return uncheckWithUndo(series.id)
   return checkInWithUndo(series.id, false)
@@ -172,7 +173,7 @@ export function CheckButton({ series, state, today, compact = false, instances =
   const amount = habitGoal(series) > 0
   // A kept habit's button is pressed and takes the check-in back (habits-complete D4).
   // An avoidance habit toggles today between clean (kept) and slipped (habit-avoidance D4).
-  const name = avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : checkInName(series, state, today)
+  const name = avoid ? (kept ? t('Log slip for {title}', { title }) : state === 'slipped' ? t('Clear slip for {title}', { title }) : `${t('Clear')}: ${title}`) : checkInName(series, state, today)
   const down = (e: PointerEvent) => {
     if (avoid || kept || e.button !== 0) return
     long.current = false
@@ -183,12 +184,12 @@ export function CheckButton({ series, state, today, compact = false, instances =
   return (
     <span className="flex shrink-0 items-center">
       <button type="button" data-check-in={series.id} data-kept={kept || undefined}
-        aria-label={name} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
+        aria-label={name} disabled={avoid && state === 'later'} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
         onPointerDown={down} onPointerUp={up} onPointerLeave={up}
         onClick={() => { if (long.current) { long.current = false; return } act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null) : onCheck(series, state, today)) }}
         className={`touch-target flex ${compact ? 'h-6 w-6' : 'h-8 w-8'} items-center justify-center rounded-full border-2 transition-colors duration-(--duration-moment)
           ${avoid && !kept ? 'border-strong bg-sunken text-muted' : kept ? 'border-hue-solid bg-hue-solid text-surface' : state === 'later' ? 'border-hue-solid border-dashed text-hue hover:bg-hue-soft' : 'border-hue-solid text-hue hover:bg-hue-soft'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
-        <Icon name={avoid && !kept ? 'x' : 'check'} size="sm" className={kept || avoid ? '' : 'opacity-0'} />
+        <Icon name={state === 'skipped' ? 'minus' : avoid && !kept ? 'x' : 'check'} size="sm" className={kept || avoid ? '' : 'opacity-0'} />
       </button>
       {/* The menu's slot keeps its width on a kept row, so buttons and measures line up (habits-polish D2). */}
       {!compact && <span className="flex w-7 justify-center">{items.length + moves.length > 0 && (

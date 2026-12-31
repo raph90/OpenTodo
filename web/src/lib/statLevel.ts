@@ -202,7 +202,7 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
       const c = last && cell.date === last && (cell.state === 'pending' || cell.state === 'blank' || cell.state === 'missed' || cell.state === 'upcoming') ? { ...cell, state: lastMark } : cell
       if (e.trigger === 'missed') {
         // On the day itself: a missed day is known once it is over, and its points go back to it.
-        if (c.state === 'failed' || (c.state === 'missed' && c.date < today)) bump(c.date, e.amount)
+        if (c.state === 'failed' || c.state === 'slipped' || (c.state === 'missed' && c.date < today)) bump(c.date, e.amount)
       } else if (e.trigger === 'tiny') {
         if (c.state === 'tiny') bump(c.date, e.amount)
       } else if (c.state === 'tiny') {
@@ -215,9 +215,9 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
     }
   } else if (e.source_kind === 'task') {
     const task = byId.get(e.source_id)!
-    if (task.completed_at && !task.skipped) bump(data.dayOf(task.completed_at), e.amount)
+    if (task.completed_at && !task.skipped && !task.failed && !task.slipped) bump(data.dayOf(task.completed_at), e.amount)
     for (const r of data.tasks) {
-      if (r.deleted_at || !r.completed_at || r.skipped || !isRecordOf(task.id, r)) continue
+      if (r.deleted_at || !r.completed_at || r.skipped || r.failed || r.slipped || !isRecordOf(task.id, r)) continue
       bump(data.dayOf(r.completed_at), e.amount)
     }
   } else if (e.source_kind === 'label' || e.source_kind === 'project') {
@@ -229,7 +229,7 @@ function effectDays(e: Effect, list: readonly Effect[], data: StatData, ctx: Day
     for (const t of data.tasks) {
       if (t.deleted_at || kept.has(t.id) || (t.project_id && trashed.has(t.project_id)) || !plainTask(t, byId) || !inScope(t)) continue
       if (e.trigger === 'done') {
-        if (t.completed_at && !t.skipped) bump(data.dayOf(t.completed_at), e.amount)
+        if (t.completed_at && !t.skipped && !t.failed && !t.slipped) bump(data.dayOf(t.completed_at), e.amount)
         continue
       }
       // Overdue: every whole day after its date, until the day before it was done (or today).

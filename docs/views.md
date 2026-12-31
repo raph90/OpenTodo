@@ -52,7 +52,7 @@ Describe what you want on the **New view** page, press <kbd>s</kbd> and name it.
 
 ## Build a dashboard
 
-A dashboard shows up to six task views or item cards together, for a morning review on one screen. See [Build a dashboard](saved-views.md#build-a-dashboard).
+[Build a dashboard](saved-views.md#build-a-dashboard) with six panels or fewer. [Activity and habit cards](view-cards.md) work with or without panels or filters.
 
 ## Display mode
 

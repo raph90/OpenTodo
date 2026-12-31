@@ -120,6 +120,9 @@ func (d *activityData) effectsView(id string) []map[string]any {
 			continue
 		}
 		kind, target := e.String("target_kind"), e.String("target_id")
+		if kind == "activity" {
+			continue
+		}
 		row := d.measures[target]
 		switch kind {
 		case "goal":
@@ -157,6 +160,7 @@ func (r *Registry) listActivities(ctx context.Context, userID string, a args) (m
 		return nil, err
 	}
 	list := []map[string]any{}
+	d.tallies = habits.EffectiveTallies(d.snap.tasks, d.effects, d.tallies)
 	for _, t := range d.activities() {
 		list = append(list, d.view(t, today))
 	}

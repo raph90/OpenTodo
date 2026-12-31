@@ -2,7 +2,7 @@
 // habit with a note, the days that have one, and the kept measure of a span of days,
 // from the device's rows. Out of the first load: only the habit screens, the habit's
 // page and the weekly review read it.
-import type { DayCell } from './habits'
+import { isAvoidHabit, recordOutcome, type DayCell } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import type { Task } from './types'
@@ -10,7 +10,7 @@ import type { Task } from './types'
 /** A record of a habit with a note (habit-notes D3): its date, its state and the record itself. */
 export interface CheckIn {
   date: string
-  state: 'done' | 'tiny' | 'skipped' | 'failed'
+  state: ReturnType<typeof recordOutcome>
   record: Task
 }
 
@@ -30,7 +30,7 @@ export function checkInsOf(series: Task, rows: Iterable<Task>): CheckIn[] {
       const note = record.description.trim()
       if (!note || note === copied) continue
       const date = recordDate(record) as string
-      out.push({ date, state: record.skipped ? (record.failed ? 'failed' : 'skipped') : record.tiny ? 'tiny' : 'done', record })
+      out.push({ date, state: recordOutcome(record, isAvoidHabit(series)), record })
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
@@ -42,7 +42,7 @@ export function dayValuesOf(series: Task, rows: Iterable<Task>): Map<string, num
   const out = new Map<string, number>()
   for (const piece of lineageOf(series, list, true).map((p) => p.task)) {
     for (const record of list) {
-      if (record.deleted_at || !record.completed_at || record.skipped || record.habit_value == null || !isRecordOf(piece.id, record)) continue
+      if (record.deleted_at || !record.completed_at || record.skipped || record.failed || record.slipped || record.habit_value == null || !isRecordOf(piece.id, record)) continue
       out.set(recordDate(record) as string, record.habit_value)
     }
     // A finite series' final check-in completes the piece itself, which then carries the day's number.
@@ -67,7 +67,7 @@ export function spanMeasure(days: readonly DayCell[]): { kept: number; of: numbe
   let of = 0
   for (const d of days) {
     if (d.state === 'done' || d.state === 'tiny') { kept++; of++ }
-    else if (d.state === 'failed' || d.state === 'missed') of++
+    else if (d.state === 'failed' || d.state === 'slipped' || d.state === 'missed') of++
   }
   return { kept, of }
 }

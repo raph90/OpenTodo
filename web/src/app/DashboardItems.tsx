@@ -8,7 +8,7 @@ import { currentLocale, t } from '../lib/i18n'
 import { openTopLevelCountsByProject } from '../lib/liveTasks'
 import { useEveryProjectRow, useWorkspaceStateLoaded } from '../lib/localData'
 import { formatMeasure, measureReadings, measureSpark, measureValueAt, shownAs } from '../lib/measures'
-import type { View } from '../lib/types'
+import type { Task, View } from '../lib/types'
 import { Partition } from '../lib/workspaces'
 import { Sparkline } from './goals/MeasuresTab'
 import { useGoalsModel } from './goals/useGoalsModel'
@@ -22,6 +22,7 @@ export interface DashboardItem {
   name: string
   route: Route
   reading: () => ReactNode
+  activity?: Task
 }
 
 type ShowItems = (items: DashboardItem[]) => ReactNode
@@ -48,7 +49,7 @@ export function DashboardItems({ dashboard, data, children }: { dashboard: View;
 
 export function ActivityItems({ today, children }: { today: string; children: ShowItems }) {
   const model = useActivitiesModel(today)
-  return children(model.activities.map((a) => ({ kind: 'activity', id: a.id, name: a.title,
+  return children(model.activities.map((a) => ({ kind: 'activity', id: a.id, name: a.title, activity: a,
     route: { view: 'habits', tab: 'activities', activity: a.id },
     reading: () => t('Today: {amount}', { amount: amountText(model.totals(a.id).get(today) ?? 0, a.habit_unit ?? '', currentLocale()) }) })))
 }

@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { addDaysISO } from '../../../lib/dates'
 import { dayTotals, isListedActivity, isOpenActivity, liveEffects } from '../../../lib/activities'
 import { activityStatGroups, type ActivityStatGroup } from '../../../lib/activityStatGroups'
+import { effectiveTallies, isPair } from '../../../lib/linkedActivities'
 import { useEffectRows, useGoalRows, useHabitTallies, useMeasureRows, useStatRows } from '../../../lib/localData'
 import { useLiveTasks, useTasksOfEveryWorkspace } from '../../../lib/liveTasks'
 import type { Effect, Goal, HabitTally, Measure, Stat, Task } from '../../../lib/types'
@@ -17,6 +18,7 @@ export interface ActivitiesModel {
   statGroups: () => ActivityStatGroup[]
   tasks: readonly Task[]
   tallies: readonly HabitTally[]
+  links?: readonly Effect[]
   /** Live effects, by source activity. */
   effectsOf: (activityId: string) => Effect[]
   /** Live effects on a goal, by goal. */
@@ -33,12 +35,14 @@ export interface ActivitiesModel {
 export function useActivitiesModel(today: string): ActivitiesModel {
   const live = useLiveTasks() ?? EMPTY
   const tasks = useTasksOfEveryWorkspace() ?? live
-  const tallies = useHabitTallies()
+  const raw = useHabitTallies()
   const effectRows = useEffectRows()
   const measureRows = useMeasureRows()
   const goalRows = useGoalRows()
   const statRows = useStatRows()
   return useMemo(() => {
+    const links = effectRows.filter(isPair)
+    const tallies = effectiveTallies(tasks, links, raw)
     const logged = tasks.filter(isOpenActivity).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
     const activities = logged.filter(isListedActivity)
     const stats = statRows.filter((s) => !s.deleted_at && s.kind === 'effort').sort((a, b) => a.position - b.position || a.title.localeCompare(b.title))
@@ -47,7 +51,7 @@ export function useActivitiesModel(today: string): ActivitiesModel {
     const effects = liveEffects(effectRows, new Map(tasks.map((x) => [x.id, x]))).filter((e) => e.target_kind !== 'stat' || liveStat.has(e.target_id))
     const totalsCache = new Map<string, Map<string, number>>()
     return {
-      activities, logged, tasks, tallies, today, yesterday: addDaysISO(today, -1),
+      activities, logged, tasks, tallies, links, today, yesterday: addDaysISO(today, -1),
       statGroups: () => activityStatGroups(activities, statRows, effectRows, measureRows),
       effectsOf: (id) => effects.filter((e) => e.source_id === id),
       effectsOn: (kind, id) => effects.filter((e) => e.target_kind === kind && e.target_id === id),
@@ -61,5 +65,5 @@ export function useActivitiesModel(today: string): ActivitiesModel {
       goals: goalRows,
       stats,
     }
-  }, [tasks, tallies, effectRows, measureRows, goalRows, today, statRows])
+  }, [tasks, raw, effectRows, measureRows, goalRows, today, statRows])
 }

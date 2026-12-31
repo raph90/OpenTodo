@@ -86,6 +86,26 @@ it.each(['goal', 'measure', 'disabled list', 'disabled stat'])('skips stat histo
   expect(views).not.toHaveBeenCalled()
 })
 
+it('explains a first weekly activity reading with no point change', async () => {
+  const id = await createActivity({ title: 'Sugar', unit: 'occasions', serving: 1 })
+  await logActivity(id, { add: 2 })
+  await logActivity(id, { add: 5 }, { date: '2026-01-31' })
+  await mutateMany([
+    { entity: 'task', entityId: 'confirm', patch: { title: 'Log', habit: true, recurrence: 'every day', due: { date: '2026-02-02' } } },
+    { entity: 'task', entityId: occurrenceId('confirm', '2026-02-01'), patch: { series_id: 'confirm', due: { date: '2026-02-01' }, completed_at: Date.now() } },
+  ])
+  const stat = await createStat({ title: 'Sugar', kind: 'measured', activity_id: id, confirmation_habit_id: 'confirm', window_days: 14, rate_period: 'week', zero: 6, hundred: 3 })
+  const page = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-stat-coverage]'), 'weekly rate')
+  const breakdown = q('[data-stat-period-breakdown]')!
+  expect(breakdown.textContent).toContain('2 occasions')
+  expect(breakdown.textContent).toContain('1 of 14 days counted')
+  expect(breakdown.textContent).toContain('14 occasions per week')
+  expect(breakdown.textContent).toContain('Score: 0')
+  expect(breakdown.querySelector('[data-reading-date="2026-01-31"]')?.textContent).toContain('Not counted')
+  await page.unmount()
+})
+
 it('saves a rolling activity stat and shows its coverage', async () => {
   const veg = await createActivity({ title: 'Veg', unit: 'servings', serving: 1 })
   await logActivity(veg)

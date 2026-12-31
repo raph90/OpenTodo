@@ -18,6 +18,7 @@ type vTask struct {
 	ID            string   `json:"id"`
 	Title         string   `json:"title"`
 	Habit         bool     `json:"habit"`
+	HabitMode     string   `json:"habit_mode"`
 	HabitActivity bool     `json:"habit_activity"`
 	HabitStep     float64  `json:"habit_step"`
 	HabitAmount   float64  `json:"habit_amount"`
@@ -155,10 +156,10 @@ func taskOf(v vTask) opsync.Entity {
 		}
 		return opsync.Entity{"id": j(opsync.OccurrenceID(v.RecordOf, v.Date)), "title": j(""), "series_id": j(v.RecordOf), "occurrence_date": j(v.Date),
 			"due": j(map[string]string{"date": due}), "parent_id": j(nil), "project_id": nullable(v.ProjectID != "", v.ProjectID), "labels": j(nonNil(v.Labels)), "completed_at": nullable(done, noon(v.Date)), "deleted_at": j(nil),
-			"skipped": j(v.Mark == "skipped" || v.Mark == "failed"), "failed": j(v.Mark == "failed"), "tiny": j(v.Mark == "tiny")}
+			"skipped": j(v.Mark == "skipped" || v.Mark == "failed"), "failed": j(v.Mark == "failed"), "slipped": j(v.Mark == "slipped"), "tiny": j(v.Mark == "tiny")}
 	}
 	labels := nonNil(v.Labels)
-	return opsync.Entity{"id": j(v.ID), "title": j(v.Title), "habit": j(v.Habit), "habit_activity": j(v.HabitActivity), "habit_step": j(v.HabitStep),
+	return opsync.Entity{"id": j(v.ID), "title": j(v.Title), "habit": j(v.Habit), "habit_mode": j(v.HabitMode), "habit_activity": j(v.HabitActivity), "habit_step": j(v.HabitStep),
 		"habit_amount": j(v.HabitAmount), "recurrence": nullable(v.Recurrence != "", v.Recurrence), "due": nullable(v.Due != "", map[string]string{"date": v.Due}),
 		"completed_at": nullable(v.Completed != "", noon(v.Completed)), "deleted_at": nullable(v.Deleted, 1), "project_id": nullable(v.ProjectID != "", v.ProjectID),
 		"labels": j(labels), "series_id": j(nil), "parent_id": nullable(v.ParentID != "", v.ParentID),

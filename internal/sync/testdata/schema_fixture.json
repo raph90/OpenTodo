@@ -43,6 +43,7 @@
       "visibility"
     ],
     "effect": [
+      "activity_link",
       "amount",
       "cap",
       "created_at",
@@ -168,6 +169,8 @@
       "date",
       "deleted_at",
       "device",
+      "log_origin",
+      "log_revision",
       "note",
       "series_id"
     ],
@@ -673,6 +676,7 @@
     ],
     "view": [
       "card_notes",
+      "cards",
       "color",
       "created_at",
       "deleted_at",

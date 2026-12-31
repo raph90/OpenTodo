@@ -64,6 +64,7 @@ const noon = (date: string) => Date.parse(`${date}T12:00:00Z`)
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 interface VTask {
+  habit_mode?: string
   id?: string; title?: string; habit?: boolean; habit_activity?: boolean; habit_step?: number; habit_amount?: number
   recurrence?: string; due?: string; completed?: string; deleted?: boolean; project_id?: string; labels?: string[]
   record_of?: string; date?: string; mark?: string; parent_id?: string
@@ -76,11 +77,11 @@ function taskOf(v: VTask): Task {
     return {
       ...OP_DEFAULTS.task, id: occurrenceId(v.record_of, v.date!), title: '', series_id: v.record_of, occurrence_date: v.date!,
       due: { date: v.due ?? v.date! }, completed_at: done ? noon(v.date!) : null, project_id: v.project_id ?? null, labels: v.labels ?? [], skipped: v.mark === 'skipped' || v.mark === 'failed',
-      failed: v.mark === 'failed', tiny: v.mark === 'tiny', _clock: {},
+      failed: v.mark === 'failed', slipped: v.mark === 'slipped', tiny: v.mark === 'tiny', _clock: {},
     } as Task
   }
   return {
-    ...OP_DEFAULTS.task, id: v.id!, title: v.title ?? '', habit: !!v.habit, habit_activity: !!v.habit_activity, habit_step: v.habit_step ?? 0,
+    ...OP_DEFAULTS.task, id: v.id!, title: v.title ?? '', habit: !!v.habit, habit_mode: v.habit_mode ?? '', habit_activity: !!v.habit_activity, habit_step: v.habit_step ?? 0,
     habit_amount: v.habit_amount ?? 0, recurrence: v.recurrence ?? null, due: v.due ? { date: v.due } : null,
     completed_at: v.completed ? noon(v.completed) : null, deleted_at: v.deleted ? 1 : null, project_id: v.project_id ?? null,
     labels: v.labels ?? [], parent_id: v.parent_id ?? null,

@@ -1,6 +1,7 @@
 // Calendar breakdowns of a stat (fork change stat-breakdown-periods).
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dateParts'
+import { activityBreakdown } from './activityBreakdown'
 import { levelOn, periodChange, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
 import { statChart } from './goalChart'
 import type { StatView } from './statViews'
@@ -22,6 +23,22 @@ describe('periodOf and stepPeriod', () => {
     expect(stepPeriod('month', periodOf('month', '2026-12-20'), 1)).toEqual({ start: '2027-01-01', end: '2027-01-31' })
     expect(stepPeriod('week', periodOf('week', '2027-01-02', monday), -1, monday)).toEqual({ start: '2026-12-21', end: '2026-12-27' })
   })
+})
+
+it('keeps counted zeroes distinct from excluded logs and expires readings by date', () => {
+  const amounts = new Map([['2026-12-10', 2], ['2026-12-12', 9]])
+  const confirmed = new Set(['2026-12-10', '2026-12-11'])
+  const view = { stat: { window_days: 3, zero: 0, hundred: 2 }, activityWindow: { amounts, confirmed, unit: 'cups' } }
+  const read = (end: string) => activityBreakdown(view, end, '2026-12-15')
+  expect(read('2026-12-12')).toMatchObject({ count: 2, sum: 2, rate: 1, score: 50, rows: [
+    { date: '2026-12-12', included: false, amount: 9 },
+    { date: '2026-12-11', included: true, amount: 0 },
+    { date: '2026-12-10', included: true, amount: 2 },
+  ] })
+  amounts.set('2026-12-10', 4)
+  expect(read('2026-12-12')?.score).toBe(100)
+  expect(read('2026-12-13')).toMatchObject({ count: 1, rate: 0, score: 0 })
+  expect(read('2026-12-14')).toMatchObject({ count: 0, rate: null, score: null })
 })
 
 describe('levelOn', () => {

@@ -100,7 +100,9 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			if after.String("series_id") != source && ch.EntityID != source {
 				continue
 			}
-			done := func(t opsync.Entity) bool { return !t.Deleted() && t.Number("completed_at") > 0 && !t.Bool("skipped") }
+			done := func(t opsync.Entity) bool {
+				return !t.Deleted() && t.Number("completed_at") > 0 && !t.Bool("skipped") && !t.Bool("failed") && !t.Bool("slipped")
+			}
 			if done(before) == done(after) {
 				continue
 			}
@@ -180,7 +182,7 @@ func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityD
 		}
 		seen[id] = true
 		t, err := d.snap.habitOf(id)
-		if err != nil || t.Number("habit_graduated_at") > 0 || d.snap.checkTaskRoles([]opsync.Entity{t}, "completed_at") != nil {
+		if err != nil || habits.IsAvoid(t) || t.Number("habit_graduated_at") > 0 || d.snap.checkTaskRoles([]opsync.Entity{t}, "completed_at") != nil {
 			continue
 		}
 		piece := habits.PieceFor(id, t, d.snap.tasks, date)

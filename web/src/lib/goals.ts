@@ -167,7 +167,7 @@ export function scoreHabitForGoal(
     if (st === 'done' || st === 'tiny') {
       kept++
       total++
-    } else if (st === 'failed' || (date < today && (st === 'missed' || st === 'partial' || st === 'pending'))) {
+    } else if (st === 'failed' || st === 'slipped' || (date < today && (st === 'missed' || st === 'partial' || st === 'pending'))) {
       total++
     } else continue
     record?.(addDaysISO(date, 1), kept / total)
