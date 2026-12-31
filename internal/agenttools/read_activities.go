@@ -26,13 +26,14 @@ func init() {
 
 // activityData is what activities are read from.
 type activityData struct {
-	snap     *snapshot
-	overlay  ChangeSet
-	tallies  []opsync.Entity
-	effects  []opsync.Entity
-	measures map[string]opsync.Entity
-	goals    map[string]opsync.Entity
-	stats    map[string]opsync.Entity
+	snap      *snapshot
+	overlay   ChangeSet
+	tallies   []opsync.Entity
+	revisions map[string]float64
+	effects   []opsync.Entity
+	measures  map[string]opsync.Entity
+	goals     map[string]opsync.Entity
+	stats     map[string]opsync.Entity
 }
 
 func (d *activityData) apply(overlay ChangeSet) {
@@ -83,8 +84,20 @@ func (r *Registry) loadActivities(ctx context.Context, userID string) (*activity
 	if d.snap, err = r.load(ctx, userID); err != nil {
 		return nil, err
 	}
-	if d.tallies, err = r.liveTallies(ctx, userID); err != nil {
+	rows, err := r.list(ctx, userID, "habit_tally", true)
+	if err != nil {
 		return nil, err
+	}
+	d.tallies = habits.OriginalTallies(rows)
+	d.revisions = map[string]float64{}
+	for _, row := range rows {
+		if revision := row.Number("log_revision"); revision > 0 {
+			origin := row.String("log_origin")
+			if origin == "" {
+				origin = row.String("id")
+			}
+			d.revisions[origin] = max(d.revisions[origin], revision)
+		}
 	}
 	if d.effects, err = r.list(ctx, userID, "effect", false); err != nil {
 		return nil, err

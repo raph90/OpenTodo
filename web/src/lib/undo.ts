@@ -497,7 +497,9 @@ function stampLogReversal(id: string, patch: Record<string, unknown>, tallies: (
   // also owns the origin, but the discarded side of a move never does.
   const origin = row.log_origin || id
   const moved = tallies.some((t) => t && t.id !== id && (t.log_origin || t.id) === origin && t.series_id === row.series_id)
-  if (moved ? patch.deleted_at === null : 'log_revision' in patch) patch.log_revision = hlcNow()
+  if (moved ? patch.deleted_at === null : 'log_revision' in patch || row.device.includes(':log:') || /^(?:task|habit|moved):/.test(row.device)) {
+    patch.log_revision = hlcNow()
+  }
 }
 
 /**

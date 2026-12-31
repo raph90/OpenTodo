@@ -3,6 +3,8 @@ import { beforeEach, expect, it } from 'vitest'
 import { dayTotals } from './activities'
 import { createActivity, editActivityLog, logActivity } from './activityActions'
 import { activityEdits, linkedChanges } from './activityLinks'
+import { linkInputs, previewLink, saveLink } from './activityLinkActions'
+import { effectiveTallies } from './linkedActivities'
 import { applyChanges, refreshReview, reviewChangeSet } from './assistant'
 import { db, useDatabase } from './db'
 import { changeAmount, checkIn } from './habitActions'
@@ -36,6 +38,23 @@ it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (be
   const [row] = await db.habitTallies.toArray()
   const review = await reviewChangeSet([{ entity: 'habit_tally', entityId: row.id, patch: { count: after } }])
   expect(review.items[0].title).toContain(`${before} km → ${after} km`)
+})
+
+it.each(['task', 'habit'])('reactivates a moved %s serving on the original day', async (kind) => {
+  const target = await createActivity({ title: 'Outdoors', serving: 1, unit: 'walks' })
+  await saveLink((await previewLink({ source: activity, target, amount: 1 }))!, {})
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const complete = (done: boolean) => kind === 'task' ? completeUndoable(task, done, { today, now })
+    : changeAmount(habit, { exact: done ? 3 : 0 }, { today, now })
+  await complete(true)
+  const original = await db.habitTallies.where('series_id').equals(activity).first()
+  await editActivityLog(original!, { date: '2026-10-11', amount: 4, note: '' }, today)
+  await complete(false)
+  await complete(true)
+  const { tasks, effects, tallies } = await linkInputs(activity, target)
+  const rows = effectiveTallies(tasks, effects, tallies)
+  expect(dayTotals(activity, rows)).toEqual(new Map([[today, 3]]))
+  expect(dayTotals(target, rows)).toEqual(new Map([[today, 1]]))
 })
 
 it.each(['task', 'habit'])('retracts a moved %s serving without disturbing manual logs', async (kind) => {

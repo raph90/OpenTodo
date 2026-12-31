@@ -177,6 +177,23 @@ func TestLinkedHabitExclusions(t *testing.T) {
 	}
 }
 
+func TestActivityLinkReactivatedServing(t *testing.T) {
+	for _, kind := range []string{"task", "habit"} {
+		f := activityFixture(t)
+		f.task("u1", "walk", "Walk", map[string]any{"habit": kind == "habit", "due": map[string]string{"date": "2026-10-12"}})
+		f.put("u1", "effect", "link", map[string]any{"source_kind": kind, "source_id": "walk", "target_kind": "activity", "target_id": "choc"})
+		device := kind + ":walk"
+		origin := habits.TallyID("choc", "2026-10-12", device)
+		revision := stamp() + 1000
+		f.put("u1", "habit_tally", "moved", map[string]any{"series_id": "choc", "date": "2026-10-11", "device": "moved:2026-10-12:" + device,
+			"count": 3, "log_origin": origin, "log_revision": revision, "deleted_at": 1000})
+		plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), ChangeSet{{Entity: "task", EntityID: "walk", Patch: opsync.Entity{"completed_at": raw(2000)}}})
+		if err != nil || len(plan) != 1 || plan[0].EntityID != origin || opsync.Entity(plan[0].Patch).Number("log_revision") <= float64(revision) {
+			t.Errorf("%s: reactivated serving must beat the moved revision, got %+v, %v", kind, plan, err)
+		}
+	}
+}
+
 func TestActivityLinkMovedServing(t *testing.T) {
 	for _, kind := range []string{"task", "habit"} {
 		f := activityFixture(t)

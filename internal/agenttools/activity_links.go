@@ -159,7 +159,11 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 				}
 			}
 			if done(after) && !found {
-				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Create: true, Patch: opsync.Entity{"series_id": raw(aid), "device": raw(device), "date": raw(date), "created_at": after["completed_at"], "count": raw(habits.Serving(activity)), "deleted_at": nullRaw}})
+				patch := opsync.Entity{"series_id": raw(aid), "device": raw(device), "date": raw(date), "created_at": after["completed_at"], "count": raw(habits.Serving(activity)), "deleted_at": nullRaw}
+				if revision := d.revisions[id]; revision > 0 {
+					patch["log_revision"] = raw(max(float64(stamp()), revision+1))
+				}
+				extra = append(extra, Change{Entity: "habit_tally", EntityID: id, Create: true, Patch: patch})
 				if isTask {
 					more, err := r.checkLinkedHabits(ctx, c, d, aid, date, today, "check-in:day", checked)
 					if err != nil {

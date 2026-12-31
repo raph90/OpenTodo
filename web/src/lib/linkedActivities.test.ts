@@ -82,6 +82,18 @@ it('refuses stale previews, matches a different amount explicitly, and never own
   expect(await total(sugar)).toBe(3)
 })
 
+it('keeps an undone creation hidden when an offline move arrives before Redo', async () => {
+  await saveLink((await previewLink(draft()))!, {})
+  const created = await log(cake)
+  const [original] = await db.habitTallies.toArray()
+  await undoBatch(created!.entry.id)
+  await db.habitTallies.put({ ...original, id: 'late', date: yesterday, log_origin: original.id, log_revision: 1 })
+  expect(await read()).toHaveLength(0)
+  await redoBatch(created!.entry.id)
+  expect(await total(cake)).toBe(1)
+  expect(await total(sugar)).toBe(1)
+})
+
 it('keeps an explicit deletion of the original over an earlier offline move', async () => {
   await log(cake)
   await saveLink((await previewLink(draft()))!, {})

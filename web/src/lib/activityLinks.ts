@@ -8,7 +8,7 @@ import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
 import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isAvoidHabit, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
-import { wins } from './hlc'
+import { hlcNow, wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
@@ -233,7 +233,7 @@ async function serving(link: Effect, date: string, complete: boolean, now: numbe
   const activity = await db.tasks.get(link.target_id)
   if (!activity || activity.project_id || !isOpenActivity(activity)) return []
   return [{ entity: 'habit_tally', entityId, patch: { series_id: activity.id, date, device,
-    count: servingOf(activity), created_at: now, deleted_at: null } }]
+    count: servingOf(activity), created_at: now, deleted_at: null, ...(row ? { log_revision: hlcNow() } : {}) } }]
 }
 
 // Reverse check-ins read the current tally. Keep the lock through the write, not
