@@ -36,6 +36,26 @@ describe('habit references', () => {
 })
 
 describe('a habit number\'s history', () => {
+  it('keeps backfilled numeric readings after clearing the start beyond 50 pieces', () => {
+    const date = '2026-01-01'
+    const root = { ...series, habit_start_date: date as string | null }
+    const rows: Task[] = [root]
+    for (let i = 1; i <= 50; i++) {
+      const day = addDaysISO(date, i)
+      rows.push({ ...series, id: `part-${i}`, due: { date: day }, split_from: { series: rows.at(-1)!.id, date: day } })
+    }
+    const last = rows.at(-1)!
+    rows.push(rec(date, { habit_value: 7 }))
+    const tallies = [{ id: 't', series_id: root.id, date, device: 'phone', count: 2, created_at: 1, deleted_at: null, _clock: {} }]
+    root.habit_start_date = null
+    for (const [number, value] of [['amount', 2], ['value', 7]] as const) {
+      last.habit_amount = number === 'amount' ? 2 : 0
+      last.habit_measure = number === 'value'
+      const readings = habitNumberSeries({ seriesId: last.id, number, weeks: 1 }, rows, '2026-02-20', { tallies })
+      expect(readings[0]).toMatchObject({ date, value })
+    }
+  })
+
   it('has the whole year of a streak, ending at what the habit page shows', () => {
     const rows = year()
     const s = habitNumberSeries({ seriesId: 'h', number: 'streak', weeks: 4 }, rows, TODAY)

@@ -132,7 +132,7 @@ export function habitNumberSeries(
   const rows = habitRowsOf(tasks)(series)
   const all = [series, ...rows.filter((r) => r.id !== series.id)]
   const tallies = [...(opts.tallies ?? [])]
-  const ids = lineageOf(series, tasks).map((p) => p.task.id)
+  const ids = lineageOf(series, tasks, true).map((p) => p.task.id)
   const start = [firstDay(ids, rows, tallies), from].filter((d): d is string => !!d).sort().pop()
   if (!start || start > today) return []
   const out: GoalMetricEntry[] = []

@@ -21,7 +21,7 @@ export interface CheckIn {
  */
 export function checkInsOf(series: Task, rows: Iterable<Task>): CheckIn[] {
   const list = Array.isArray(rows) ? (rows as Task[]) : [...rows]
-  const pieces = lineageOf(series, list).map((p) => p.task)
+  const pieces = lineageOf(series, list, true).map((p) => p.task)
   const out: CheckIn[] = []
   for (const piece of pieces) {
     const copied = piece.description.trim()
@@ -40,7 +40,7 @@ export function checkInsOf(series: Task, rows: Iterable<Task>): CheckIn[] {
 export function dayValuesOf(series: Task, rows: Iterable<Task>): Map<string, number> {
   const list = Array.isArray(rows) ? (rows as Task[]) : [...rows]
   const out = new Map<string, number>()
-  for (const piece of lineageOf(series, list).map((p) => p.task)) {
+  for (const piece of lineageOf(series, list, true).map((p) => p.task)) {
     for (const record of list) {
       if (record.deleted_at || !record.completed_at || record.skipped || record.habit_value == null || !isRecordOf(piece.id, record)) continue
       out.set(recordDate(record) as string, record.habit_value)

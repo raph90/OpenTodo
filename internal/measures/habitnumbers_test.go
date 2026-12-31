@@ -84,6 +84,31 @@ func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
 	}
 }
 
+func TestBackfilledNumbersAfterClearingStart(t *testing.T) {
+	const date = "2026-01-01"
+	root := ent(map[string]any{"id": "root", "habit": true, "recurrence": "every day", "habit_start_date": date})
+	tasks := []opsync.Entity{root}
+	last := root
+	for i := 1; i <= opsync.MaxPieces; i++ {
+		d := habits.AddDays(date, i)
+		parent := last.String("id")
+		last = ent(map[string]any{"id": opsync.PieceID(parent, d), "habit": true, "recurrence": "every day",
+			"due": map[string]string{"date": d}, "split_from": map[string]string{"series": parent, "date": d}})
+		tasks = append(tasks, last)
+	}
+	tally := ent(map[string]any{"id": "t", "series_id": "root", "date": date, "device": "phone", "count": 2})
+	tasks = append(tasks, ent(map[string]any{"id": opsync.OccurrenceID("root", date), "series_id": "root",
+		"due": map[string]string{"date": date}, "completed_at": 1, "habit_value": 7}))
+	root["habit_start_date"] = opsync.JSONOf(nil)
+	for kind, want := range map[string]float64{"amount": 2, "value": 7} {
+		ref := HabitRef{SeriesID: last.String("id"), Number: kind, Weeks: 1}
+		got := HabitSeries(ref, last, tasks, "2026-02-20", habits.Options{Tallies: []opsync.Entity{tally}}, "")
+		if len(got) == 0 || got[0].Date != date || got[0].Value != want {
+			t.Fatalf("%s reading missing from original series: %v", kind, got)
+		}
+	}
+}
+
 // A day logged short of its amount has a tally and no record: the history
 // starts there, as on the web (PR #78 review).
 func TestHabitSeriesStartsOnAPartialDay(t *testing.T) {

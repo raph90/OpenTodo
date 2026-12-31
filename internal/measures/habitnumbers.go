@@ -151,7 +151,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 		sum := 0.0
 		// Every piece of the lineage: a resumed habit keeps its amounts, as the web's habitValues does.
 		ids := map[string]bool{}
-		for _, p := range opsync.Lineage(id, series, rows) {
+		for _, p := range opsync.HabitLineage(id, series, rows) {
 			ids[p.ID] = true
 		}
 		for d, v := range habits.AmountsOf(ids, opts.Tallies) {
@@ -164,7 +164,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 		// As the web's dayValuesOf: kept records of any lineage piece, then a finite
 		// piece's final day stored on the piece itself; a skipped or unchecked day's
 		// old value no longer counts.
-		pieces := opsync.Lineage(id, series, rows)
+		pieces := opsync.HabitLineage(id, series, rows)
 		for _, t := range rows {
 			if t.Deleted() || opsync.RecordDate(t) != date || t.Number("completed_at") == 0 || t.Bool("skipped") {
 				continue
@@ -199,7 +199,7 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 		}
 	}
 	ids := map[string]bool{}
-	for _, p := range opsync.Lineage(ref.SeriesID, series, tasks) {
+	for _, p := range opsync.HabitLineage(ref.SeriesID, series, tasks) {
 		ids[p.ID] = true
 		for _, t := range tasks {
 			if !t.Deleted() && opsync.IsRecordOf(p.ID, t) {
