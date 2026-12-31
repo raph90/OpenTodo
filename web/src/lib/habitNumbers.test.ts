@@ -48,7 +48,7 @@ describe('a habit number\'s history', () => {
   it('preserves historical strength before a rule ends when the start is made explicit', () => {
     const h = { ...series, recurrence: 'every day until 2026-03-31' }
     const logs = Array.from({ length: 31 }, (_, i) => rec(addDaysISO('2026-03-01', i)))
-    const ref = { seriesId: h.id, number: 'strength', weeks: 1 }
+    const ref = { seriesId: h.id, number: 'strength', weeks: 1 } as const
     const original = habitNumberSeries(ref, [h, ...logs], TODAY)
     const explicit = habitNumberSeries(ref, [{ ...h, habit_start_date: '2026-03-01' }, ...logs], TODAY)
     expect(explicit[14]).toMatchObject({ date: '2026-03-15', value: 55 })
