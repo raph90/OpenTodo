@@ -85,7 +85,7 @@ export function habitValues(series: Task, tasks: readonly Task[], from: string, 
   if (measureUnit(series) !== null) {
     for (const [date, v] of dayValuesOf(series, tasks)) values.set(date, [v])
   } else if (habitGoal(series) > 0) {
-    const ids = new Set(lineageOf(series, tasks).map((p) => p.task.id))
+    const ids = new Set(lineageOf(series, tasks, true).map((p) => p.task.id))
     for (const [date, v] of amountsOf(ids, opts?.tallies)) values.set(date, [v])
   }
   const due = new Set<string>()

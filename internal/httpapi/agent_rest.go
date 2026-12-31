@@ -402,6 +402,7 @@ func refusedField(entity, field string) string {
 
 // taskCreateFields are the task fields create_tasks accepts.
 var taskCreateFields = map[string]bool{"title": true, "description": true, "project_id": true, "section_id": true, "parent_id": true,
+	"habit": true, "habit_start_date": true,
 	"priority": true, "due": true, "labels": true, "estimate_minutes": true, "recurrence": true,
 	// The task's origin object (OpenSpec change task-origin), validated by the
 	// planner exactly as the sync path validates it.
@@ -448,7 +449,7 @@ func agentPatchTaskCalls(id string, body map[string]json.RawMessage, existing op
 	var move map[string]any
 	for k, v := range body {
 		switch k {
-		case "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "origin",
+		case "title", "description", "priority", "labels", "estimate_minutes", "recurrence", "origin", "habit_start_date",
 			"deadline", "start", "evening", "span", "day_part", "blocked_by", "location", "energy", "sector", "flow_mode", "billable", "billing_text", "fields":
 			update[k] = v
 		case "project_id", "section_id":

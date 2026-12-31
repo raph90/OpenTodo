@@ -84,6 +84,74 @@ func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
 	}
 }
 
+func TestExplicitStartPreservesHistoricalStrength(t *testing.T) {
+	const start = "2026-03-01"
+	const today = "2026-12-15"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day until 2026-03-31", "due": map[string]string{"date": today}})
+	rows := []opsync.Entity{h}
+	for i := range 31 {
+		date := habits.AddDays(start, i)
+		rows = append(rows, ent(map[string]any{"id": opsync.OccurrenceID("h", date), "series_id": "h", "due": map[string]string{"date": date}, "completed_at": 1}))
+	}
+	ref := HabitRef{SeriesID: "h", Number: "strength"}
+	before := HabitSeries(ref, h, rows, today, habits.Options{}, "")
+	h["habit_start_date"] = opsync.JSONOf(start)
+	after := HabitSeries(ref, h, rows, today, habits.Options{}, "")
+	if len(after) != len(before) || len(after) < 15 || after[14].Value != 55 {
+		t.Fatalf("expected March 15 strength 55, got %v readings", len(after))
+	}
+	for i, r := range before {
+		if after[i].Date != r.Date || after[i].Value != r.Value {
+			t.Fatalf("%s: %v instead of %v", r.Date, after[i].Value, r.Value)
+		}
+	}
+}
+
+func BenchmarkExplicitHabitHistory(b *testing.B) {
+	const today = "2026-10-12"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2024-01-01"})
+	for b.Loop() {
+		got := HabitSeries(HabitRef{SeriesID: "h", Number: "strength", Weeks: 1}, h, []opsync.Entity{h}, today, habits.Options{}, "")
+		if len(got) < 1000 || got[0].Date != "2024-01-01" || got[len(got)-1].Date != today {
+			b.Fatal("incomplete history")
+		}
+	}
+}
+
+func TestHabitRateFromExplicitHistory(t *testing.T) {
+	const today = "2026-10-12"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2026-10-11"})
+	got := HabitSeries(HabitRef{SeriesID: "h", Number: "rate", Weeks: 1}, h, []opsync.Entity{h}, today, habits.Options{}, "")
+	if len(got) == 0 || got[len(got)-1].Value != 0 {
+		t.Fatalf("missing rate for yesterday's missed day: %v", got)
+	}
+}
+
+func TestBackfilledNumbersAfterClearingStart(t *testing.T) {
+	const date = "2026-01-01"
+	root := ent(map[string]any{"id": "root", "habit": true, "recurrence": "every day", "habit_start_date": date})
+	tasks := []opsync.Entity{root}
+	last := root
+	for i := 1; i <= opsync.MaxPieces; i++ {
+		d := habits.AddDays(date, i)
+		parent := last.String("id")
+		last = ent(map[string]any{"id": opsync.PieceID(parent, d), "habit": true, "recurrence": "every day",
+			"due": map[string]string{"date": d}, "split_from": map[string]string{"series": parent, "date": d}})
+		tasks = append(tasks, last)
+	}
+	tally := ent(map[string]any{"id": "t", "series_id": "root", "date": date, "device": "phone", "count": 2})
+	tasks = append(tasks, ent(map[string]any{"id": opsync.OccurrenceID("root", date), "series_id": "root",
+		"due": map[string]string{"date": date}, "completed_at": 1, "habit_value": 7}))
+	root["habit_start_date"] = opsync.JSONOf(nil)
+	for kind, want := range map[string]float64{"amount": 2, "value": 7} {
+		ref := HabitRef{SeriesID: last.String("id"), Number: kind, Weeks: 1}
+		got := HabitSeries(ref, last, tasks, "2026-02-20", habits.Options{Tallies: []opsync.Entity{tally}}, "")
+		if len(got) == 0 || got[0].Date != date || got[0].Value != want {
+			t.Fatalf("%s reading missing from original series: %v", kind, got)
+		}
+	}
+}
+
 // A day logged short of its amount has a tally and no record: the history
 // starts there, as on the web (PR #78 review).
 func TestHabitSeriesStartsOnAPartialDay(t *testing.T) {

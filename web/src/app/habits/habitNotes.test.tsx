@@ -195,6 +195,19 @@ describe('Note on a past day', () => {
     await r.unmount()
   })
 
+  it('a note on a clean Avoid day asks for a slip or an excused skip, not a check-in', async () => {
+    const id = await habit('No soda', 'every day', '2026-11-08')
+    await updateTask(id, { habit_mode: 'avoid' })
+    const r = await render(<HabitsScreen />)
+    dayNote.set({ seriesId: id, date: '2026-11-09' })
+    await waitFor(() => !!document.querySelector('[data-day-note-state]'), 'the state choice')
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-day-note-state] button')]
+    expect(buttons.map((x) => x.textContent)).toEqual(['Slipped', 'Skipped'])
+    await click(buttons[0])
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, '2026-11-09')))?.slipped, 'the slip')
+    await r.unmount()
+  })
+
   it('A missed day asks for its state first, then opens the note of the record it wrote', async () => {
     const run = await habit('Run', 'every day', '2026-11-11')
     await setPastDay(run, '2026-11-08', 'done', Date.now(), '2026-11-11')

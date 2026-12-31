@@ -290,7 +290,7 @@ describe('Week on a phone (ux-overhaul, time-blocking "Week on a phone")', () =>
 describe('Week as a time grid on a phone (#2724)', () => {
   const original = window.matchMedia
   afterEach(() => { window.matchMedia = original })
-  it('shows three days from the anchor as a time grid, with the days either side drawn to scroll into (calendar-scroll-days)', async () => {
+  it('shows only the three selected days and keeps explicit navigation on the phone grid', async () => {
     window.matchMedia = ((q: string) => ({
       matches: minWidthPx(q) <= 390, media: q, onchange: null,
       addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
@@ -299,9 +299,23 @@ describe('Week as a time grid on a phone (#2724)', () => {
     const timed = await createTask({ title: 'Timed one', due: { date: '2026-10-15', time: '09:30' }, estimate_minutes: 30 })
     const r = await render(<CalendarView mode="week" />)
     await waitFor(() => r.container.querySelector(`[data-block="${timed}"]`) !== null, 'the block in the grid')
-    expect([...r.container.querySelectorAll<HTMLElement>('[data-drop-day]')].map((c) => c.dataset.dropDay)).toEqual(['2026-10-11', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19'])
+    expect([...r.container.querySelectorAll<HTMLElement>('[data-drop-day]')].map((c) => c.dataset.dropDay)).toEqual(['2026-10-14', '2026-10-15', '2026-10-16'])
     expect(r.container.querySelector('[data-week-agenda]')).toBeNull()
-    expect(r.container.querySelector('[aria-label="Next days"]')).toBeTruthy()
+    await click(r.container.querySelector<HTMLElement>('[aria-label="Next days"]')!)
+    await waitFor(() => location.pathname.endsWith('/2026-10-17'), 'three days forward')
+    await r.unmount()
+  })
+  it.each(['day', 'days'] as const)('prevents horizontal swipes on phone %s', async (mode) => {
+    window.matchMedia = ((q: string) => ({
+      matches: minWidthPx(q) <= 390, media: q, onchange: null,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+    const r = await render(<CalendarView mode={mode} />)
+    await waitFor(() => !!r.container.querySelector('[data-drop-day]'))
+    const grid = r.container.querySelector<HTMLElement>('[data-calendar-scroller]')!
+    expect(grid.style.touchAction).toBe('pan-y')
+    expect(grid.style.overflowX).toBe('hidden')
+    expect(grid.querySelector<HTMLElement>('[data-drop-day]')?.dataset.dropDay).toBe('2026-10-14')
     await r.unmount()
   })
 })

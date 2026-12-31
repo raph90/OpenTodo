@@ -43,6 +43,7 @@
       "visibility"
     ],
     "effect": [
+      "activity_link",
       "amount",
       "cap",
       "created_at",
@@ -131,6 +132,7 @@
       "weight"
     ],
     "goal_link": [
+      "contributes",
       "created_at",
       "deleted_at",
       "goal_id",
@@ -168,6 +170,8 @@
       "date",
       "deleted_at",
       "device",
+      "log_origin",
+      "log_revision",
       "note",
       "series_id"
     ],
@@ -466,6 +470,7 @@
       "habit_mode",
       "habit_one_off",
       "habit_period",
+      "habit_start_date",
       "habit_step",
       "habit_target",
       "habit_times",
@@ -672,6 +677,7 @@
     ],
     "view": [
       "card_notes",
+      "cards",
       "color",
       "created_at",
       "deleted_at",

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/recurrence"
@@ -18,7 +19,7 @@ func init() {
 	register(tool{def: func(Caller) Definition {
 		return writeDef("log_habit", "Log a habit",
 			"Log a habit for a day as the app does: done, tiny (the tiny version, which counts as done), skipped (excused: keeps the streak and counts nowhere), failed (did not do it: breaks the streak and counts against the habit) or clear (the day reads as missed). "+
-				"Today, or the habit's current occurrence, completes, skips or fails it and moves it to its next date; an earlier scheduled day only gets its record. "+
+				"On a build habit, today or the current occurrence moves the series on; an earlier scheduled day only gets its record. On an avoidance habit use slipped (also accepts failed), skipped or clear to restore a clean day; none move the series. "+
 				"A day after today is refused. note is that day's check-in note. "+
 				"For an amount habit (amount in list_habits, such as 8 glasses), give amount to add to the day or set_amount for the day's exact amount instead of state: the day is done once it reaches the habit's amount. "+
 				"For a measured habit (measure in list_habits, such as pages), give value for the day's number: alone it logs the day done, or give it with state done or tiny.",
@@ -39,6 +40,7 @@ func init() {
 
 // habitProps are the schema properties of a habit's fields.
 func habitProps(props map[string]any) map[string]any {
+	props["habit_start_date"] = map[string]any{"type": []string{"string", "null"}, "format": "date", "description": "Extend habit history to this date through today without changing the schedule. Null clears the setting."}
 	props["habit"] = map[string]any{"type": "boolean", "description": "true tracks the task as a habit: needs a calendar recurrence (not after completion); a task without a due date gets its first date."}
 	props["habit_mode"] = map[string]any{"type": "string", "enum": []string{"avoid"}, "description": "Avoidance habit when \"avoid\": unlogged scheduled days count as clean and slips are logged with state \"slipped\". Empty string (default) is a build habit."}
 	props["habit_tiny"] = map[string]any{"type": "string", "maxLength": 200, "description": "The habit's tiny version, the smallest form that still counts (\"One page\")."}
@@ -124,6 +126,20 @@ func targetPatch(p string, it args, c Caller, patch map[string]json.RawMessage) 
 // habitPatch reads an item's habit fields into patch. current is the task's
 // row (nil for a new task); today decides a new habit's first date.
 func habitPatch(p string, it args, c Caller, patch map[string]json.RawMessage, current opsync.Entity, today string) error {
+	if v, ok := it["habit_start_date"]; ok {
+		if !habits.ValidHistoryStart(v, today) {
+			return argErr(p + "habit_start_date: give a date through today or null")
+		}
+		series := opsync.Entity{}
+		maps.Copy(series, current)
+		if flag, supplied := it["habit"]; supplied {
+			series["habit"] = flag
+		}
+		if !habits.IsHabit(series) {
+			return argErr(p + "habit_start_date: requires a habit series")
+		}
+		patch["habit_start_date"] = v
+	}
 	if err := targetPatch(p, it, c, patch); err != nil {
 		return err
 	}
@@ -186,6 +202,29 @@ func habitPatch(p string, it args, c Caller, patch map[string]json.RawMessage, c
 		patch["due"] = raw(map[string]string{"date": first})
 	}
 	return nil
+}
+
+func (snap *snapshot) appendTaskUpdate(cs ChangeSet, t, patch opsync.Entity, seen map[string]bool) (ChangeSet, error) {
+	id := t.String("id")
+	if start, ok := patch["habit_start_date"]; ok {
+		root := habits.HistoryRoot(t, snap.task)
+		if root == nil || !snap.visible(root, true) || !opsync.CanWrite(snap.role(root.String("project_id")), "task", "habit_start_date") {
+			return nil, notFound("task", []string{id})
+		}
+		if rid := root.String("id"); rid != id {
+			if seen[rid] {
+				return nil, argErr("habit_start_date: update the original series only once")
+			}
+			seen[rid] = true
+			history := opsync.Entity{"habit_start_date": start}
+			cs = append(cs, Change{Entity: "task", EntityID: rid, Patch: history, Base: base(root, history)})
+			delete(patch, "habit_start_date")
+		}
+	}
+	if len(patch) != 0 {
+		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch)})
+	}
+	return cs, nil
 }
 
 // ---- log_habit ----
@@ -251,6 +290,9 @@ func (r *Registry) planHabitDay(ctx context.Context, c Caller, a args, overlay C
 	}
 	if amount != nil {
 		return r.planLogAmount(ctx, c, snap, id, t, date, today, *amount, overlay)
+	}
+	if habits.IsAvoid(t) && state == habits.LogFailed {
+		state = habits.LogSlipped
 	}
 	var writes []habits.Write
 	if hasValue {
@@ -379,6 +421,8 @@ func (r *Registry) planLogAmount(ctx context.Context, c Caller, snap *snapshot, 
 	tallies = overlay.habitRows("habit_tally", tallies)
 	writes, sum, err := habits.PlanAmount(id, t, snap.tasks, tallies, date, a.add, a.exact, device, stamp(), today)
 	switch {
+	case errors.Is(err, habits.ErrNotADay):
+		return Plan{}, toolErr("invalid_input", "date: not a scheduled day of the habit from its first one to today; nothing was changed")
 	case errors.Is(err, habits.ErrNoAmount):
 		return Plan{}, toolErr("invalid_input", "amount: the habit has no amount (only a habit with an amount, such as 8 glasses, takes one); nothing was changed")
 	case errors.Is(err, habits.ErrFuture):

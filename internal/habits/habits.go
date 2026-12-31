@@ -172,25 +172,27 @@ func AddDays(date string, n int) string { return isoOf(dayOf(date) + n) }
 // ---- records and the measure ----
 
 // recordsByDate maps the dates of seriesID's live records to their mark.
-func recordsByDate(seriesID string, tasks []opsync.Entity, into map[string]string) {
+func recordsByDate(seriesID string, tasks []opsync.Entity, into map[string]string, avoid bool) {
 	for _, t := range tasks {
 		if t.Deleted() || !opsync.IsRecordOf(seriesID, t) {
 			continue
 		}
-		into[opsync.RecordDate(t)] = markOf(t)
+		into[opsync.RecordDate(t)] = markOf(t, avoid)
 	}
 }
 
-func markOf(t opsync.Entity) string {
+func markOf(t opsync.Entity, avoid bool) string {
 	switch {
 	case opsync.IsNull(t["completed_at"]):
 		return markOpen
-	case string(t["skipped"]) == "true" && string(t["failed"]) == "true":
+	// The active mode names the same miss, even across a split or a mode change.
+	case t.Bool("failed") || t.Bool("slipped"):
+		if avoid {
+			return Slipped
+		}
 		return Failed
 	case string(t["skipped"]) == "true":
 		return Skipped
-	case string(t["slipped"]) == "true":
-		return Slipped
 	case string(t["tiny"]) == "true":
 		return Tiny
 	}
@@ -215,10 +217,11 @@ type part struct {
 
 // measure is what a habit is measured against (series-split D5).
 type measure struct {
-	sched   func(string) bool
-	records map[string]string
-	parts   []part
-	amounts map[string]float64
+	historyStart string
+	sched        func(string) bool
+	records      map[string]string
+	parts        []part
+	amounts      map[string]float64
 }
 
 func (m *measure) partOf(date string) part {
@@ -263,8 +266,8 @@ func scheduleOf(id string, series opsync.Entity, tasks []opsync.Entity) *measure
 	if _, ok := Rule(series); !ok {
 		return nil
 	}
-	pieces := opsync.Lineage(id, series, tasks)
-	m := &measure{records: map[string]string{}}
+	pieces := opsync.HabitLineage(id, series, tasks)
+	m := &measure{records: map[string]string{}, historyStart: historyStart(series, tasks)}
 	for _, p := range pieces {
 		row := p.Row
 		if p.ID == id {
@@ -274,7 +277,7 @@ func scheduleOf(id string, series opsync.Entity, tasks []opsync.Entity) *measure
 		if row != nil {
 			last = dueDate(row)
 		}
-		recordsByDate(p.ID, tasks, m.records)
+		recordsByDate(p.ID, tasks, m.records, IsAvoid(series))
 		if len(pieces) > 1 && p.ID != id && row != nil && !opsync.IsNull(row["completed_at"]) && last != "" && (p.End == "" || last <= p.End) {
 			if _, has := m.records[last]; !has {
 				m.records[last] = Done
@@ -311,8 +314,53 @@ func dueDate(t opsync.Entity) string {
 	return d.Date
 }
 
-func firstDay(due string, records map[string]string) string {
+// ValidHistoryStart checks a user edit, not replay on a device in another time zone.
+func ValidHistoryStart(value json.RawMessage, today string) bool {
+	if opsync.IsNull(value) {
+		return true
+	}
+	date := opsync.StringOf(value)
+	_, err := time.Parse(time.DateOnly, date)
+	return err == nil && date <= today
+}
+
+// HistoryRoot follows only visible parents. Never treat a missing parent as a new root.
+func HistoryRoot(row opsync.Entity, lookup func(string) opsync.Entity) opsync.Entity {
+	seen := map[string]bool{}
+	for {
+		parent, split := opsync.DecodeSplitFrom(row["split_from"])
+		if !split {
+			return row
+		}
+		if seen[parent.Series] {
+			return nil
+		}
+		seen[parent.Series] = true
+		row = lookup(parent.Series)
+		if row == nil || row.Deleted() || row.String("series_id") != "" || IsActivity(row) {
+			return nil
+		}
+	}
+}
+
+func historyStart(row opsync.Entity, tasks []opsync.Entity) string {
+	if opsync.IsNull(row["split_from"]) {
+		return row.String("habit_start_date")
+	}
+	byID := make(map[string]opsync.Entity)
+	for _, t := range tasks {
+		if !t.Deleted() && t.String("series_id") == "" && !IsActivity(t) {
+			byID[t.String("id")] = t
+		}
+	}
+	return HistoryRoot(row, func(id string) opsync.Entity { return byID[id] }).String("habit_start_date")
+}
+
+func (m *measure) firstDay(due string, records map[string]string) string {
 	first := due
+	if m != nil && m.historyStart != "" && m.historyStart < first {
+		first = m.historyStart
+	}
 	for d := range records {
 		if d < first {
 			first = d
@@ -328,7 +376,7 @@ func (m *measure) isScheduled(date string) bool {
 
 func (m *measure) past(due, today string) []string {
 	var out []string
-	for z, end := dayOf(firstDay(due, m.records)), dayOf(due); z < end; z++ {
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(due); z < end; z++ {
 		if d := isoOf(z); m.isScheduled(d) && (d <= today || marks(m.records[d])) {
 			out = append(out, d)
 		}
@@ -441,12 +489,131 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	return st
 }
 
+// Each historical reading uses its own frequency over the whole prefix. There
+// are at most 364 frequencies; advance each only over steps it has not seen.
+func historicalStrength(rule recurrence.Rule, due string, steps *[]float64) func(string) int {
+	type progress struct {
+		n     int
+		value float64
+	}
+	cache := map[float64]progress{}
+	next := ""
+	var alpha float64
+	return func(date string) int {
+		if len(*steps) == 0 {
+			return 0
+		}
+		if next <= date && next != due {
+			next = due
+			if date < due {
+				next = AddDays(date, 1)
+				for i := range 400 {
+					d := AddDays(date, i+1)
+					if rule.Until() != "" && d > rule.Until() {
+						break
+					}
+					if rule.Scheduled(due, d) {
+						next = d
+						break
+					}
+				}
+			}
+			alpha = StrengthAlpha(Frequency(rule, next))
+		}
+		p := cache[alpha]
+		for _, share := range (*steps)[p.n:] {
+			p.value = p.value*(1-alpha) + alpha*share
+		}
+		p.n = len(*steps)
+		cache[alpha] = p
+		return round(p.value)
+	}
+}
+
+// EachProgress walks closed days once. Today's open occurrence still uses ComputeWith.
+func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts Options, from, today string, strengthNeeded bool, emit func(string, int, int)) {
+	m := measureOf(id, series, tasks, opts)
+	due := dueDate(series)
+	if m == nil || due == "" {
+		return
+	}
+	rule, _ := Rule(series)
+	avoid := IsAvoid(series)
+	target, period, periodic := Target(series)
+	f := Frequency(rule, due)
+	if periodic {
+		f = 1.0 / 7
+		if period == "month" {
+			f = 12.0 / 365
+		}
+	}
+	alpha := StrengthAlpha(f)
+	streak, strength, count, skipped := 0, 0.0, 0, false
+	var steps []float64
+	strengthAt := historicalStrength(rule, due, &steps)
+	step := func(share float64) {
+		if share >= 1 {
+			streak++
+		} else {
+			streak = 0
+		}
+		if periodic {
+			strength = strength*(1-alpha) + alpha*share
+		} else if strengthNeeded && (share > 0 || len(steps) > 0) {
+			steps = append(steps, share)
+		}
+	}
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
+		date := isoOf(z)
+		mark := m.records[date]
+		if periodic {
+			skipped = skipped || mark == Skipped
+			if kept(mark) {
+				count++
+				if count == target {
+					step(1)
+				}
+			}
+			if date >= from {
+				emit(date, streak, round(strength))
+			}
+			if date == PeriodEnd(date, period, opts.weekStart()) {
+				if !skipped && count < target {
+					step(float64(count) / float64(target))
+				}
+				count, skipped = 0, false
+			}
+			continue
+		}
+		active := mark != Skipped && m.isScheduled(date)
+		switch {
+		case avoid:
+			if mark == Slipped {
+				step(0)
+			}
+		case date <= due && kept(mark):
+			step(1)
+		case date < due && active:
+			step(0)
+		case date == due && mark == Failed:
+			streak = 0
+		}
+		if date >= from {
+			emit(date, streak, strengthAt(date))
+		}
+		// A clean day counts tomorrow; a slip counts immediately.
+		if avoid && active && mark != Slipped {
+			step(1)
+		}
+	}
+}
+
 // avoidStats is an avoidance habit's numbers (habit-avoidance D2): completed
 // scheduled days before today without a slip or skip count as clean; a slip on
 // today resets the current streak to 0 immediately; never pending or overdue.
 func avoidStats(series opsync.Entity, m *measure, due, today string) *Stats {
 	var past []string
-	for z, end := dayOf(firstDay(due, m.records)), dayOf(today); z < end; z++ {
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
 		if d := isoOf(z); m.isScheduled(d) {
 			past = append(past, d)
 		}
@@ -537,7 +704,7 @@ func KeptDays(id string, series opsync.Entity, tasks []opsync.Entity, today stri
 			return 0
 		}
 		n := 0
-		for z, end := dayOf(firstDay(due, m.records)), dayOf(today); z < end; z++ {
+		for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
 			if d := isoOf(z); m.isScheduled(d) {
 				if r := m.records[d]; r != Slipped && r != Skipped {
 					n++
@@ -568,11 +735,11 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 	if m != nil {
 		records = m.records
 	} else {
-		recordsByDate(id, tasks, records)
+		recordsByDate(id, tasks, records, IsAvoid(series))
 	}
 	first := ""
 	if due != "" {
-		first = firstDay(due, records)
+		first = m.firstDay(due, records)
 	}
 	avoid := IsAvoid(series)
 	target, period, isTarget := Target(series)
@@ -634,8 +801,7 @@ func dayState(m *measure, seriesDue, first string, records map[string]string, da
 	if m == nil || due == "" || first == "" {
 		return Blank
 	}
-	// A habit with no record yet has no history: nothing before today reads as missed.
-	if overdue && date < today && len(records) == 0 {
+	if overdue && date < today && len(records) == 0 && m.historyStart == "" {
 		return Blank
 	}
 	if date == due && !overdue {

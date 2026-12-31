@@ -4,7 +4,7 @@
 // at the end of that day; today's is exactly what the habit's page shows.
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
-import { habitGoal, habitRowsOf, habitRule, habitStats, measureUnit, scheduled, type HabitOptions } from './habits'
+import { eachHabitProgress, habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, pieceFor, scheduled, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
@@ -132,8 +132,13 @@ export function habitNumberSeries(
   const rows = habitRowsOf(tasks)(series)
   const all = [series, ...rows.filter((r) => r.id !== series.id)]
   const tallies = [...(opts.tallies ?? [])]
-  const ids = lineageOf(series, tasks).map((p) => p.task.id)
-  const start = [firstDay(ids, rows, tallies), from].filter((d): d is string => !!d).sort().pop()
+  const pieces = lineageOf(series, tasks, true)
+  const ids = pieces.map((p) => p.task.id)
+  const date = pieces[0].task.habit_start_date
+  const history = date && ref.number !== 'value' && ref.number !== 'amount'
+    ? habitViewDate(pieceFor(series, rows, date), date, opts) : null
+  const first = [firstDay(ids, rows, tallies), history].filter((d): d is string => !!d).sort()[0]
+  const start = [first, from].filter((d): d is string => !!d).sort().pop()
   if (!start || start > today) return []
   const out: GoalMetricEntry[] = []
   const refText = habitRef(ref.seriesId, ref.number, ref.weeks)
@@ -151,7 +156,11 @@ export function habitNumberSeries(
       if (v !== null) { out.push(reading(d, v)); break }
     }
   }
-  for (let d = start; d <= today; d = addDaysISO(d, 1)) {
+  const progress = history && (ref.number === 'streak' || ref.number === 'strength')
+  if (progress) eachHabitProgress(series, all, { ...opts, tallies }, start, today, ref.number === 'strength', (date, streak, strength) => {
+    out.push(reading(date, ref.number === 'streak' ? streak : strength))
+  })
+  for (let d = progress ? today : start; d <= today; d = addDaysISO(d, 1)) {
     const value = d === today
       ? numberOn(series, all, ref, d, today, opts)
       : (() => {

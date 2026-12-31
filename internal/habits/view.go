@@ -61,6 +61,8 @@ type Habit struct {
 	Measure bool `json:"measure,omitempty"`
 	// Mode is "avoid" for an avoidance habit, omitted for a build habit (habit-avoidance D1).
 	Mode string `json:"mode,omitempty"`
+	// Explicit history boundary of the original series, not its next due date.
+	HistoryStart string `json:"habit_start_date,omitempty"`
 }
 
 // DayText is a day's check-in note.
@@ -113,6 +115,7 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	if d := dueDate(row); d != "" {
 		h.Current = &d
 	}
+	h.HistoryStart = historyStart(row, tasks)
 	if at := opsync.NumberOf(row["habit_graduated_at"]); at > 0 {
 		s := time.UnixMilli(int64(at)).UTC().Format(time.RFC3339)
 		h.GraduatedAt = &s
@@ -125,7 +128,7 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	}
 	if goal := Goal(row); goal > 0 {
 		ids := map[string]bool{}
-		for _, p := range opsync.Lineage(id, row, tasks) {
+		for _, p := range opsync.HabitLineage(id, row, tasks) {
 			ids[p.ID] = true
 		}
 		n := AmountsOf(ids, opts.Tallies)[today]
@@ -202,7 +205,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 	}
 	notes := map[string]string{}
 	values := map[string]*float64{}
-	pieces := opsync.Lineage(id, row, tasks)
+	pieces := opsync.HabitLineage(id, row, tasks)
 	for _, t := range tasks {
 		if t.Deleted() {
 			continue
@@ -212,7 +215,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 				if n := text(t, "description"); n != "" {
 					notes[opsync.RecordDate(t)] = n
 				}
-				if v := ValueOf(t); v != nil {
+				if v := ValueOf(t); v != nil && kept(markOf(t, IsAvoid(row))) {
 					values[opsync.RecordDate(t)] = v
 				}
 			}
@@ -299,6 +302,9 @@ func planLog(id string, row opsync.Entity, tasks []opsync.Entity, date, state, n
 		return nil, ErrFuture
 	}
 	avoid := IsAvoid(row)
+	if avoid && state == LogFailed {
+		state = LogSlipped
+	}
 	if avoid && (state == LogDone || state == LogTiny) {
 		return nil, ErrInvalidState
 	}

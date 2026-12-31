@@ -130,7 +130,8 @@ func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statRe
 		v.extra["confirmation_habit_id"] = hid
 		confirmed = d.confirmedDays(hid, h, from)
 	}
-	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, d.data.Tallies), confirmed, from, d.today)
+	tallies := habits.EffectiveTallies(d.data.Tasks, d.effects, d.data.Tallies)
+	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, tallies), confirmed, from, d.today)
 	for len(days) > 0 && days[0].Date < start {
 		days = days[1:]
 	}
@@ -149,7 +150,7 @@ func (d *statData) confirmedDays(id string, h opsync.Entity, from string) map[st
 	confirmed := map[string]bool{}
 	// A zoned occurrence can cross midnight and the viewer's day boundary.
 	dues := map[string]*zoned.Due{}
-	for _, piece := range opsync.Lineage(id, h, d.data.Tasks) {
+	for _, piece := range opsync.HabitLineage(id, h, d.data.Tasks) {
 		if habits.Goal(piece.Row) > 0 {
 			continue
 		}

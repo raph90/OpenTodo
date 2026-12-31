@@ -4,12 +4,14 @@
 // plan out in weeks, and scores how closely it was kept. It never changes the
 // goal's own progress.
 import { addDaysISO } from './dates'
+import { recordOutcome } from './habits'
 import { isOccurrenceRecord } from './recurring'
 import type { Task } from './types'
 
 export type PlanStatus = 'kept' | 'missed' | 'pending' | 'excluded'
 
 export interface PlanContext {
+  parents?: ReadonlyMap<string, readonly string[]>
   today: string
   /** The logical day of an instant, in the user's zone. */
   dayOf: (ms: number) => string
@@ -17,6 +19,7 @@ export interface PlanContext {
   away?: { from: string; to: string } | null
   /** Ids of habits: a habit's check-in counts for its own day, whenever it was ticked. */
   habits?: ReadonlySet<string>
+  avoid?: ReadonlySet<string>
 }
 
 /** The day a planned item is on: its due date, or null when it has none. */
@@ -29,12 +32,15 @@ export const planDay = (task: Pick<Task, 'due'>): string | null => task.due?.dat
  */
 export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
   const day = planDay(task)
+  if (task.completed_at && (task.slipped || task.failed)) return 'missed'
+  if (task.series_id && ctx.avoid?.has(task.series_id)) {
+    if (task.completed_at && task.skipped) return 'excluded'
+    return day && day <= ctx.today ? 'kept' : 'pending'
+  }
   if (task.completed_at && task.skipped) {
     const away = ctx.away && day && ctx.away.from <= day && day <= ctx.away.to
     return away ? 'excluded' : 'missed'
   }
-  // A slip of an avoidance habit is recorded as a day with a mark, but it is a miss (PR 193 review).
-  if (task.completed_at && task.slipped) return 'missed'
   if (task.completed_at && day) {
     if ((isOccurrenceRecord(task) && !!task.series_id && !!ctx.habits?.has(task.series_id)) || ctx.dayOf(task.completed_at) <= day) return 'kept'
     return 'missed'
@@ -47,11 +53,10 @@ export function planStatus(task: Task, ctx: PlanContext): PlanStatus {
 export type CheckInMark = 'done' | 'tiny' | 'skipped' | 'failed' | 'slipped' | 'open'
 
 /** The day mark of a planned habit check-in, or null when the item is not one (a task, an activity, a repeating task's occurrence). */
-export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits'>): CheckInMark | null {
+export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits' | 'avoid'>): CheckInMark | null {
   if (!isOccurrenceRecord(task) || !task.series_id || !ctx.habits?.has(task.series_id)) return null
   if (!task.completed_at) return 'open'
-  if (task.skipped) return task.failed ? 'failed' : 'skipped'
-  return task.slipped ? 'slipped' : task.tiny ? 'tiny' : 'done'
+  return recordOutcome(task, ctx.avoid?.has(task.series_id))
 }
 
 /** Kept ÷ (kept + missed) as a whole percentage, or null while nothing is counted. */
@@ -98,9 +103,12 @@ type Planned = Pick<Task, 'plan_goal_id' | 'plan_goal_ids'>
  * The goals whose plans a task is on (goal-plan-goals D1): `plan_goal_id` first, then
  * `plan_goal_ids`, each once. A task on any plan always has `plan_goal_id`.
  */
-export function planGoals(task: Planned): string[] {
+export function planGoals(task: Planned, parents?: PlanContext['parents']): string[] {
   if (!task.plan_goal_id) return []
-  return [...new Set([task.plan_goal_id, ...(task.plan_goal_ids ?? [])])]
+  const ids = new Set([task.plan_goal_id, ...(task.plan_goal_ids ?? [])])
+  // Only readers pass parents. Moving or removing a task uses its direct assignments.
+  if (parents) for (const id of ids) for (const parent of parents.get(id) ?? []) ids.add(parent)
+  return [...ids]
 }
 
 /** Whether a task is on a goal's plan. */
@@ -120,9 +128,9 @@ export function withoutGoal(task: Planned, goalId: string): Partial<Task> {
 }
 
 /** The tasks on a goal's plan: live, carrying its id. */
-export function planTasks(goalId: string, tasks: Iterable<Task>): Task[] {
+export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanContext['parents']): Task[] {
   const out: Task[] = []
-  for (const t of tasks) if (!t.deleted_at && onPlanOf(t, goalId)) out.push(t)
+  for (const t of tasks) if (!t.deleted_at && planGoals(t, parents).includes(goalId)) out.push(t)
   return out
 }
 
@@ -231,7 +239,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   for (const task of tasks) {
     const day = planDay(task)
     if (task.deleted_at || !day || day < range.from || day > range.to) continue
-    const goals = planGoals(task).filter((g) => listed.has(g))
+    const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
     if (!goals.length) continue
     const item: PlanItem = { task, day, status: planStatus(task, ctx) }
     all.push(item)

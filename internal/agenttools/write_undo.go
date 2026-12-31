@@ -173,6 +173,9 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 				f := undoField{Entity: k.entity, EntityID: k.id, Field: "deleted_at", Status: "trash", Untrusted: undoValue{Current: shownValue(cur["deleted_at"])}}
 				if string(cur["deleted_at"]) == "" || string(cur["deleted_at"]) == "null" {
 					patch["deleted_at"] = raw(stamp())
+					if k.entity == "habit_tally" && strings.Contains(opsync.Entity(cur).String("device"), ":log:") {
+						patch["log_revision"] = patch["deleted_at"]
+					}
 					f.Untrusted.Restore = patch["deleted_at"]
 				} else {
 					f.Status = "changed_since" // already in the Trash
@@ -249,6 +252,10 @@ func (r *Registry) undoUpdates(ctx context.Context, uid, entity, id string, ops 
 			f.Status = "not_undoable"
 		default:
 			f.Status = "restore"
+			// Restore the amount, not the old ordering of its offline moves.
+			if entity == "habit_tally" && o.Field == "log_revision" {
+				prev = raw(max(float64(stamp()), opsync.NumberOf(cur[o.Field])+1))
+			}
 			f.Untrusted.Restore = shownValue(prev)
 			patch[o.Field] = prev
 		}

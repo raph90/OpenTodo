@@ -112,7 +112,7 @@ function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
 export function goalChart(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
-  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history'> & { items?: GoalItemScore[] },
+  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history' | 'carry'> & { items?: GoalItemScore[] },
   today: string,
   period: GoalPeriod = 'whole',
 ): GoalChart {
@@ -121,7 +121,7 @@ export function goalChart(
   if (settings && result) return averageChart(goal, settings.target, result, today, period === 'whole' ? null : calendarWindow(period, today))
   // The axis covers the calendar period. Progress and pace use only the goal's active dates.
   const axisDates = period === 'whole' ? null : calendarWindow(period, today)
-  const carry = carriesReading(goal)
+  const carry = ev.carry ?? carriesReading(goal)
   const overlaps = !axisDates || (ev.windowStart <= axisDates.end && (carry || !goal.target_date || goal.target_date >= axisDates.start))
   const start = ev.windowStart
   const dated = !!goal.target_date

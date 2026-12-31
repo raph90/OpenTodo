@@ -13,6 +13,7 @@ const itemKey = (c: { entity: string; entityId: string }) => `${c.entity}\u0000$
 function reviewPatch(c: ReviewItem['change']) {
   if (!c.linked) return c.patch
   const patch = { ...c.patch }
+  if (c.entity === 'habit_tally') delete patch.log_revision
   for (const field of ['created_at', 'completed_at', 'deleted_at']) {
     if (typeof patch[field] === 'number') patch[field] = true
   }

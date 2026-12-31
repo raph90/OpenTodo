@@ -21,9 +21,9 @@ import { defaultReminderChanges } from './defaultReminder'
 import { withPersonLinks } from './personLinks'
 import { withSectorClears } from './sectorWrites'
 import type { ProposedChange } from './assistantTypes'
-import type { Entity, Project } from './types'
+import type { Entity, HabitTally, Project } from './types'
 import { occurrenceId, uuid } from './ids'
-import { hlcSeed } from './hlc'
+import { hlcNow, hlcSeed } from './hlc'
 import { logicalToday } from './dates'
 
 export const UNDO_KEEP = 20
@@ -489,6 +489,23 @@ async function recordedShares(entry: AssistantUndo, shared: Set<string>, tracked
   }
 }
 
+function stampLogReversal(id: string, patch: Record<string, unknown>, tallies: (HabitTally | undefined)[]) {
+  if ('count' in patch && 'log_revision' in patch && !('deleted_at' in patch)) {
+    patch.log_revision = hlcNow()
+    return
+  }
+  if (!('deleted_at' in patch)) return
+  const row = tallies.find((t) => t?.id === id)
+  if (!row) return
+  // A move's restored side wins over delayed versions. A standalone removal
+  // also owns the origin, but the discarded side of a move never does.
+  const origin = row.log_origin || id
+  const moved = tallies.some((t) => t && t.id !== id && (t.log_origin || t.id) === origin && t.series_id === row.series_id)
+  if (moved ? patch.deleted_at === null : 'log_revision' in patch || row.device.includes(':log:') || /^(?:task|habit|moved):/.test(row.device)) {
+    patch.log_revision = hlcNow()
+  }
+}
+
 /**
  * Writes one direction of a batch as one new batch (undo from the batch's own
  * `inverse`/`clocks`, redo from its stored `redo`): a field whose clock is no longer the
@@ -708,6 +725,7 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
         const patch = Object.fromEntries(Object.entries(c.patch).filter(([f]) => !moved.includes(f)))
         // Stamped after what it reverts, whatever this tab's clock has seen (another tab's clock ahead).
         for (const f of Object.keys(patch)) hlcSeed(row?._clock?.[f]?.ts ?? 0)
+        if (c.entity === 'habit_tally') stampLogReversal(c.entityId, patch, tallies)
         if (Object.keys(patch).length) kept.push({ ...c, patch })
       }
       // And against what is stored now, in the transaction that writes it, so a sync cannot change a relative between check and write.

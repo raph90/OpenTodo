@@ -4,6 +4,8 @@
 // reads day by day; a month week by week, each week folding open to its days.
 import { useMemo, useState, type ReactNode } from 'react'
 import { addDaysISO } from '../../lib/dateParts'
+import { activityBreakdown } from '../../lib/activityBreakdown'
+import { amountText } from '../../lib/activities'
 import { formatDate, formatShort, monthName } from '../../lib/dates'
 import { currentLocale, t } from '../../lib/i18n'
 import { periodOf, rangeBreakdown, stepPeriod, type PeriodBreakdown, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
@@ -151,7 +153,10 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
 
   const card = (
       <div className="surface-card p-2 sm:p-3" {...(heading ? {} : { role: 'group', 'aria-label': t('Breakdown of {name}', { name: view.stat.title }), 'data-member-breakdown': view.stat.id })}>
-        {unit === 'day' ? <Parts b={b} name={name} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
+        {view.stat.activity_id ? <>
+          <ActivityReadingRows view={view} end={end} today={today} />
+          {moved(b) && <ul><ChangeRow b={b} /></ul>}
+        </> : unit === 'day' ? <Parts b={b} name={name} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
           <>
             {unit === 'week' ? days(range).map(day) : (() => {
               // The latest week with an action opens, not merely the latest week.
@@ -204,6 +209,31 @@ function Parts({ b, name, value, drift, total = false }: { b: PeriodBreakdown; n
       {total && lines !== 1 && <ChangeRow b={b} />}
     </ul>
   )
+}
+
+function ActivityReadingRows({ view, end, today }: { view: StatView; end: string; today: string }) {
+  const data = activityBreakdown(view, end, today)
+  if (!data) return <p>{t('No reading')}</p>
+  const { rows, unit, span, count, sum, weekly, rate, score } = data
+  const amount = (n: number) => amountText(n, unit, currentLocale())
+  return <>
+    <div className="flex flex-wrap justify-between gap-2 px-2 py-2 text-body tabular-nums">
+      <span>{t('{included} of {total} days counted', { included: count, total: span })}</span>
+      <span>{score === null ? t('No reading') : t('Score: {score}', { score: Math.round(score) })}</span>
+    </div>
+    {rate !== null && <p className="px-2 pb-2 text-body tabular-nums">
+      {amount(sum)} ÷ {count}{weekly && ' × 7'} = {weekly ? t('{rate} per week', { rate: amount(rate) }) : t('{rate} per day', { rate: amount(rate) })}
+    </p>}
+    <ul className="divide-y divide-soft text-body">
+      {rows.map(({ date, included, amount: value }) => (
+        <li key={date} data-reading-date={date} className="flex flex-wrap items-center gap-2 px-2 py-2">
+          <time dateTime={date} className="me-auto">{date === today ? t('Today') : formatShort(date)}</time>
+          {!included && <span className="text-meta text-muted">{t('Not counted')}</span>}
+          <span className="tabular-nums">{amount(value)}</span>
+        </li>
+      ))}
+    </ul>
+  </>
 }
 
 /** Fading: the period's drift, as shown beside the rows above it. */

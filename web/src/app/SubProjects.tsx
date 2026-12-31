@@ -8,6 +8,7 @@ import { ProjectMark } from './ProjectMark'
 import { t } from '../lib/i18n'
 import { taskDrop } from './taskDrop'
 import { inlineKey } from '../lib/direction'
+import { datesOf, datesText } from '../lib/projectDatesRule'
 
 /**
  * A sub-project's row (project-organization "Sub-projects inside a project view"): a task
@@ -30,7 +31,10 @@ function SubProjectRow({ project, count, depth = 0, open = false, onToggle, drop
       <button type="button" onClick={() => navigate({ view: 'project', id: project.id })} data-sub-project={project.id}
         className="flex min-h-9 min-w-0 flex-1 items-center gap-2 py-1.5 text-start pointer-coarse:min-h-11">
         <span className="flex w-5 shrink-0 items-center justify-center"><ProjectMark project={project} /></span>
-        <span className="min-w-0 flex-1 truncate">{project.name}</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+          <span className="min-w-0 flex-1 truncate">{project.name}</span>
+          {(project.start_date || project.deadline) && <span className="text-meta text-muted">{datesText(datesOf(project))}</span>}
+        </span>
         <span className="text-meta tabular-nums text-faint">{count}<span className="sr-only"> {t('Open tasks including sub-projects')}</span></span>
       </button>
     </div>

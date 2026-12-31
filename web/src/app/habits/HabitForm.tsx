@@ -5,9 +5,10 @@
 import { useState, type FormEvent } from 'react'
 import { createHabit, habitRuleProblem, makeHabit, proposedRule, type HabitInput } from '../../lib/habitActions'
 import { habitTimesOf, normaliseTimes, remindBeforeOf, type RemindBefore } from '../../lib/habitTimes'
-import { isAvoidHabit, type HabitMode } from '../../lib/habits'
+import { historyRoot, isAvoidHabit, type HabitMode } from '../../lib/habits'
 import { t } from '../../lib/i18n'
-import { useTask, useLoadedReminderRows } from '../../lib/localData'
+import { useTask, useLoadedReminderRows, useSeriesRecords } from '../../lib/localData'
+import { logicalToday } from '../../lib/dates'
 import type { Reminder, Task } from '../../lib/types'
 import { Button, Checkbox, Dialog, Field, Icon, type IconName, Input, Switch } from '../../ui'
 import { act } from '../actionError'
@@ -58,6 +59,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
   const start = proposedRule(task)
   const first = oftenOf(start)
   const [title, setTitle] = useState(task?.title ?? req.title ?? '')
+  const [historyStart, setHistoryStart] = useState<string>()
   const [mode, setMode] = useState<HabitMode>(isAvoidHabit(task) ? 'avoid' : '')
   const avoid = mode === 'avoid'
   const [often, setOften] = useState<Often>(!avoid && task?.habit_target && (task.habit_period === 'week' || task.habit_period === 'month') ? task.habit_period : first.often)
@@ -102,6 +104,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
     if (!title.trim() || problem || sameTimes(at) || links.invalid) return
     const amount = measure ? 0 : Number(goal)
     const input: HabitInput = {
+      ...(historyStart === undefined ? {} : { historyStart: historyStart || null }),
       title, rule, mode, tiny: avoid ? '' : tiny, anchor, part: part === 'any' ? null : part, color, icon,
       target: periodic ? { count, period: often } : null,
       amount: !avoid && !periodic && amount > 0 ? { goal: amount, unit, step: Number(step) > 0 ? Number(step) : 1, ask } : null,
@@ -116,16 +119,6 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
       closeHabitForm()
     })())
   }
-
-  const freqOptions: { id: Often; label: string }[] = avoid ? [
-    { id: 'daily', label: t('Every day') },
-    { id: 'days', label: t('Specific days') },
-  ] : [
-    { id: 'daily', label: t('Every day') },
-    { id: 'days', label: t('Specific days') },
-    { id: 'week', label: t('Times per week') },
-    { id: 'month', label: t('Times per month') },
-  ]
 
   return (
     <Dialog
@@ -153,7 +146,7 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
         <Field label={t('How often')} error={ruleError}>
           <div className="space-y-3" data-habit-often>
             <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={t('How often')}>
-              {freqOptions.map((opt) => {
+              {frequencyOptions(avoid).map((opt) => {
                 const active = often === opt.id
                 return (
                   <button
@@ -228,6 +221,8 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
             )}
           </div>
         </Field>
+
+        <HistoryStart task={task} draft={historyStart} onChange={setHistoryStart} />
 
         {!avoid && !periodic && !measure && (
           <Field label={t('Daily target (optional)')} hint={t('Leave blank for a simple yes/no check-in.')}>
@@ -309,6 +304,26 @@ export function HabitFormDialog({ req, task, reminders = [] }: { req: HabitFormR
 function sameTimes(times: readonly (string | null)[]): boolean {
   const set = times.filter((x): x is string => !!x)
   return new Set(set).size !== set.length
+}
+
+function frequencyOptions(avoid: boolean) {
+  const options: { id: Often; label: string }[] = [
+    { id: 'daily', label: t('Every day') },
+    { id: 'days', label: t('Specific days') },
+  ]
+  if (!avoid) options.push({ id: 'week', label: t('Times per week') }, { id: 'month', label: t('Times per month') })
+  return options
+}
+
+function HistoryStart({ task, draft, onChange }: { task: Task | null; draft?: string; onChange: (date: string) => void }) {
+  const rows = useSeriesRecords(task?.split_from ? task.id : '')
+  const root = task ? historyRoot(task, rows) : null
+  return (
+    <Field label={t('Start date')}>
+      <Input type="date" max={logicalToday()} value={draft ?? root?.habit_start_date ?? ''}
+        disabled={root === undefined} onChange={(e) => onChange(e.target.value)} data-habit-start />
+    </Field>
+  )
 }
 
 /**

@@ -23,6 +23,42 @@ func errMessage(out map[string]any) string {
 	return ""
 }
 
+func TestViewCards(t *testing.T) {
+	e := registeredEnv(t)
+	seedOps(t, e, e.userID(), "task", "bike", map[string]any{"title": "Ride", "habit": true, "habit_activity": true})
+	seedOps(t, e, e.userID(), "task", "other", map[string]any{"title": "Other"})
+	ref := "one:log:activity:bike"
+	resp, view := e.do("POST", "/api/v1/views", map[string]any{"name": "Exercise", "cards": []string{ref}})
+	e.mustStatus(resp, 201, view)
+	path := "/api/v1/views/" + view["id"].(string)
+	resp, out := e.do("GET", path+"/tasks", nil)
+	e.mustStatus(resp, 200, out)
+	if len(out["tasks"].([]any)) != 0 || len(out["warnings"].([]any)) != 0 {
+		t.Fatalf("card-only view results: %v", out)
+	}
+	resp, out = e.do("GET", "/api/v1/export", nil)
+	e.mustStatus(resp, 200, out)
+	if out["views"].([]any)[0].(map[string]any)["cards"].([]any)[0] != ref {
+		t.Fatal("export lost the card")
+	}
+	for _, patch := range []map[string]any{
+		{"query": "p1 & ("}, {"cards": []string{}}, {"cards": []string{"a:log:activity:other"}},
+		{"cards": []string{"a:check:activity:bike"}}, {"cards": []string{ref, ref}},
+	} {
+		resp, out = e.do("PATCH", path, patch)
+		e.mustStatus(resp, 400, out)
+	}
+	resp, out = e.do("PATCH", path, map[string]any{"query": "p1", "cards": []string{}})
+	e.mustStatus(resp, 200, out)
+	resp, dash := e.do("POST", "/api/v1/views", map[string]any{"name": "Training", "kind": "dashboard", "panels": []string{"activity:bike"}, "cards": []string{"panel:log:activity:bike", ref}})
+	e.mustStatus(resp, 201, dash)
+	resp, out = e.do("PATCH", "/api/v1/views/"+dash["id"].(string), map[string]any{"panels": []string{}})
+	e.mustStatus(resp, 200, out)
+	if cards := out["cards"].([]any); len(cards) != 1 || cards[0] != ref {
+		t.Fatalf("removing a panel should remove only its action override: %v", cards)
+	}
+}
+
 func TestDashboardItemReferences(t *testing.T) {
 	e := newEnv(t, true)
 	resp, owner := e.do("POST", "/api/v1/auth/register", map[string]string{"email": "owner@example.com", "password": "correct horse battery"})

@@ -25,6 +25,7 @@ import (
 const viewQueryHelp = "A query in OpenTodo's filter grammar, as typed in the app's Filter view, e.g. \"p1 & @work\", \"due <= next week & !#Errands\", \"assigned to: me & overdue\"."
 
 var viewOptionProps = map[string]any{
+	"cards":          map[string]any{"type": "array", "maxItems": 100, "items": map[string]any{"type": "string"}, "description": "Ordered references: unique-id:open:activity:id, unique-id:log:activity:id, unique-id:open:habit:id or unique-id:check:habit:id. Without a query, cards are required and no tasks match."},
 	"pinned":         map[string]any{"type": "boolean", "description": "Show the view in the sidebar."},
 	"group_by":       map[string]any{"type": "string", "enum": viewopts.GroupBy, "description": "How the view groups its tasks."},
 	"sort_by":        map[string]any{"type": "string", "enum": viewopts.SortBy, "description": "How the view orders its tasks."},
@@ -39,7 +40,7 @@ func init() {
 	register(tool{def: func(Caller) Definition {
 		props := map[string]any{
 			"name":              map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "The view's name."},
-			"query":             map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": viewQueryHelp},
+			"query":             map[string]any{"type": "string", "maxLength": 2000, "description": viewQueryHelp},
 			"workspace_id":      workspaceIDProp,
 			"client_request_id": requestIDProp,
 			"id":                chosenIDProp,
@@ -53,7 +54,7 @@ func init() {
 		props := map[string]any{
 			"id":    map[string]any{"type": "string", "description": "View id (see list_views)."},
 			"name":  map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "New name."},
-			"query": map[string]any{"type": "string", "minLength": 1, "maxLength": 2000, "description": viewQueryHelp},
+			"query": map[string]any{"type": "string", "maxLength": 2000, "description": viewQueryHelp},
 		}
 		maps.Copy(props, viewOptionProps)
 		return writeDef("update_view", "Update a saved view",
@@ -120,10 +121,7 @@ func (a args) viewQuery(c Caller, required bool) (string, bool, error) {
 		return q, has, err
 	}
 	q = strings.TrimSpace(q)
-	if q == "" {
-		return "", false, argErr("query: must not be empty")
-	}
-	if !e2ee.IsCiphertext(q) {
+	if q != "" && !e2ee.IsCiphertext(q) {
 		if err := filter.Parse(q); err != nil {
 			return "", false, argErr("query: " + err.Error())
 		}
@@ -131,8 +129,34 @@ func (a args) viewQuery(c Caller, required bool) (string, bool, error) {
 	return q, true, nil
 }
 
+func (a args) viewCards(snap *snapshot, patch, cur opsync.Entity) error {
+	cards := cur["cards"]
+	if a.present("cards") {
+		cards = a["cards"]
+		err := viewopts.CheckCards(cards, cur["cards"], nil, func(id string) (opsync.Entity, error) {
+			task := snap.task(id)
+			if task == nil || !snap.visible(task, false) {
+				return nil, nil
+			}
+			return task, nil
+		})
+		if err != nil {
+			return argErr("cards: " + err.Error())
+		}
+		patch["cards"] = cards
+	}
+	q := cur.String("query")
+	if _, ok := patch["query"]; ok {
+		q = patch.String("query")
+	}
+	if strings.TrimSpace(q) == "" && !viewopts.HasCards(cards) {
+		return argErr("query: is required without cards")
+	}
+	return nil
+}
+
 func (r *Registry) planCreateView(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "name", "query", "workspace_id", "client_request_id", "id", "pinned", "group_by", "sort_by", "sort_dir", "layout", "show_completed", "color", "icon"); err != nil {
+	if err := a.only("", "name", "query", "cards", "workspace_id", "client_request_id", "id", "pinned", "group_by", "sort_by", "sort_dir", "layout", "show_completed", "color", "icon"); err != nil {
 		return Plan{}, err
 	}
 	name, _, err := a.contentText(c, "name", true, 100)
@@ -142,7 +166,10 @@ func (r *Registry) planCreateView(ctx context.Context, c Caller, a args, overlay
 	if name = strings.TrimSpace(name); name == "" {
 		return Plan{}, argErr("name: must not be empty")
 	}
-	query, _, err := a.viewQuery(c, true)
+	if !a.present("query") {
+		return Plan{}, argErr("query: use an empty string for cards alone")
+	}
+	query, _, err := a.viewQuery(c, false)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -170,6 +197,9 @@ func (r *Registry) planCreateView(ctx context.Context, c Caller, a args, overlay
 	if err := a.viewOptions(patch); err != nil {
 		return Plan{}, err
 	}
+	if err := a.viewCards(snap, patch, nil); err != nil {
+		return Plan{}, err
+	}
 	if wsValue, hasWS, err := snap.workspaceValue(a); err != nil {
 		return Plan{}, err
 	} else if hasWS {
@@ -186,7 +216,7 @@ func (r *Registry) planCreateView(ctx context.Context, c Caller, a args, overlay
 }
 
 func (r *Registry) planUpdateView(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "query", "pinned", "group_by", "sort_by", "sort_dir", "layout", "show_completed", "color", "icon"); err != nil {
+	if err := a.only("", "id", "name", "query", "cards", "pinned", "group_by", "sort_by", "sort_dir", "layout", "show_completed", "color", "icon"); err != nil {
 		return Plan{}, err
 	}
 	id, err := a.str("id")
@@ -216,6 +246,16 @@ func (r *Registry) planUpdateView(ctx context.Context, c Caller, a args, overlay
 		return Plan{}, err
 	} else if has {
 		patch["query"] = raw(q)
+	}
+	var snap *snapshot
+	if a.present("cards") {
+		snap, err = r.loadFor(ctx, c, overlay)
+		if err != nil {
+			return Plan{}, err
+		}
+	}
+	if err := a.viewCards(snap, patch, cur); err != nil {
+		return Plan{}, err
 	}
 	if err := a.viewOptions(patch); err != nil {
 		return Plan{}, err

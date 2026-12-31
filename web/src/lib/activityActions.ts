@@ -2,6 +2,9 @@
 // through the op log and works offline. A log adds to this device's own tally
 // of the day with an Undo offer; an effect is a row of its own.
 import { checkLinkedHabits } from './activityLinks'
+import { linkInputs } from './activityLinkActions'
+import { earlierTotal, effectiveTallies, logId, originalTallies } from './linkedActivities'
+import { hlcNow } from './hlc'
 import { ACTIVITY_CHECK_IN } from './habits'
 import { db } from './db'
 import { logicalToday } from './dates'
@@ -72,9 +75,14 @@ async function planLog(id: string, how: AmountChange | undefined, opts: LogOpts,
   const activity = await db.tasks.get(id)
   if (!activity) return null
   const today = opts.today ?? logicalToday()
-  const tallies = await db.habitTallies.where('series_id').equals(id).toArray()
   const change = how ?? { add: servingOf(activity) }
-  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today, uuid(), opts.note)
+  let tallies: readonly HabitTally[] = await db.habitTallies.where('series_id').equals(id).toArray()
+  if ('exact' in change) {
+    const inputs = await linkInputs()
+    tallies = inputs.effects.some((e) => e.target_id === id)
+      ? effectiveTallies(inputs.tasks, inputs.effects, inputs.tallies) : originalTallies(tallies)
+  }
+  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? hlcNow(), today, uuid(), opts.note)
   if (!plan) return null
   const unit = activity.habit_unit ?? ''
   const label = 'add' in change
@@ -135,28 +143,38 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
     if (!row || row.deleted_at || !row.date || row.count <= 0 || row.series_id !== original.series_id) return null
     const activity = await db.tasks.get(row.series_id)
     if (!activity || !isOpenActivity(activity)) return null
+    // Only the winner owns the edit. Undo must not revive losing versions.
+    const versions = await db.habitTallies.where('series_id').equals(row.series_id)
+      .filter((x) => logId(x) === logId(row)).toArray()
+    if (originalTallies(versions)[0]?.id !== row.id) return null
     const remove: Change = { entity: 'habit_tally', entityId: row.id, patch: { deleted_at: Date.now() } }
-    if (!edit) return applyChanges([remove], t('Removed log for {title}', { title: activity.title }))
+    if (!edit) {
+      remove.patch.log_revision = hlcNow()
+      return applyChanges([remove], t('Removed log for {title}', { title: activity.title }))
+    }
     if (!edit.date || edit.date > today || !Number.isFinite(edit.amount) || edit.amount <= 0) return null
     const label = t('Updated log for {title}', { title: activity.title })
     const note = edit.note.trim()
     const changedAmount = edit.amount !== original.count
     const changedNote = note !== (original.note ?? '')
     if (edit.date !== row.date) {
+      const origin = { log_origin: logId(row), log_revision: hlcNow() }
       // The server fixes a tally's date and device at creation. Carry the original
       // occurrence key on its replacement, including through subsequent moves.
-      if (/^(?:moved:|task:|habit:)/.test(row.device)) {
+      if (earlierTotal(row) || /^(?:moved:|task:|habit:)/.test(row.device)) {
         const device = row.device.startsWith('moved:') ? row.device : `moved:${row.date}:${row.device}`
-        const patch = { series_id: row.series_id, date: edit.date, device, count: changedAmount ? edit.amount : row.count,
+        const patch = { ...origin, series_id: row.series_id, date: edit.date, device, count: changedAmount ? edit.amount : row.count,
           note: changedNote ? note : row.note, created_at: row.created_at, deleted_at: null }
-        return applyChanges([remove, { entity: 'habit_tally', entityId: tallyId(activity.id, edit.date, device), patch }], label)
+        const entityId = tallyId(activity.id, edit.date, device)
+        return applyChanges([remove, { entity: 'habit_tally', entityId, patch }], label)
       }
       const plan = planActivityLog(activity, [], edit.date, { add: changedAmount ? edit.amount : row.count },
         await getDeviceId(), row.created_at || Date.now(), today, uuid(), changedNote ? note : row.note)
+      if (plan) Object.assign(plan.changes[0].patch, origin)
       return plan && applyChanges([remove, ...plan.changes], label)
     }
     if (!changedAmount && !changedNote) return null
-    const patch = { ...(changedAmount ? { count: edit.amount } : {}), ...(changedNote ? { note } : {}) }
+    const patch = { ...(changedAmount ? { count: edit.amount, log_revision: hlcNow() } : {}), ...(changedNote ? { note } : {}) }
     return applyChanges([{ entity: 'habit_tally', entityId: row.id, patch }], label)
   })
 }

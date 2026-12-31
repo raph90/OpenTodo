@@ -32,13 +32,14 @@ export interface CheckIn { mark: CheckInMark; series: Task }
 export function useCheckIn(item: PlanItem): CheckIn | null {
   const habits = use(PlanHabits)
   const series = item.task.series_id ? habits.get(item.task.series_id) : undefined
-  const mark = series ? checkInMark(item.task, { habits: new Set([series.id]) }) : null
+  const mark = series ? checkInMark(item.task, { habits: new Set([series.id]), avoid: new Set(isAvoidHabit(series) ? [series.id] : []) }) : null
   return series && mark ? { mark, series } : null
 }
 
 /** The mark's state as the habit's screens draw it: an open check-in whose day has passed is missed. */
 function dayState(c: CheckIn, item: PlanItem): DayState {
   if (c.mark !== 'open') return c.mark
+  if (item.status === 'kept') return 'done'
   return item.status === 'missed' ? 'missed' : 'pending'
 }
 
@@ -55,7 +56,7 @@ export function checkInLabel(c: CheckIn, title: string): string {
     case 'skipped': return t('{title}: skipped', { title })
     case 'failed': return t('{title}: failed', { title })
     case 'slipped': return t('{title}: slipped', { title })
-    default: return t('Complete {title}', { title })
+    default: return isAvoidHabit(c.series) ? t('Log slip for {title}', { title }) : t('Complete {title}', { title })
   }
 }
 
@@ -64,8 +65,12 @@ export function checkInLabel(c: CheckIn, title: string): string {
  * Habits, with no word beside the row (goal-plan-check-ins). A check-in's tick names a logged day; an open one whose day has passed reads Missed here.
  */
 export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: CheckIn | null }) {
-  const word = item.status === 'excluded' ? t('Away') : item.status === 'missed' && (!checkIn || checkIn.mark === 'open') ? t('Missed') : null
+  const word = item.status === 'excluded' ? (checkIn && isAvoidHabit(checkIn.series) ? t('Skipped') : t('Away')) : item.status === 'missed' && (!checkIn || checkIn.mark === 'open') ? t('Missed') : null
   return word ? <span className="sr-only" data-plan-status-word>{word}</span> : null
+}
+
+export function futureAvoid(c: CheckIn | null, item: PlanItem, today: string) {
+  return !!c && isAvoidHabit(c.series) && (item.task.occurrence_date ?? item.day ?? today) > today
 }
 
 /** The check-in's day choices for its menu: Done, Tiny version, Skipped, Failed (or Slipped, Skipped) and Note…. */
@@ -77,7 +82,8 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
     if (r) showUndoToast(r.label, r.entry?.id ?? null)
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
-  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
+  const items = dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
+  return futureAvoid(c, item, today) ? items.filter((i) => i.id === 'clear') : items
 }
 
 /**

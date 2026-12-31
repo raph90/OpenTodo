@@ -1,0 +1,4 @@
+- **Choose when to log.** The activity plus opens the amount and date dialog. Rolling stats show the underlying daily amounts even when the score has not changed.
+- **Link activities.** Preview related amounts and match existing entries to avoid counting them twice.
+- **Log from a saved view or dashboard.** Add activity and habit cards without using a dashboard panel.
+- **Skip or mark a slip.** Avoidance habits now count earlier failures as slips, not clean days.

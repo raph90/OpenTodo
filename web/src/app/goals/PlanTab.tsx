@@ -17,7 +17,7 @@ import { navigate } from '../router'
 import { dragToPlan, PLAN_DAY, usePlanContext } from './GoalPlan'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
 const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
@@ -218,7 +218,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragToPlan(e, task.title, move) }}>
-      <button type="button" onClick={complete} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
+      <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}
         {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : (

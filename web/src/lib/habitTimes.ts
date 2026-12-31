@@ -1,7 +1,7 @@
 // A habit's times (OpenSpec change habit-times D1, D8): habit_times when set, else the times its
 // reminders give (Remind at + Also at, as before this change); only a set habit_times makes instances. Pure and small: read by Today,
 // the calendar and the Habits page.
-import { habitGoal } from './habits'
+import { habitGoal, isAvoidHabit } from './habits'
 import { habitExtraReminderId, habitReminderId, hhmmOf, MAX_REMIND_ALSO, minutesOf, remindAlsoOf, remindTimeOf } from './habitReminders'
 import { nameId } from './ids'
 import type { Change } from './ops'
@@ -28,8 +28,8 @@ export function habitTimesOf(task: Pick<Task, 'id' | 'due'> & { habit_times?: re
  * is set (two or more valid times) and it has no daily amount. A habit without them keeps its
  * old meaning even with several reminder times: rows at each, one check-in keeps the day.
  */
-export function hasInstances(task: Pick<Task, 'habit_amount'> & { habit_times?: readonly string[] | null }, times: readonly string[]): boolean {
-  return !!task.habit_times?.length && times.length >= 2 && habitGoal(task) === 0
+export function hasInstances(task: Pick<Task, 'habit_amount' | 'habit_mode'> & { habit_times?: readonly string[] | null }, times: readonly string[]): boolean {
+  return !isAvoidHabit(task) && !!task.habit_times?.length && times.length >= 2 && habitGoal(task) === 0
 }
 
 /** How long before each time a habit reminds (null: off). */

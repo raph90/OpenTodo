@@ -40,6 +40,7 @@ type viewOut struct {
 	ShowCompleted bool     `json:"show_completed"`
 	Color         string   `json:"color"`
 	Panels        []string `json:"panels,omitempty"`
+	Cards         []string `json:"cards,omitempty"`
 }
 
 func viewRow(v opsync.Entity) viewOut {
@@ -53,6 +54,7 @@ func viewRow(v opsync.Entity) viewOut {
 		Kind: or(v.String("kind"), "list"), WorkspaceID: nullableStr(v.String("workspace_id")), Pinned: v.Bool("pinned"),
 		GroupBy: or(v.String("group_by"), "project"), SortBy: or(v.String("sort_by"), "due"), SortDir: or(v.String("sort_dir"), "asc"),
 		Layout: or(v.String("layout"), "list"), ShowCompleted: v.Bool("show_completed"), Color: v.String("color")}
+	_ = json.Unmarshal(v["cards"], &out.Cards)
 	if out.Kind == "dashboard" {
 		_ = json.Unmarshal(v["panels"], &out.Panels)
 	}

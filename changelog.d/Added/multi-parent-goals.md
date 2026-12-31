@@ -1,0 +1,3 @@
+- **Link a goal to several parents.** Choose **Goal** under **Breakdown**. The same goal appears under each parent with its own weight, without copying its history.
+- **See sub-goal items in the parent plan.** Each item counts once, even when it belongs to several sub-goals.
+- **See sub-project dates** beside each name in the parent project.

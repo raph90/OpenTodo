@@ -74,6 +74,13 @@ func TestPlanActivityLog(t *testing.T) {
 	if sum != 45 || opsync.NumberOf(ws[0].Patch["count"]) != 0 {
 		t.Fatalf("exact below the others: %v %+v", sum, ws)
 	}
+	late := maps.Clone(rows[0])
+	late["id"], late["log_origin"], late["log_revision"] = opsync.JSONOf("late"), rows[0]["id"], opsync.JSONOf(1)
+	late["date"] = opsync.JSONOf("2026-12-14")
+	corrected := OriginalTallies(append(apply(rows, ws), late))
+	if totals := ActivityTotals("choc", corrected); totals["2026-12-14"] != 0 || totals[today] != 45 {
+		t.Fatalf("delayed move overrode corrected total: %v", totals)
+	}
 	if _, _, err := PlanActivityLog("choc", choc, nil, today, 0, nil, "phone", 1, today); !errors.Is(err, ErrBadAmount) {
 		t.Fatalf("zero: %v", err)
 	}

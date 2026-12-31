@@ -284,6 +284,8 @@ export interface TaskFields {
    */
   habit_mode?: string
   slipped?: boolean
+  /** Earliest requested habit history date on the root series, independent of task scheduling. */
+  habit_start_date?: string | null
   /**
    * The habit's tiny version and anchor (OpenSpec change habits-home,
    * design D5): the two-minute version that still counts ("One page") and
@@ -685,6 +687,7 @@ export interface ViewFields {
   position?: number
   color?: string
   panels?: string[]
+  cards?: string[]
   on_drop?: OnDropRule | null
   /**
    * Display options of a list view (OpenSpec change views-and-display): the layout
@@ -1838,6 +1841,7 @@ export interface GoalFields {
  * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
  */
 export interface GoalLinkFields {
+  contributes?: boolean
   goal_id?: string
   target_kind?: string
   target_id?: string
@@ -1915,6 +1919,8 @@ export interface MeasureFields {
  * A row written before a field existed lacks it, so every field is optional here; the entity type may require it.
  */
 export interface EffectFields {
+  /** Private activity pairs: proportional quantity and historical decisions. */
+  activity_link?: string
   source_kind?: string
   source_id?: string
   target_kind?: string
@@ -2254,6 +2260,9 @@ export interface HabitTallyFields {
   deleted_at?: number | null
   /** Original series dates and occurrence state, stamped with a direct activity completion. */
   activity_restore?: ActivityRestore | null
+  /** Date moves replace an immutable tally. Retain one original identity and clock. */
+  log_origin?: string
+  log_revision?: number
 }
 
 /**
@@ -2279,7 +2288,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, archived: false, parent_id: null, created_at: 0, deleted_at: null, icon: null, description: '', notes_doc: '', workspace_id: null, flow_mode: '', status: '', reusable: false, aisles: false, no_next_action: false, billable: false, desk: false, start_date: null, deadline: null, sector: '',
   } satisfies Omit<Project, 'id' | '_clock'>,
   task: {
-    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, time_blocks: [], deadline: null, start: null, evening: false, start_time: null, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], event_link: null, event_at: null, note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, co_assignees: [], waiting_on: '', waiting_since: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_mode: '', slipped: false, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', cover: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_one_off: false, tracker_section_id: null, plan_goal_id: null, plan_goal_ids: [], habit_value: null, habit_times: [], habit_ask: false, tiny: false, reopen_subtasks: false, completed_by: null, created_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
+    title: '', description: '', project_id: null, parent_id: null, priority: 4, due: null, labels: [], position: 0, created_at: 0, completed_at: null, deleted_at: null, estimate_minutes: null, time_blocks: [], deadline: null, start: null, evening: false, start_time: null, span: false, day_part: null, energy: '', sector: '', flow_mode: '', blocked_by: [], event_link: null, event_at: null, note_mentions: [], rotation: [], recurrence: null, series_id: null, occurrence_date: null, split_from: null, assignee_id: null, co_assignees: [], waiting_on: '', waiting_since: null, section_id: null, ical_extra: null, notes_doc: '', habit: false, skipped: false, failed: false, habit_mode: '', slipped: false, habit_start_date: null, habit_tiny: '', habit_anchor: '', habit_graduated_at: null, habit_color: '', habit_icon: '', cover: '', habit_target: 0, habit_period: '', habit_amount: 0, habit_step: 1, habit_unit: '', habit_measure: false, habit_activity: false, habit_one_off: false, tracker_section_id: null, plan_goal_id: null, plan_goal_ids: [], habit_value: null, habit_times: [], habit_ask: false, tiny: false, reopen_subtasks: false, completed_by: null, created_by: null, origin: null, location: null, sample: false, workspace_id: null, billable: false, billing_text: '', request_status: '', requester: null, fields: {}, appends: {},
   } satisfies Omit<Task, 'id' | '_clock'>,
   section: {
     name: '', project_id: '', position: 0, created_at: 0, deleted_at: null, color: null, icon: null, flow_mode: '', aisle: null, archived_at: null,
@@ -2297,7 +2306,7 @@ export const OP_DEFAULTS = {
     name: '', color: '#64748b', position: 0, icon: null, created_at: 0, deleted_at: null, workspace_id: null, group_by: '', sort_by: '', sort_dir: '', row_layout: '', hidden_props: [], undated: '', completed: '', manual_order: [],
   } satisfies Omit<Label, 'id' | '_clock'>,
   view: {
-    name: '', query: '', kind: 'list', group_by: 'project', sort_by: 'due', sort_dir: 'asc', pinned: false, position: 0, color: '#64748b', panels: [], on_drop: null, layout: 'list', show_completed: false, hidden_props: [], undated: '', row_layout: '', card_notes: false, subtasks: '', created_at: 0, deleted_at: null, workspace_id: null, icon: null, manual_order: [],
+    name: '', query: '', kind: 'list', group_by: 'project', sort_by: 'due', sort_dir: 'asc', pinned: false, position: 0, color: '#64748b', panels: [], cards: [], on_drop: null, layout: 'list', show_completed: false, hidden_props: [], undated: '', row_layout: '', card_notes: false, subtasks: '', created_at: 0, deleted_at: null, workspace_id: null, icon: null, manual_order: [],
   } satisfies Omit<View, 'id' | '_clock'>,
   reminder: {
     task_id: '', kind: 'relative', offset_minutes: null, fire_at: null, delivered_at: null, dismissed_at: null, created_at: 0, deleted_at: null, radius_m: null, urgent: false, repeat_minutes: null,
@@ -2339,7 +2348,7 @@ export const OP_DEFAULTS = {
     title: '', start_date: null, target_date: null, parent_id: null, counts_towards_parent: false, success_percent: null, weight: 1, pinned_to_today: false, color: '', icon: null, metric_kind: '', metric_start: null, metric_target: null, metric_unit: '', metric_direction: '', metric_window_weeks: 0, metric_source: '', metric_habit_id: null, metric_group: '', metric_combine: '', metric_fill: null, metric_measure_id: null, description: '', notes_doc: '', done_at: 0, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<Goal, 'id' | '_clock'>,
   goal_link: {
-    goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
+    contributes: true, goal_id: '', target_kind: '', target_id: '', weight: 1, position: 0, created_at: 0, deleted_at: null,
   } satisfies Omit<GoalLink, 'id' | '_clock'>,
   goal_metric_entry: {
     goal_id: '', date: null, value: 0, note: '', measure_id: null, mode: '', stat_id: null, position: 0, created_at: 0, deleted_at: null,
@@ -2348,7 +2357,7 @@ export const OP_DEFAULTS = {
     title: '', labels: [], unit: '', icon: null, direction: 'up', kind: 'read', format: 'number', places: 1, auto_source: '', auto_scope_kind: '', auto_scope_id: null, auto_target_id: null, auto_match: '', position: 0, tracker_section_id: null, created_at: 0, deleted_at: null,
   } satisfies Omit<Measure, 'id' | '_clock'>,
   effect: {
-    source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
+    activity_link: '', source_kind: 'activity', source_id: '', target_kind: '', target_id: '', amount: 0, position: 0, created_at: 0, deleted_at: null, trigger: '', threshold: 0, cap: null, holds: false, weight: 0, preset: null,
   } satisfies Omit<Effect, 'id' | '_clock'>,
   stat: {
     title: '', icon: null, color: null, kind: 'effort', baseline: 50, lasts: 'weeks', band_bad: 20, band_ok: 40, band_good: 60, band_excellent: 80, position: 0, created_at: 0, deleted_at: null, measure_id: null, activity_id: null, confirmation_habit_id: null, window_days: 14, rate_period: 'day', read: 'estimate', fade: 'normal', floor: null, zero: null, hundred: null,
@@ -2384,7 +2393,7 @@ export const OP_DEFAULTS = {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
   habit_tally: {
-    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null,
+    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null, log_origin: '', log_revision: 0,
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
     series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,

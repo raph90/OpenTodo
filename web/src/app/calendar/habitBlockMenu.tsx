@@ -12,6 +12,7 @@ import type { HabitPlacement } from '../../lib/calendarDays'
 import { useMembershipMap, useSeriesRecords, useTask } from '../../lib/localData'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { instanceId } from '../../lib/habitInstances'
+import { isAvoidHabit } from '../../lib/habits'
 import { hasInstances, normaliseTimes } from '../../lib/habitTimes'
 import { addInstanceToSlot, slotName, takeInstanceOutOfSlot, useSlots } from '../../lib/slots'
 import type { Task } from '../../lib/types'
@@ -71,7 +72,7 @@ export default function HabitBlockMenu({ task, placement, instance, at, x, y, on
   // The block of a later day (habit-skip-ahead): only Skip this day and Mark as failed, on that day's occurrence, never today.
   const day = placement?.date ?? task.due?.date
   const ahead = !instance && !note && !onTaskMenu && !!day && day > today
-  const checks: ActionItem[] = !canAct ? [] : ahead
+  const checks: ActionItem[] = !canAct || (ahead && isAvoidHabit(task)) ? [] : ahead
     ? [{ kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => act(actOnProjection(task.id, day, { kind: 'skip' })) },
       { kind: 'action', id: 'failed', label: t('Mark as failed'), icon: 'x', onSelect: () => act(actOnProjection(task.id, day, { kind: 'skip', failed: true })) }]
     : instance ? instanceItems(task, instance) : checkInItems(task, state, today, { instances: next })

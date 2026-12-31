@@ -6,12 +6,13 @@
 import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, isAvoidHabit, isOpenHabit, isGraduated, pieceFor, scheduled, type HabitMode } from './habits'
+import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, historyRoot, isAvoidHabit, isOpenHabit, isGraduated, pieceFor, scheduled, type HabitMode } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
 import { occurrenceId, pieceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { canEditTask, membershipMap } from './sharing'
 import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
 import { getDeviceId, planTask, type Change } from './ops'
@@ -27,7 +28,7 @@ import { atDue, habitExtraReminderId, habitReminderId, MAX_REMIND_ALSO, minutesO
 
 export type { DayChoice } from './habitLog'
 import type { DayChoice } from './habitLog'
-import { planLog, planPastDay, planSetDay, planUncheck, scheduledToday } from './habitLog'
+import { dayChoiceFor, planLog, planPastDay, planSetDay, planUncheck, scheduledToday } from './habitLog'
 import { relativeFireAt } from './reminderTime'
 import { dayInstances, instanceId, planInstance } from './habitInstances'
 import { habitTimesOf, hasInstances, instanceReminderId, normaliseTimes, planMovedReminder, planTimesReminders, remindBeforeOf, type RemindBefore } from './habitTimes'
@@ -97,6 +98,7 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
 
 /** What the New habit form fills in (D9: title, how often, tiny version, anchor, part of the day). */
 export interface HabitInput {
+  historyStart?: string | null
   activityLinks?: ActivityEdit[]
   measureLinks?: MeasureLinkEdit[]
   title: string
@@ -268,6 +270,7 @@ export function habitRuleProblem(rule: string): 'invalid' | 'after-completion' |
 function habitPatch(input: HabitInput): Record<string, unknown> {
   const avoid = input.mode === 'avoid'
   return {
+    ...(input.historyStart !== undefined ? { habit_start_date: input.historyStart } : {}),
     habit: true, habit_tiny: avoid ? '' : input.tiny.trim(), habit_anchor: input.anchor.trim(),
     evening: input.part === 'evening', day_part: input.part === 'morning' || input.part === 'afternoon' ? input.part : null,
     ...(input.mode !== undefined ? { habit_mode: input.mode } : {}),
@@ -429,7 +432,7 @@ async function changeAmountNow(seriesId: string, how: AmountChange, opts: Amount
   if (!series) return null
   const today = opts.today ?? logicalToday()
   const rows = await lineageRows(seriesId)
-  const ids = lineageOf(series, rows).map((p) => p.task.id)
+  const ids = lineageOf(series, rows, true).map((p) => p.task.id)
   const tallies = await db.habitTallies.where('series_id').anyOf(ids).toArray()
   const now = opts.now ?? Date.now()
   const date = opts.date ?? today
@@ -452,6 +455,9 @@ export function setPastDay(seriesId: string, date: string, choice: DayChoice, no
 async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, now: number, today: string) {
   const series = await db.tasks.get(seriesId)
   if (!series) return null
+  const outcome = dayChoiceFor(series, choice)
+  if (!outcome) return null
+  choice = outcome
   const rows = await lineageRows(seriesId)
   const piece = pieceFor(series, rows, date)
   const recordId = occurrenceId(piece.id, date)
@@ -460,7 +466,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const displayDate = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
   const instances = await dayInstanceChanges(series, displayDate, choice, now)
   // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
-  const ids = lineageOf(series, rows).map((p) => p.task.id)
+  const ids = lineageOf(series, rows, true).map((p) => p.task.id)
   const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
   const checkDate = habitCheckDay(series, today, rows)
   // The overdue occurrence's own day moves the habit on (overdue-habit-past-days), judged by the calendar day;
@@ -472,7 +478,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const kept = date === checkDate && (choice === 'done' || choice === 'tiny')
   const also = kept ? scheduledToday(rows, today, recordId, now) : []
   const label = choice === 'clear'
-    ? (isAvoidHabit(series) ? t('Slip cleared') : t('Day cleared'))
+    ? (isAvoidHabit(series) && (record?.failed || record?.slipped) ? t('Slip cleared') : t('Day cleared'))
     : choice === 'slipped'
       ? t('Slip logged')
       : t('Day changed')
@@ -511,7 +517,7 @@ export async function dayChoiceExtras(seriesId: string, date: string, choice: Da
   const shown = habitViewDate(piece, date, undefined, record?.due ?? piece.due)
   const instances = await dayInstanceChanges(series, shown, choice, now)
   if (choice !== 'clear' || habitGoal(series) <= 0) return instances
-  const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))
+  const ids = new Set(lineageOf(series, rows, true).map((p) => p.task.id))
   const tallies = (await db.habitTallies.where('series_id').anyOf([...ids]).toArray()).filter((x) => x.date === date && !x.deleted_at && x.count > 0)
   return [...instances, ...tallies.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } }))]
 }
@@ -567,7 +573,7 @@ export async function setDayNote(recordId: string, text: string) {
  */
 export async function setDayValue(recordId: string, value: number | null, note?: string) {
   const record = await db.tasks.get(recordId)
-  if (!record || record.deleted_at || !record.completed_at || record.skipped) return null
+  if (!record || record.deleted_at || !record.completed_at || record.skipped || record.slipped || record.failed) return null
   const patch: Partial<Task> = {}
   if (value !== (record.habit_value ?? null)) patch.habit_value = value
   const text = note?.trim()
@@ -594,7 +600,7 @@ export async function resume(seriesId: string, now = Date.now(), today = logical
 
 /** Create a habit from the form (D9): one task, one batch, one Undo. */
 export async function createHabit(input: HabitInput) {
-  if (habitRuleProblem(input.rule)) return null
+  if (habitRuleProblem(input.rule) || (input.historyStart && input.historyStart > logicalToday())) return null
   const planned = await planTask({ title: input.title, recurrence: input.rule, project_id: input.projectId ?? null })
   const patch: Record<string, unknown> = { ...planned.change.patch, ...habitPatch(input) }
   const extra: Change[] = []
@@ -616,11 +622,22 @@ export async function createHabit(input: HabitInput) {
 /** Make an existing task a habit (D9), or save an edited habit (habits-polish D4), with an Undo offer. */
 export async function makeHabit(taskId: string, input: HabitInput, today = logicalToday()) {
   const task = await db.tasks.get(taskId)
+  if (!task || (input.historyStart && input.historyStart > today)) return null
+  const history: Change[] = []
+  if (task.split_from && input.historyStart !== undefined) {
+    const root = historyRoot(task, await lineageRows(taskId))
+    const memberships = await membershipMap()
+    if (!root || !canEditTask(root, memberships) || !canEditTask(task, memberships)) {
+      throw new Error(t('Cannot edit the original habit.'))
+    }
+    history.push({ entity: 'task', entityId: root.id, patch: { habit_start_date: input.historyStart } })
+    input = { ...input, historyStart: undefined }
+  }
   const reminders = input.remindAt !== undefined || input.remindAlso !== undefined || input.times !== undefined ? await db.reminders.where('task_id').equals(taskId).toArray() : []
   // Today's instance records, whose moved one-off reminders the Times follow (habit-times D5).
   const records = input.times !== undefined ? await db.habitInstances.where('series_id').equals(taskId).toArray() : []
-  const changes = task ? planMakeHabit(task, input, today, reminders, Date.now(), records) : null
-  return changes ? apply([...changes, ...activityEdits(taskId, input.activityLinks), ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task?.habit ? t('Habit saved') : t('Habit created')) : null
+  const changes = planMakeHabit(task, input, today, reminders, Date.now(), records)
+  return changes ? apply([...changes, ...history, ...activityEdits(taskId, input.activityLinks), ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task.habit ? t('Habit saved') : t('Habit created')) : null
 }
 
 /** Take back today's check-in (habits-complete D4) with an Undo offer. */
@@ -666,8 +683,8 @@ export async function skipToday(seriesId: string, opts: { now?: number; today?: 
   const quiet = day ? movedQuiet(day.records, day.reminders, opts.now ?? Date.now()) : []
   if (series && isAvoidHabit(series)) {
     const today = opts.today ?? logicalToday()
-    const changes = planPastDay(series, await lineageRows(seriesId), today, 'skipped', opts.now ?? Date.now(), today)
-    return changes ? apply(changes, t('Day skipped')) : null
+    const key = habitCheckDay(series, today, await lineageRows(seriesId))
+    return key ? setPastDay(seriesId, key, opts.failed ? 'slipped' : 'skipped', opts.now, today) : null
   }
   return actOnOccurrenceUndoable(seriesId, null, { kind: 'skip', failed: opts.failed }, quiet.length ? { ...opts, also: async () => quiet } : opts)
 }

@@ -732,6 +732,8 @@ An `agent` token may write through REST on this fixed list of routes only, and o
 | `POST /api/v1/activities/{id}/log`, `POST /api/v1/activities/log` | `name`, `amount`, `set_total`, `date`, `timezone`, as `log_activity` |
 | `PATCH /api/v1/time-entries/{id}` | `startedAt`, `endedAt`, `note`, only for entries the same token created (403 `not_permitted` otherwise) |
 
+When creating or editing a habit through Tasks, `habit_start_date` extends history to a calendar date through today. `null` clears the setting, not the records. Habit reads report the explicit date when set. Editing a later piece updates the original series without moving the next occurrence.
+
 These requests never reach the regular handlers: they are translated into calls of the same tool registry as the [MCP write tools](mcp.md#letting-an-assistant-make-changes) (one request is one write call) and applied in one batch through the operation log with device `agent:<token-id>`, so they show in history as "AI assistant (*token name*)", are recorded as `agent.write` in the audit log, share the token's limits with MCP (30 write calls a minute, 1,000 changed items a day; beyond that 429 `rate_limited` with `Retry-After`), and follow the same rules for end-to-end encrypted accounts. Responses have the usual REST shapes.
 
 Refusals:
@@ -1157,7 +1159,8 @@ A saved view is a named filter query with presentation options (OpenSpec `custom
 | Field | Type | Notes |
 | --- | --- | --- |
 | `name` | string | required on create, must not be blank |
-| `query` | string | required on create for list views; must parse under the grammar in [`docs/filters.md`](filters.md), at most 4,096 characters and 64 levels of `(` and `!`; otherwise 400 with the parser's message (`view.query: Unknown term "urgent" at position 6`); may be empty for dashboards |
+| `query` | string | required for list views without cards; must parse under the grammar in [`docs/filters.md`](filters.md), at most 4,096 characters and 64 levels of `(` and `!`; otherwise 400 with the parser's message (`view.query: Unknown term "urgent" at position 6`); may be empty for dashboards or lists with cards. A list without a query returns empty `tasks` and `warnings`. |
+| `cards` | string[] | up to 100 ordered references, replaced together. Use `card-id:action:kind:target-id` with a unique card id. Use `open` or `log` for `activity`, `open` or `check` for `habit`. On a dashboard, `panel:log:activity:target-id` changes an existing activity panel instead of adding a card. |
 | `kind` | `"list"` or `"dashboard"` | default `list`; cannot be changed after creation |
 | `group_by` | `"project"`, `"due"`, `"deadline"`, `"priority"`, `"label"`, `"assignee"`, `"workspace"` or `"none"` | default `project` |
 | `sort_by` | `due`, `priority`, `position`, `created`, `deadline`, `title`, `urgency` or `field:<definition-id>` (canonical UUID) | default `due` (undated tasks last; tasks without a deadline last under `deadline`); `urgency` orders by the [urgency score](urgency-order.md), computed on each device and never stored |
@@ -3035,6 +3038,8 @@ curl -sSN "$OT/api/v1/sync/events?device=my-script" -H "Authorization: Bearer $T
 `device` is required (400 `bad_request` without it) and names the subscriber; operations pushed by that same device id through `POST /sync` do not wake it. Each `ops` event carries only the user's latest cursor; fetch the changes with a sync exchange or the REST reads.
 
 ## Behaviour notes
+
+Personal `goal_link` rows with `target_kind: "goal"` put `target_id` under `goal_id`. Each pair has its own `weight` and `contributes` (default `true`). A false value keeps the placement without adding to progress. The older `subgoal` kind only sets a weight for an existing `parent_id`.
 
 - Every write through this API is recorded in the operation log with server time. Connected devices are woken over the event stream and sync within a second or two; devices without a live stream pick the change up on their next poll (within 30 s), or immediately when they next edit or regain focus.
 - Writes to unknown fields or with wrong types are rejected as a whole; nothing is partially applied.

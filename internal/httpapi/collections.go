@@ -161,10 +161,8 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if _, has := body["created_at"]; !has {
 		body["created_at"] = json.RawMessage(fmt.Sprint(now))
 	}
-	if entity == "task" {
-		if _, has := body["priority"]; !has {
-			body["priority"] = json.RawMessage("4")
-		}
+	if _, has := body["priority"]; entity == "task" && !has {
+		body["priority"] = json.RawMessage("4")
 	}
 	applyCreateDefaults(entity, body, now, keyed, id)
 	reachDefaults(r.Context(), entity, body)
@@ -194,6 +192,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		canonicalizeRecurrence(body, nil)
+		if _, ok := s.habitHistoryOps(w, r, body, nil, now); !ok {
+			return
+		}
 		pairDayPart(body)
 		// Custom field values become fields.<id> keys before an idempotent
 		// replay compares the planned ops (custom-fields D3).
@@ -614,6 +615,11 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		history, ok := s.habitHistoryOps(w, r, body, existing, ts)
+		if !ok {
+			return
+		}
+		extra = append(extra, history...)
 		rops, err := s.patchReminderOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing, body, ts, withDefault)
 		if err != nil {
 			s.internal(w, err)

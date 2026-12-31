@@ -179,6 +179,15 @@ it('edits the displayed relationship even when sync reparents the child before s
   await r.unmount()
 })
 
+async function chooseParent(title: string) {
+  const trigger = document.querySelector('[data-goal-form] [data-combobox] button')
+  if (trigger) await click(trigger)
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="Parent goal"]')!
+  await act(async () => input.focus())
+  await type(input, title)
+  await key(input, 'Enter')
+}
+
 it('edits the selected relationship without carrying its weight to a new parent', async () => {
   const goal = (title: string, parent_id?: string) => createGoal({ title, parent_id, counts_towards_parent: !!parent_id, start_date: null, target_date: null })
   const a = await goal('Parent A'), b = await goal('Parent B'), child = await goal('Child', a)
@@ -189,13 +198,73 @@ it('edits the selected relationship without carrying its weight to a new parent'
   const form = document.querySelector('[data-goal-form]')!
   const weight = form.querySelector<HTMLInputElement>('[data-goal-weight]')!
   expect(weight.value).toBe('4')
-  const select = [...form.querySelectorAll('select')].find((field) => field.value === a)!
-  await act(async () => { select.value = b; select.dispatchEvent(new Event('change', { bubbles: true })) })
-  expect(weight.value).toBe('1')
-  await type(weight, '2')
+  await click(form.querySelector('[aria-label="Remove Parent A"]')!)
+  await chooseParent('Parent B')
+  const next = form.querySelector<HTMLInputElement>('[aria-label="Weight for Parent B"]')!
+  expect(next.value).toBe('1')
+  await type(next, '2')
   await click(form.querySelector('[data-goal-save]')!)
-  await waitFor(async () => (await db.goals.get(child))?.parent_id === b, 'reparented')
+  await waitFor(async () => (await db.goals.get(child))?.parent_id === null, 'old parent removed')
   expect(await db.goalLinks.get(link)).toMatchObject({ weight: 4 })
-  expect((await db.goalLinks.toArray()).find((l) => l.goal_id === b)).toMatchObject({ target_id: child, weight: 2 })
+  expect((await db.goalLinks.toArray()).find((l) => l.goal_id === b)).toMatchObject({ target_kind: 'goal', target_id: child, weight: 2, deleted_at: null })
+  await page.unmount()
+})
+
+it('adds a parent by keyboard, cancels without writing and saves only the changed settings', async () => {
+  const goal = (title: string) => createGoal({ title, start_date: null, target_date: null })
+  const a = await goal('Fitness'), b = await goal('Race'), child = await goal('Run')
+  const first = await setGoalLink(a, 'goal', child, 4)
+  const close = vi.fn()
+  const form = async () => render(<GoalForm goal={await db.goals.get(child)} goals={await db.goals.toArray()} links={await db.goalLinks.toArray()} today="2026-02-01" onClose={close} />)
+  const cancelled = await form()
+  await chooseParent('Race')
+  const field = (name: string) => document.querySelector<HTMLInputElement>(`[aria-label="Weight for ${name}"]`)!
+  expect(field('Race').value).toBe('1')
+  expect(field('Fitness').value).toBe('4')
+  await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+  expect(await db.goalLinks.count()).toBe(1)
+  await cancelled.unmount()
+  const saved = await form()
+  await chooseParent('Race')
+  await type(field('Race'), '3')
+  await click(document.querySelector('[aria-label="Counts towards Fitness"]')!)
+  await setGoalLink(a, 'goal', child, 6)
+  await click(document.querySelector('[data-goal-save]')!)
+  await waitFor(() => close.mock.calls.length === 2, 'saved')
+  expect(await db.goalLinks.get(first)).toMatchObject({ weight: 6, contributes: false })
+  expect((await db.goalLinks.toArray()).find((l) => l.goal_id === b)).toMatchObject({ weight: 3, contributes: true })
+  await saved.unmount()
+})
+
+it('links a goal from Breakdown, excludes ancestors and unlinks only this pair', async () => {
+  const goal = (title: string, parent_id?: string) => createGoal({ title, parent_id, start_date: null, target_date: null })
+  const top = await goal('Health'), a = await goal('Fitness', top), b = await goal('Race'), child = await goal('Run')
+  const first = await setGoalLink(b, 'goal', child, 4)
+  const page = await render(<GoalPage id={a} />)
+  const section = () => document.querySelector('section[aria-label="Breakdown"]')!
+  await waitFor(() => !!section(), 'Breakdown')
+  const button = (name: string) => [...section().querySelectorAll('button')].find((b) => b.textContent === name)!
+  await click(button('Link…'))
+  const choose = async (label: string, value: string) => {
+    const select = section().querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!
+    await act(async () => { select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })) })
+  }
+  await choose('Link type', 'goal')
+  const targets = () => [...section().querySelectorAll<HTMLOptionElement>('select[aria-label="Target"] option')].map((o) => o.value)
+  expect(targets()).toContain(child)
+  expect(targets()).not.toContain(a)
+  expect(targets()).not.toContain(top)
+  await choose('Target', child)
+  await type(section().querySelector<HTMLInputElement>('[aria-label="Weight"]')!, '2')
+  await click(button('Link'))
+  const weight = () => section().querySelector<HTMLInputElement>('[aria-label="Weight for Run"]')
+  await waitFor(() => weight()?.value === '2', 'linked')
+  await type(weight()!, '5')
+  await click(button('Save weight'))
+  await waitFor(async () => (await db.goalLinks.toArray()).some((l) => l.goal_id === a && l.weight === 5), 'updated')
+  await click(button('Remove'))
+  await waitFor(() => !weight(), 'unlinked')
+  expect(await db.goalLinks.get(first)).toMatchObject({ weight: 4, deleted_at: null })
+  expect((await db.goals.get(child))?.deleted_at).toBeNull()
   await page.unmount()
 })

@@ -136,7 +136,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 			case d.State == habits.Done || d.State == habits.Tiny:
 				kept++
 				due++
-			case d.State == habits.Failed:
+			case d.State == habits.Failed || d.State == habits.Slipped:
 				due++
 			case (d.State == habits.Partial || d.State == habits.Missed) && d.Date != today:
 				due++
@@ -151,7 +151,7 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 		sum := 0.0
 		// Every piece of the lineage: a resumed habit keeps its amounts, as the web's habitValues does.
 		ids := map[string]bool{}
-		for _, p := range opsync.Lineage(id, series, rows) {
+		for _, p := range opsync.HabitLineage(id, series, rows) {
 			ids[p.ID] = true
 		}
 		for d, v := range habits.AmountsOf(ids, opts.Tallies) {
@@ -164,9 +164,9 @@ func numberOn(ref HabitRef, series opsync.Entity, rows []opsync.Entity, date, to
 		// As the web's dayValuesOf: kept records of any lineage piece, then a finite
 		// piece's final day stored on the piece itself; a skipped or unchecked day's
 		// old value no longer counts.
-		pieces := opsync.Lineage(id, series, rows)
+		pieces := opsync.HabitLineage(id, series, rows)
 		for _, t := range rows {
-			if t.Deleted() || opsync.RecordDate(t) != date || t.Number("completed_at") == 0 || t.Bool("skipped") {
+			if t.Deleted() || opsync.RecordDate(t) != date || t.Number("completed_at") == 0 || t.Bool("skipped") || t.Bool("failed") || t.Bool("slipped") {
 				continue
 			}
 			for _, p := range pieces {
@@ -199,7 +199,11 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 		}
 	}
 	ids := map[string]bool{}
-	for _, p := range opsync.Lineage(ref.SeriesID, series, tasks) {
+	pieces := opsync.HabitLineage(ref.SeriesID, series, tasks)
+	if ref.Number != "value" && ref.Number != "amount" {
+		see(pieces[0].Row.String("habit_start_date"))
+	}
+	for _, p := range pieces {
 		ids[p.ID] = true
 		for _, t := range tasks {
 			if !t.Deleted() && opsync.IsRecordOf(p.ID, t) {
@@ -241,6 +245,16 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 				break
 			}
 		}
+	}
+	if pieces[0].Row.String("habit_start_date") != "" && (ref.Number == "streak" || ref.Number == "strength") {
+		habits.EachProgress(ref.SeriesID, series, tasks, opts, start, today, ref.Number == "strength", func(date string, streak, strength int) {
+			value := streak
+			if ref.Number == "strength" {
+				value = strength
+			}
+			out = append(out, Reading{ID: ref.String() + ":" + date, Date: date, Value: float64(value)})
+		})
+		start = today
 	}
 	for d := start; d <= today; d = habits.AddDays(d, 1) {
 		var v float64

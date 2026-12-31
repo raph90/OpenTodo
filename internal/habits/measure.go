@@ -50,7 +50,7 @@ func PlanValue(id string, row opsync.Entity, tasks []opsync.Entity, date, state,
 	v := opsync.JSONOf(value)
 	rid := opsync.OccurrenceID(PieceFor(id, row, tasks, date), date)
 	for _, t := range tasks {
-		if t.String("id") != rid || t.Deleted() || t.Number("completed_at") == 0 || t.Bool("skipped") {
+		if t.String("id") != rid || t.Deleted() || t.Number("completed_at") == 0 || t.Bool("skipped") || t.Bool("slipped") || t.Bool("failed") {
 			continue
 		}
 		patch := map[string]json.RawMessage{"habit_value": v}

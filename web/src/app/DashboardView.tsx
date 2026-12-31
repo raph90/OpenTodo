@@ -15,7 +15,8 @@ import { useLiveSections } from '../lib/localData'
 import { completeWithUndo } from './undoable'
 import { describeRule, type RuleNames } from '../lib/rules'
 import type { Label, Project, Task, View } from '../lib/types'
-import { MAX_PANELS, addPanel, dashboardPanels, evaluateViews, isDashboard, movePanel, removePanel, type PanelState } from '../lib/views'
+import { MAX_PANELS, addPanel, dashboardPanels, evaluateViews, isDashboard, movePanel, removePanel, updateView, type PanelState } from '../lib/views'
+import { ActivityCard, ViewCards } from './views/ViewCards'
 import { RuleEditor } from './RuleEditor'
 import { useBoardDrop } from './useBoardDrop'
 import { setPanelTaskId, usePanelTaskId } from './panel'
@@ -63,6 +64,8 @@ function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: Vie
   }), [panels, held])
 
   const [editing, setEditing] = useState(false)
+  const cards = dashboard.cards ?? []
+  const changeCards = (cards: string[]) => run(() => updateView(dashboard.id, { cards }))
   const [ruleFor, setRuleFor] = useState<View | null>(null)
   const { error, run: attempt } = useAction({ describe: messageOf, concurrent: true })
   const [focusIdx, setFocusIdx] = useState<number | null>(null)
@@ -113,6 +116,7 @@ function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: Vie
   useShortcutScope('view', {
     'dashboard.panels': (e) => {
       const { inGrid, onPage } = grid()
+      if (isActivationTarget(e.target) || (onPage && cards.length) || (focusIdx !== null && cards.includes(`panel:log:${panels[focusIdx]?.id}`))) return false
       if (openId || !(inGrid || onPage) || panels.length === 0) return false
       const cur = focusIdx ?? (e.shiftKey ? panels.length : -1)
       focusPanel((cur + (e.shiftKey ? panels.length - 1 : 1)) % panels.length)
@@ -126,7 +130,11 @@ function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: Vie
       if (!f || isActivationTarget(e.target)) return false
       if (f.cur >= 0 && f.tasks[f.cur]) setOpenId(f.tasks[f.cur].id)
       else if (f.panel?.kind === 'view') navigate({ view: 'view', id: f.panel.id })
-      else if (f.panel?.kind === 'item') { const item = byRef.get(f.panel.id); if (item) navigate(item.route) }
+      else if (f.panel?.kind === 'item') {
+        const item = byRef.get(f.panel.id)
+        if (item && cards.includes(`panel:log:${f.panel.id}`)) gridRef.current?.querySelector<HTMLButtonElement>(`[data-panel-index="${f.at}"] button`)?.click()
+        else if (item) navigate(item.route)
+      }
     },
     'dashboard.open-view': () => { const f = focused(); if (f?.panel?.kind !== 'view') return false; navigate({ view: 'view', id: f.panel.id }) },
     'dashboard.complete': () => { const f = focused(); if (!f || f.cur < 0 || !f.tasks[f.cur]) return false; act(completeWithUndo(f.tasks[f.cur].id, !f.tasks[f.cur].completed_at)) },
@@ -166,23 +174,29 @@ function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: Vie
           </> : undefined}
           menu={<ViewMenu view={dashboard} first={[{ kind: 'check', id: 'arrange', label: t('Arrange'), icon: 'chevrons-up-down', checked: editing, onSelect: () => setEditing((x) => !x) }]} />} />
         {error && <ErrorText className="mb-3">{error}</ErrorText>}
+        <ViewCards today={ctx.today} cards={cards} editing={editing} onChange={changeCards} />
         {editing && (
           <ol className="mb-4 space-y-1 rounded-control border border-default p-2 text-body" aria-label={t('Arrange panels')}>
             {dashboard.panels.map((id, i) => (
-              <li key={id} className="flex items-center gap-2">
+              <li key={id} className="flex flex-wrap items-center gap-2">
                 <span className="w-5 text-end text-meta text-faint">{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{nameOf(id)}</span>
+                {byRef.get(id)?.activity && <select aria-label={t('Action for {name}', { name: nameOf(id) })} className="ui-input w-auto text-meta"
+                  value={cards.includes(`panel:log:${id}`) ? 'log' : 'open'}
+                  onChange={(e) => changeCards(e.target.value === 'log' ? [...cards, `panel:log:${id}`] : cards.filter((ref) => ref !== `panel:log:${id}`))}>
+                  <option value="open">{t('Open details')}</option><option value="log">{t('Log activity')}</option>
+                </select>}
                 <ArrangeRule view={views.find((v) => v.id === id && !v.deleted_at && !isDashboard(v))} names={names} onEdit={setRuleFor} />
                 <Button variant="ghost" size="sm" className="px-2 py-0.5 text-meta" disabled={i === 0} aria-label={t('Move {nameOf} earlier', { nameOf: nameOf(id) })} onClick={() => run(() => movePanel(dashboard.id, id, -1))}><Icon name="arrow-up" /></Button>
                 <Button variant="ghost" size="sm" className="px-2 py-0.5 text-meta" disabled={i === dashboard.panels.length - 1} aria-label={t('Move {nameOf} later', { nameOf: nameOf(id) })} onClick={() => run(() => movePanel(dashboard.id, id, 1))}><Icon name="arrow-down" /></Button>
                 <Button variant="danger" size="sm" className="px-2 py-0.5 text-meta" aria-label={t('Remove {nameOf} from the dashboard', { nameOf: nameOf(id) })} onClick={() => run(() => removePanel(dashboard.id, id))}>{t('Remove')}</Button>
               </li>
             ))}
-            {dashboard.panels.length === 0 && <li className="text-meta text-faint">{t('No panels yet.')}</li>}
+            {dashboard.panels.length === 0 && !cards.length && <li className="text-meta text-faint">{t('No panels yet.')}</li>}
           </ol>
         )}
         {ruleFor && <RuleEditor view={ruleFor} labels={labels} projects={projects} sections={sections} onClose={() => setRuleFor(null)} />}
-        {panels.length === 0 ? (
+        {panels.length === 0 ? !cards.length && (
           <p className="rounded-control border border-dashed border-input p-6 text-center text-body text-muted">
             {items.length > 0 ? t('Add up to six items with “Add panel”.') : t('Add up to six views with “Add panel”.')}
           </p>
@@ -190,6 +204,7 @@ function DashboardBoard({ dashboard, data, items }: { dashboard: View; data: Vie
           <div ref={gridRef} className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {panels.map((p, i) => (
               <Panel key={p.id} index={i} panel={p} item={byRef.get(p.id)} blocked={blocked} folded={isFolded(p)} onFold={(on) => fold(p, on)} selectedId={selected?.panel === i ? selected.id : null}
+                logDay={cards.includes(`panel:log:${p.id}`) ? ctx.today : undefined}
                 tasks={lists[i]} held={held.get(p.id) ?? null} names={names} projectMap={projectMap} labelMap={labelMap}
                 onDragTask={(task, e) => beginDrag(e, {
                   label: task.title,
@@ -219,8 +234,9 @@ function ArrangeRule({ view, names, onEdit }: { view: View | undefined; names: R
   )
 }
 
-function Panel({ index, panel, item, selectedId, tasks, held, names, projectMap, labelMap, blocked, onFocus, onBlur, onOpenTask, onRemove, onDragTask, folded = false, onFold }: {
+function Panel({ index, panel, item, logDay, selectedId, tasks, held, names, projectMap, labelMap, blocked, onFocus, onBlur, onOpenTask, onRemove, onDragTask, folded = false, onFold }: {
   item?: DashboardItem
+  logDay?: string
   blocked: Map<string, number>
   /** Folded on this device (board-polish): only the header shows, and it unfolds the panel. */
   folded?: boolean
@@ -243,10 +259,10 @@ function Panel({ index, panel, item, selectedId, tasks, held, names, projectMap,
   const ring = 'rounded-card border border-default p-3 outline-none focus-within:ring-2 focus-within:ring-focus/60'
   if (panel.kind === 'item' && item) {
     return <section data-panel-index={index} tabIndex={0} aria-label={item.name} onFocus={onFocus} onBlur={onBlur} className={ring}>
-      <button type="button" className="block w-full text-start" onClick={() => navigate(item.route)}>
+      {item.activity && logDay ? <ActivityCard task={item.activity} today={logDay} reading={item.reading()} /> : <button type="button" className="block w-full text-start" onClick={() => navigate(item.route)}>
         <span className="block truncate text-body font-semibold">{item.name}</span>
         <span className="mt-2 flex items-center justify-between gap-2 text-body tabular-nums text-muted">{item.reading()}</span>
-      </button>
+      </button>}
     </section>
   }
   if (panel.kind !== 'view') {

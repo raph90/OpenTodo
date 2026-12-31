@@ -222,7 +222,7 @@ func dueOf(t opsync.Entity) string {
 }
 
 func completed(t opsync.Entity) bool {
-	return !opsync.IsNull(t["completed_at"]) && !t.Bool("skipped")
+	return !opsync.IsNull(t["completed_at"]) && !t.Bool("skipped") && !t.Bool("failed") && !t.Bool("slipped")
 }
 
 func isRecord(t opsync.Entity) bool {
@@ -271,6 +271,11 @@ type tally struct{ points, count float64 }
 // Points are each day's points of a stat from from to today: every effect's
 // count and points on each day, after its daily cap, in effect order.
 func Points(statID string, effects []opsync.Entity, d Data, from, today string) map[string][]Part {
+	d.Tallies = habits.EffectiveTallies(d.Tasks, effects, d.Tallies)
+	return points(statID, effects, d, from, today)
+}
+
+func points(statID string, effects []opsync.Entity, d Data, from, today string) map[string][]Part {
 	out := map[string][]Part{}
 	if from > today {
 		return out
@@ -426,7 +431,7 @@ func habitPoints(series opsync.Entity, src, trigger string, amount float64, hold
 		}
 		switch {
 		case trigger == "missed":
-			if c.State == habits.Failed || (c.State == habits.Missed && c.Date < today) {
+			if c.State == habits.Failed || c.State == habits.Slipped || (c.State == habits.Missed && c.Date < today) {
 				bump(c.Date, amount, 1)
 			}
 		case trigger == "tiny":

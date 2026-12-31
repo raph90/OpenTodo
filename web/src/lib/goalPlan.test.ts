@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { checkInMark, goalPlan, planGoals, planMonths, planScore, planStatus, planTasks, withGoal, withoutGoal, type PlanContext, type PlanWeek } from './goalPlan'
+import { checkInMark, goalPlan, planGoals, planMonths, planPeriod, planScore, planStatus, planTasks, withGoal, withoutGoal, type PlanContext, type PlanWeek } from './goalPlan'
 import { occurrenceId } from './ids'
 import type { Task } from './types'
 import vectors from './goalPlan.vectors.json'
@@ -29,6 +29,19 @@ describe('planStatus (goalPlan.vectors.json)', () => {
 })
 
 describe('the plan', () => {
+  it('counts a shared descendant once per ancestor and once across the Plan tab', () => {
+    const parents = new Map([['run', ['race', 'fitness']], ['race', ['health']], ['fitness', ['health']]])
+    const item = task({ due: ctx.today, completed: ctx.today }, { plan_goal_id: 'run', plan_goal_ids: ['fitness'] })
+    const ids = ['health', 'race', 'fitness', 'run']
+    const view = planPeriod({ from: ctx.today, to: ctx.today }, ids, [item], { ...ctx, parents })
+    expect(view.goals.map((g) => [g.goalId, g.kept])).toEqual(ids.map((id) => [id, 1]))
+    expect(view.total).toBe(1)
+    expect(planTasks('health', [item], parents)).toEqual([item])
+    parents.set('run', ['fitness'])
+    expect(planTasks('race', [item], parents)).toEqual([])
+    expect(planGoals(item)).toEqual(['run', 'fitness'])
+  })
+
   it('scores kept over kept and missed, nothing while nothing counts', () => {
     expect(planScore(['kept', 'missed', 'pending', 'excluded', 'kept'])).toBe(67)
     expect(planScore(['pending'])).toBeNull()
@@ -95,6 +108,14 @@ describe('several goals (goal-plan-goals)', () => {
 describe('checkInMark (goal-plan-check-ins)', () => {
   const day = '2026-01-14'
   const rec = (extra: Partial<Task>) => task({ due: day, record: true, habit: true }, extra)
+  it('excuses an Avoid skip but not a failure with a compatibility skip flag', () => {
+    const avoid = { ...ctx, today: day, avoid: new Set(['gym']) }
+    const skip = rec({ completed_at: noon(day), skipped: true })
+    expect(planStatus(skip, avoid)).toBe('excluded')
+    expect(planStatus(rec({}), avoid)).toBe('kept')
+    expect(planStatus({ ...skip, failed: true }, avoid)).toBe('missed')
+    expect(checkInMark({ ...skip, failed: true }, avoid)).toBe('slipped')
+  })
   it('reads a habit check-in\'s day as its own screens do', () => {
     expect(checkInMark(rec({}), ctx)).toBe('open')
     expect(checkInMark(rec({ completed_at: noon(day) }), ctx)).toBe('done')

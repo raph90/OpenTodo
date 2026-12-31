@@ -3262,6 +3262,7 @@
         "visibility": "string"
       },
       "effects": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -3305,6 +3306,7 @@
         "weekdays": "weekdays"
       },
       "goal_links": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -3633,6 +3635,7 @@
         "habit_mode": "string",
         "habit_one_off": "bool",
         "habit_period": "string",
+        "habit_start_date": "date",
         "habit_step": "number",
         "habit_target": "number",
         "habit_times": "string_list",
@@ -3838,6 +3841,7 @@
       },
       "views": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -4174,6 +4178,7 @@
         "items[].habit_measure": "boolean?",
         "items[].habit_mode": "string?",
         "items[].habit_period": "string?",
+        "items[].habit_start_date": "string|null?",
         "items[].habit_step": "number?",
         "items[].habit_target": "integer?",
         "items[].habit_tiny": "string?",
@@ -4205,6 +4210,7 @@
     },
     "create_view": {
       "arguments": {
+        "cards": "array?",
         "client_request_id": "string?",
         "color": "string?",
         "group_by": "string?",
@@ -5170,6 +5176,7 @@
         "updates[].habit_measure": "boolean?",
         "updates[].habit_mode": "string?",
         "updates[].habit_period": "string?",
+        "updates[].habit_start_date": "string|null?",
         "updates[].habit_step": "number?",
         "updates[].habit_target": "integer?",
         "updates[].habit_tiny": "string?",
@@ -5208,6 +5215,7 @@
     },
     "update_view": {
       "arguments": {
+        "cards": "array?",
         "color": "string?",
         "group_by": "string?",
         "icon": "string|null?",
@@ -5272,6 +5280,7 @@
       "visibility": "string"
     },
     "effect": {
+      "activity_link": "string",
       "amount": "number",
       "cap": "nullable_number",
       "created_at": "number",
@@ -5360,6 +5369,7 @@
       "weight": "number"
     },
     "goal_link": {
+      "contributes": "bool",
       "created_at": "number",
       "deleted_at": "nullable_number",
       "goal_id": "string",
@@ -5397,6 +5407,8 @@
       "date": "date",
       "deleted_at": "nullable_number",
       "device": "string",
+      "log_origin": "string",
+      "log_revision": "number",
       "note": "string",
       "series_id": "id"
     },
@@ -5695,6 +5707,7 @@
       "habit_mode": "string",
       "habit_one_off": "bool",
       "habit_period": "string",
+      "habit_start_date": "date",
       "habit_step": "number",
       "habit_target": "number",
       "habit_times": "string_list",
@@ -5901,6 +5914,7 @@
     },
     "view": {
       "card_notes": "bool",
+      "cards": "string_list",
       "color": "string",
       "created_at": "number",
       "deleted_at": "nullable_number",
@@ -7184,6 +7198,7 @@
       "policy": "signed-in",
       "response": {
         "effects": "array",
+        "effects[].activity_link": "string",
         "effects[].amount": "number",
         "effects[].cap": "nullable_number",
         "effects[].created_at": "number",
@@ -7204,6 +7219,7 @@
     "GET /api/v1/effects/{id}": {
       "policy": "signed-in",
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -7397,6 +7413,7 @@
       "policy": "signed-in",
       "response": {
         "goal_links": "array",
+        "goal_links[].contributes": "bool",
         "goal_links[].created_at": "number",
         "goal_links[].deleted_at": "nullable_number",
         "goal_links[].goal_id": "string",
@@ -7410,6 +7427,7 @@
     "GET /api/v1/goal_links/{id}": {
       "policy": "signed-in",
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -9852,6 +9870,7 @@
         "tasks[].habit_mode": "string",
         "tasks[].habit_one_off": "bool",
         "tasks[].habit_period": "string",
+        "tasks[].habit_start_date": "date",
         "tasks[].habit_step": "number",
         "tasks[].habit_target": "number",
         "tasks[].habit_times": "string_list",
@@ -9936,6 +9955,7 @@
         "habit_mode": "string",
         "habit_one_off": "bool",
         "habit_period": "string",
+        "habit_start_date": "date",
         "habit_step": "number",
         "habit_target": "number",
         "habit_times": "string_list",
@@ -10260,6 +10280,7 @@
       "response": {
         "views": "array",
         "views[].card_notes": "bool",
+        "views[].cards": "string_list",
         "views[].color": "string",
         "views[].created_at": "number",
         "views[].deleted_at": "nullable_number",
@@ -10289,6 +10310,7 @@
       "policy": "signed-in",
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -10799,6 +10821,7 @@
     "PATCH /api/v1/effects/{id}": {
       "policy": "signed-in",
       "request": {
+        "activity_link": "string?",
         "amount": "number?",
         "cap": "nullable_number?",
         "created_at": "number?",
@@ -10815,6 +10838,7 @@
         "weight": "number?"
       },
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -10899,6 +10923,7 @@
     "PATCH /api/v1/goal_links/{id}": {
       "policy": "signed-in",
       "request": {
+        "contributes": "bool?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
@@ -10908,6 +10933,7 @@
         "weight": "number?"
       },
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -11650,6 +11676,7 @@
         "habit_mode": "string?",
         "habit_one_off": "bool?",
         "habit_period": "string?",
+        "habit_start_date": "date?",
         "habit_step": "number?",
         "habit_target": "number?",
         "habit_times": "string_list?",
@@ -11730,6 +11757,7 @@
         "habit_mode": "string",
         "habit_one_off": "bool",
         "habit_period": "string",
+        "habit_start_date": "date",
         "habit_step": "number",
         "habit_target": "number",
         "habit_times": "string_list",
@@ -11831,6 +11859,7 @@
       "policy": "signed-in",
       "request": {
         "card_notes": "bool?",
+        "cards": "string_list?",
         "color": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
@@ -11856,6 +11885,7 @@
       },
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",
@@ -12814,6 +12844,7 @@
     "POST /api/v1/effects": {
       "policy": "signed-in",
       "request": {
+        "activity_link": "string?",
         "amount": "number?",
         "cap": "nullable_number?",
         "created_at": "number?",
@@ -12830,6 +12861,7 @@
         "weight": "number?"
       },
       "response": {
+        "activity_link": "string",
         "amount": "number",
         "cap": "nullable_number",
         "created_at": "number",
@@ -12963,6 +12995,7 @@
     "POST /api/v1/goal_links": {
       "policy": "signed-in",
       "request": {
+        "contributes": "bool?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
         "goal_id": "string?",
@@ -12972,6 +13005,7 @@
         "weight": "number?"
       },
       "response": {
+        "contributes": "bool",
         "created_at": "number",
         "deleted_at": "nullable_number",
         "goal_id": "string",
@@ -15726,6 +15760,7 @@
         "habit_mode": "string?",
         "habit_one_off": "bool?",
         "habit_period": "string?",
+        "habit_start_date": "date?",
         "habit_step": "number?",
         "habit_target": "number?",
         "habit_times": "string_list?",
@@ -15806,6 +15841,7 @@
         "habit_mode": "string",
         "habit_one_off": "bool",
         "habit_period": "string",
+        "habit_start_date": "date",
         "habit_step": "number",
         "habit_target": "number",
         "habit_times": "string_list",
@@ -16131,6 +16167,7 @@
       "policy": "signed-in",
       "request": {
         "card_notes": "bool?",
+        "cards": "string_list?",
         "color": "string?",
         "created_at": "number?",
         "deleted_at": "nullable_number?",
@@ -16156,6 +16193,7 @@
       },
       "response": {
         "card_notes": "bool",
+        "cards": "string_list",
         "color": "string",
         "created_at": "number",
         "deleted_at": "nullable_number",

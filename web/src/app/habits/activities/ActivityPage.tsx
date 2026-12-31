@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { amountText } from '../../../lib/activities'
 import { deleteActivity } from '../../../lib/activityActions'
+import { linkedSource } from '../../../lib/linkedActivities'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { useFeature } from '../../../lib/features'
 import { TimeTab } from '../../task-detail/TimeTab'
@@ -16,6 +17,7 @@ import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
 import { habitHue } from '../habitText'
 import { ActivityForm } from './ActivityForm'
+import { ActivityLinks } from './ActivityLinks'
 import { ActivityMaps } from './ActivityMaps'
 import { EffectsEditor } from './EffectsEditor'
 import { LogDialog, type LogMode } from './LogDialog'
@@ -48,6 +50,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
     )
   }
   const unit = activity.habit_unit ?? ''
+  const editingLog = asking?.kind === 'entry' ? model.activities.find((a) => a.id === asking.entry.series_id) : activity
   const totals = model.totals(activity.id)
   const days = Array.from({ length: DAYS }, (_, i) => addDaysISO(model.today, i - DAYS + 1))
   const values = days.map((d) => totals.get(d) ?? 0)
@@ -90,6 +93,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         <ListGroupHeader title={t('Moves')} />
         <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} stats={model.stats} />
       </section>
+      <ActivityLinks activity={activity} model={model} />
       <ActivityMaps today={model.today} totals={totals} unit={unit} hue={habitHue(activity)} />
       {history.length > 0 && (
         <section aria-label={t('History')}>
@@ -102,7 +106,15 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                   <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
                   <span className="flex-1 tabular-nums text-strong">{amountText(total, unit)}</span>
                 </button>
-                {entries.get(date)?.map((row) => (
+                {entries.get(date)?.map((row) => {
+                  const source = linkedSource(row)
+                  const from = source && model.activities.find((a) => a.id === source.series_id)
+                  if (source && from) return (
+                    <Button key={row.id} variant="ghost" size="sm" data-linked-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: source })}>
+                      {t('{amount} from {activity}', { amount: amountText(row.count, unit), activity: from.title })}
+                    </Button>
+                  )
+                  return (
                   <button type="button" key={row.id} data-activity-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: row })}
                     className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
                     <span className="w-24 shrink-0 tabular-nums text-muted">
@@ -114,14 +126,15 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                     </span>
                     <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
                   </button>
-                ))}
+                  )
+                })}
               </li>
             ))}
           </ul>
         </section>
       )}
       {editing && <ActivityForm activity={activity} opensPage={false} onClose={() => setEditing(false)} />}
-      {asking && <LogDialog activity={activity} mode={asking} today={model.today} onClose={() => setAsking(null)} />}
+      {asking && editingLog && <LogDialog activity={editingLog} mode={asking} today={model.today} onClose={() => setAsking(null)} />}
     </PageBody>
   )
 }

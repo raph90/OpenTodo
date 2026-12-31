@@ -220,6 +220,8 @@ var Schema = map[string]map[string]Field{
 		// or "avoid"; slipped marks an occurrence record logged as a slip. Not content; additive.
 		"habit_mode": {Kind: kString, Default: `""`},
 		"slipped":    {Kind: kBool, Default: `false`},
+		// Earliest requested habit history date on the root series, independent of task scheduling.
+		"habit_start_date": {Kind: kDate, Default: `null`},
 		// The habit's tiny version and anchor (OpenSpec change habits-home,
 		// design D5): the two-minute version that still counts ("One page") and
 		// the moment it follows ("After dinner"). User-written text, so content;
@@ -503,6 +505,7 @@ var Schema = map[string]map[string]Field{
 		"position": {Kind: kNumber, Default: `0`},
 		"color":    {Kind: kString, Default: `"#64748b"`},
 		"panels":   {Kind: kStringList, Default: `[]`},
+		"cards":    {Kind: kStringList, Default: `[]`},
 		"on_drop":  {Kind: kRule, Default: `null`},
 		// Display options of a list view (OpenSpec change views-and-display): the layout
 		// (an enumeration carried as a string), whether completed matches are listed, and
@@ -1355,6 +1358,7 @@ var Schema = map[string]map[string]Field{
 	// goal_link: links a personal goal to a habit series, project or label with
 	// a weight (OpenSpec change goals, design D1).
 	"goal_link": {
+		"contributes": {Kind: kBool, Default: `true`},
 		"goal_id":     {Kind: kString, Default: `""`},
 		"target_kind": {Kind: kString, Default: `""`},
 		"target_id":   {Kind: kString, Default: `""`},
@@ -1416,6 +1420,9 @@ var Schema = map[string]map[string]Field{
 	// content. Personal, unique id on the server; skipped by readers while its
 	// source or target is deleted.
 	"effect": {
+		// Private activity pairs: proportional quantity and historical decisions.
+		"activity_link": {Kind: kString, Default: `""`},
+
 		"source_kind": {Kind: kString, Default: `"activity"`},
 		"source_id":   {Kind: kString, Default: `""`},
 		"target_kind": {Kind: kString, Default: `""`},

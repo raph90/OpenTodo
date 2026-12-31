@@ -9,7 +9,9 @@ import { useMembershipMap, useTask } from '../../lib/localData'
 import { actOnOccurrenceUndoable, moveOccurrenceFromView } from '../../lib/occurrenceActions'
 import { MAX_PROJECTIONS, type Projection } from '../../lib/occurrences'
 import type { OccurrenceAction } from '../../lib/seriesPlan'
-import { habitGoal } from '../../lib/habits'
+import { habitGoal, isAvoidHabit } from '../../lib/habits'
+import { pickDay } from '../habits/habitUndo'
+import { useToday } from '../useViews'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { Button, Dialog, DialogFooter, Field, Input, Menu, MenuGroup, MenuItem } from '../../ui'
 import { act } from '../actionError'
@@ -41,15 +43,16 @@ async function endFromProjection(p: Pick<Projection, 'seriesId' | 'occurrence'>)
 }
 
 /** Whether the signed-in person may act on the series' occurrences (not a viewer, a calendar rule). */
-function useCanAct(p: Projection): { canAct: boolean; amount: boolean } {
+function useCanAct(p: Projection) {
   const series = useTask(p.seriesId)
   const memberships = useMembershipMap()
   // An amount habit's day is logged by amount, never completed outright (fork: habit-calendar-menu).
-  return { canAct: !p.afterCompletion && !p.recorded && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0 }
+  return { canAct: !p.afterCompletion && !p.recorded && !!series && canEditTasks(roleOf(series.project_id, memberships)), amount: !!series && habitGoal(series) > 0, avoid: isAvoidHabit(series) }
 }
 
 export default function OccurrenceMenu({ p, x, y, onClose, onOpen }: { p: Projection; x: number; y: number; onClose: () => void; onOpen?: () => void }) {
-  const { canAct, amount } = useCanAct(p)
+  const { canAct, amount, avoid } = useCanAct(p)
+  const today = useToday()
   const [moving, setMoving] = useState(false)
   return (
     <>
@@ -61,7 +64,11 @@ export default function OccurrenceMenu({ p, x, y, onClose, onOpen }: { p: Projec
           {/* A capped series says so where a long press reads it (phone-control-facts): a tap never opens the tooltip. */}
           <MenuGroup label={p.capped ? t('Showing the next {n} occurrences', { n: MAX_PROJECTIONS }) : undefined}>
             <MenuItem label={t('Open')} icon="panel-right" data-occurrence-action="open" onSelect={() => (onOpen ? onOpen() : setPanelTaskId(p.seriesId, p.occurrence))} />
-            {canAct && (
+            {canAct && avoid && p.date <= today && <>
+              <MenuItem label={t('Slipped')} icon="x" data-occurrence-action="slipped" onSelect={() => act(pickDay(p.seriesId, p.occurrence, 'slipped'))} />
+              <MenuItem label={t('Skip this day')} icon="arrow-right" data-occurrence-action="skip" onSelect={() => act(pickDay(p.seriesId, p.occurrence, 'skipped'))} />
+            </>}
+            {canAct && !avoid && (
               <>
                 {!amount && <MenuItem label={t('Complete this occurrence')} icon="check" data-occurrence-action="complete" onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'complete' }))} />}
                 {/* A habit's day kept as its tiny version (fork: habit-calendar-menu). */}
@@ -72,6 +79,10 @@ export default function OccurrenceMenu({ p, x, y, onClose, onOpen }: { p: Projec
                 {/* A habit's day marked failed (habit-failed D5): a skip that counts against it. */}
                 {p.habit && <MenuItem label={t('Mark as failed')} icon="x" data-occurrence-action="failed"
                   onSelect={() => act(actOnProjection(p.seriesId, p.occurrence, { kind: 'skip', failed: true }))} />}
+              </>
+            )}
+            {canAct && (
+              <>
                 <MenuItem label={t('Move to…')} icon="calendar-days" data-occurrence-action="move" onSelect={() => setMoving(true)} />
                 <MenuItem label={t('Delete this and following')} icon="trash-2" danger data-occurrence-action="end-from" onSelect={() => act(endFromProjection(p))} />
               </>

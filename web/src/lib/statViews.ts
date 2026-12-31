@@ -1,7 +1,8 @@
 // One calculation per live stat. Keep all dates until the period and member weights are known.
 import { addDaysISO } from './dateParts'
 import { dayTotals, isOpenActivity } from './activities'
-import { habitDays, isAvoidHabit, isOpenHabit } from './habits'
+import { effectiveTallies } from './linkedActivities'
+import { confirmedHabitDates, isAvoidHabit, isOpenHabit } from './habits'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
 import { breakdown, compositeLevels, membersOf, type Breakdown } from './statComposite'
 import { rangeBreakdown } from './statPeriod'
@@ -19,6 +20,7 @@ export interface StatView {
   /** A composite's member links that count in its levels: a synced cycle drops the edge back. */
   members?: Effect[]
   hasRollingMember?: boolean
+  activityWindow?: { amounts: ReadonlyMap<string, number>; confirmed?: ReadonlySet<string>; unit: string }
 }
 
 export function byStatScore(a: StatView, b: StatView): number {
@@ -35,14 +37,15 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
     const history = addDaysISO(today, -84)
     const first = start < history ? start : history
     const from = addDaysISO(first, 1 - Math.min(3640, stat.window_days ?? 14))
-    const confirmed = habit && new Set(habitDays(habit, data.tasks, from, today, today, { ...data.habitOpts, tallies: data.tallies })
-      .filter((d) => d.state === 'done').map((d) => d.date))
-    const { days: rolling, count } = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
-      ? rollingLevels(stat, dayTotals(activity.id, data.tallies), confirmed, from, today)
+    const confirmed = habit && confirmedHabitDates(habit, data.tasks, today, { ...data.habitOpts, tallies: data.tallies })
+    const activityWindow = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
+      ? { amounts: dayTotals(activity.id, data.tallies), confirmed, unit: activity.habit_unit ?? '' } : undefined
+    const { days: rolling, count } = activityWindow
+      ? rollingLevels(stat, activityWindow.amounts, confirmed, from, today)
       : { days: [], count: 0 }
     const days = rolling.filter((day) => day.date >= first)
     const s = measuredSummary(stat, count ? days : [], weeks, today)
-    return { stat, levels: days, parts: new Map(), effects: [], summary: { ...s, moved: [] }, measured: { ...s, read: 'activity', includedDays: count },
+    return { stat, levels: days, activityWindow, parts: new Map(), effects: [], summary: { ...s, moved: [] }, measured: { ...s, read: 'activity', includedDays: count },
       breakdown: breakdown(s.change, count ? [{ kind: 'activity', source: stat.activity_id, stat: stat.id, count, points: s.change }] : [], 0) }
   }
   const id = stat.measure_id ?? ''
@@ -92,6 +95,7 @@ function compositeView(stat: Stat, links: Effect[], visit: (id: string) => StatV
 }
 
 export function statViews(stats: readonly Stat[], effects: readonly Effect[], data: StatData, today: string, weeks: number): StatView[] {
+  data = { ...data, tallies: effectiveTallies(data.tasks, effects, data.tallies) }
   const byId = new Map(stats.filter((s) => !s.deleted_at).map((s) => [s.id, s]))
   const cache = new Map<string, StatView | undefined>()
   const byEffect = new Map(effects.map((e) => [e.id, e]))

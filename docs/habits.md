@@ -62,6 +62,8 @@ A day's note is an ordinary task note: [linked](note-links.md), searchable, offl
 
 ## Start a habit
 
+Set **Start date** to [fill in earlier days](habit-days.md#fix-a-past-day) without moving the next occurrence.
+
 **New habit**, **Make it a habit** (a task's menu) and **Edit** open one panel: title, **Habit type** (**Build** or **Avoid**), how often (any **Repeat** rule), tiny version, trigger, part of the day, **Times** (up to six), **Remind**, colour and **Icon**. A task without a rule gets `every day`. **Avoid** habits count unlogged days as clean and log only slips, never going overdue.
 
 More: [A habit's days](habit-days.md), [Targets and amounts](habit-targets.md), [Habit partners](habit-partners.md) and [Habits on a phone](habits-phone.md).

@@ -838,6 +838,8 @@ export interface View extends ViewFields {
   position: number
   color: string
   panels: string[]
+  /** Ordered id:action:kind:target references; panel:log:activity:target overrides an existing panel. */
+  cards?: string[]
   /** List views only: what a drop into a board column showing this view changes (OpenSpec change `rule-boards`). */
   on_drop: OnDropRule | null
   /** List views only (views-and-display D2): `list` or `board`, columns by the grouping; unknown values read as `list`. */

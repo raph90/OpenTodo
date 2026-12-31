@@ -124,6 +124,10 @@
       "Effect": {
         "description": "effect: what logging an activity moves (OpenSpec change activities, D3): amount per unit logged, added to a counted measure or counted towards an Average goal \"from activities\". Ids and a number only, so nothing is content. Personal, unique id on the server; skipped by readers while its source or target is deleted.",
         "properties": {
+          "activity_link": {
+            "description": "Private activity pairs: proportional quantity and historical decisions.",
+            "type": "string"
+          },
           "amount": {
             "type": "number"
           },
@@ -598,6 +602,9 @@
       "GoalLink": {
         "description": "goal_link: links a personal goal to a habit series, project or label with a weight (OpenSpec change goals, design D1).",
         "properties": {
+          "contributes": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": "number"
           },
@@ -1707,6 +1714,14 @@
           "habit_period": {
             "type": "string"
           },
+          "habit_start_date": {
+            "description": "Earliest requested habit history date on the root series, independent of task scheduling.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "habit_step": {
             "type": "number"
           },
@@ -2038,6 +2053,12 @@
           "card_notes": {
             "description": "The Board layout's notes preview (OpenSpec change board-polish, design D4): each card shows two lines of its notes as plain text. A setting, not user text, so not content; missing reads as off.",
             "type": "boolean"
+          },
+          "cards": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "color": {
             "type": "string"
@@ -13819,6 +13840,7 @@
                 "example": {
                   "effects": [
                     {
+                      "activity_link": "example",
                       "amount": 1,
                       "cap": 1,
                       "created_at": 1794906000000,
@@ -13882,6 +13904,9 @@
               },
               "schema": {
                 "properties": {
+                  "activity_link": {
+                    "type": "string"
+                  },
                   "amount": {
                     "type": "number"
                   },
@@ -14022,6 +14047,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "activity_link": "example",
                   "amount": 1,
                   "cap": 1,
                   "created_at": 1794906000000,
@@ -14074,6 +14100,7 @@
           "content": {
             "application/json": {
               "example": {
+                "activity_link": "example",
                 "amount": 1,
                 "cap": 1,
                 "created_at": 1794906000000,
@@ -14091,6 +14118,9 @@
               },
               "schema": {
                 "properties": {
+                  "activity_link": {
+                    "type": "string"
+                  },
                   "amount": {
                     "type": "number"
                   },
@@ -14154,6 +14184,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "activity_link": "example",
                   "amount": 1,
                   "cap": 1,
                   "created_at": 1794906000000,
@@ -16509,6 +16540,7 @@
                 "example": {
                   "goal_links": [
                     {
+                      "contributes": false,
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
                       "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16557,6 +16589,7 @@
           "content": {
             "application/json": {
               "example": {
+                "contributes": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16567,6 +16600,9 @@
               },
               "schema": {
                 "properties": {
+                  "contributes": {
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "type": "number"
                   },
@@ -16603,6 +16639,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16680,6 +16717,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16725,6 +16763,7 @@
           "content": {
             "application/json": {
               "example": {
+                "contributes": false,
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
                 "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -16735,6 +16774,9 @@
               },
               "schema": {
                 "properties": {
+                  "contributes": {
+                    "type": "boolean"
+                  },
                   "created_at": {
                     "type": "number"
                   },
@@ -16771,6 +16813,7 @@
             "content": {
               "application/json": {
                 "example": {
+                  "contributes": false,
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
                   "goal_id": "00000000-0000-4000-8000-000000000001",
@@ -55802,6 +55845,14 @@
                   "habit_period": {
                     "type": "string"
                   },
+                  "habit_start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "habit_step": {
                     "type": "number"
                   },
@@ -56548,6 +56599,14 @@
                   },
                   "habit_period": {
                     "type": "string"
+                  },
+                  "habit_start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "habit_step": {
                     "type": "number"
@@ -61217,6 +61276,9 @@
                   "views": [
                     {
                       "card_notes": false,
+                      "cards": [
+                        "example"
+                      ],
                       "color": "#3b82f6",
                       "created_at": 1794906000000,
                       "deleted_at": 1794906000000,
@@ -61291,6 +61353,9 @@
             "application/json": {
               "example": {
                 "card_notes": false,
+                "cards": [
+                  "example"
+                ],
                 "color": "#3b82f6",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
@@ -61324,6 +61389,12 @@
                 "properties": {
                   "card_notes": {
                     "type": "boolean"
+                  },
+                  "cards": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "color": {
                     "type": "string"
@@ -61423,6 +61494,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
@@ -61530,6 +61604,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,
@@ -61601,6 +61678,9 @@
             "application/json": {
               "example": {
                 "card_notes": false,
+                "cards": [
+                  "example"
+                ],
                 "color": "#3b82f6",
                 "created_at": 1794906000000,
                 "deleted_at": 1794906000000,
@@ -61634,6 +61714,12 @@
                 "properties": {
                   "card_notes": {
                     "type": "boolean"
+                  },
+                  "cards": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   },
                   "color": {
                     "type": "string"
@@ -61733,6 +61819,9 @@
               "application/json": {
                 "example": {
                   "card_notes": false,
+                  "cards": [
+                    "example"
+                  ],
                   "color": "#3b82f6",
                   "created_at": 1794906000000,
                   "deleted_at": 1794906000000,

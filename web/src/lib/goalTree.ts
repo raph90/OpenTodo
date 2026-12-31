@@ -1,19 +1,48 @@
-// The sidebar's goal tree (fork: goals-sidebar-tree): open goals nested by `parent_id`
+// The sidebar's goal tree (fork: goals-sidebar-tree): open goals nested by relationship
 // and the per-device fold state. Like projects.ts, the fold lives in the local `meta`
 // table and is never synced. Unlike projects, goals start unfolded: no "initialised" flag.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getMeta, setMeta } from './db'
-import { buildTree, type Tree, type TreeNode } from './tree'
-import type { Goal } from './types'
+import { goalRelationships } from './goalRelationships'
+import { compareByPosition } from './ordering'
+import type { Goal, GoalLink } from './types'
 
-export type GoalTree = Tree<Goal>
-export type GoalNode = TreeNode<Goal>
+export interface GoalNode {
+  item: Goal
+  children: GoalNode[]
+  parents: GoalNode[]
+}
 
 export const COLLAPSED_GOALS_KEY = 'collapsedGoals'
 
-/** Open goals as a forest. A subgoal whose parent is not among them (done, deleted, missing) is a root, so it never disappears. */
-export function buildGoalTree(open: Goal[]): GoalTree {
-  return buildTree(open)
+/** Share nodes, not rendered paths: a folded branch can hide exponentially many paths. */
+export function buildGoalTree(goals: readonly Goal[], links: readonly GoalLink[], selected?: string) {
+  const nodes = new Map<string, GoalNode>()
+  for (const item of goals) {
+    if (!item.done_at && !item.deleted_at) nodes.set(item.id, { item, children: [], parents: [] })
+  }
+  // Resolve conflicts before hiding completed goals, just as scoring does.
+  for (const { parentId, childId } of goalRelationships(goals, links).edges) {
+    const parent = nodes.get(parentId), child = nodes.get(childId)
+    if (!parent || !child) continue
+    parent.children.push(child)
+    child.parents.push(parent)
+  }
+  const compare = (a: GoalNode, b: GoalNode) => compareByPosition(a.item, b.item)
+  const roots: GoalNode[] = []
+  for (const node of nodes.values()) {
+    if (!node.parents.length) roots.push(node)
+    node.children.sort(compare)
+  }
+  const revealed = new Set<string>()
+  const stack = selected ? [...(nodes.get(selected)?.parents ?? [])] : []
+  while (stack.length) {
+    const node = stack.pop()!
+    if (revealed.has(node.item.id)) continue
+    revealed.add(node.item.id)
+    stack.push(...node.parents)
+  }
+  return { roots: roots.sort(compare), revealed }
 }
 
 export async function getCollapsedGoals(): Promise<Set<string>> {

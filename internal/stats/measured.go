@@ -49,7 +49,8 @@ func Holds(id string, effects []opsync.Entity, data Data, from, today string) ([
 	live := Effects(id, normalized, data)
 	days := map[string][]string{}
 	if from != "" {
-		for day, parts := range Points(id, live, data, from, today) {
+		data.Tallies = habits.EffectiveTallies(data.Tasks, effects, data.Tallies)
+		for day, parts := range points(id, live, data, from, today) {
 			for _, p := range parts {
 				if p.Count > 0 {
 					days[day] = append(days[day], p.EffectID)

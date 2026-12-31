@@ -8,6 +8,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
+import * as lineage from '../../lib/lineageRows'
 import { setDateTime } from '../../lib/dates'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { occurrenceId } from '../../lib/ids'
@@ -369,6 +370,43 @@ describe('habits-polish', () => {
     // The page never swaps for the habit page (it would within a few renders).
     await expect(waitFor(() => !!document.querySelector(`[data-habit-page="${run}"]`), 'the habit page', 1500)).rejects.toThrow()
     expect(document.querySelector(`[data-detail-for="${run}"]`)).toBeTruthy()
+    await r.unmount()
+  })
+
+  it('does not load unrelated history for new or unsplit habits', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const reads = vi.spyOn(lineage, 'lineageRows')
+    try {
+      for (const task of [null, (await db.tasks.get(id))!]) {
+        const r = await render(<HabitFormDialog req={task ? { taskId: task.id } : {}} task={task} />)
+        await r.unmount()
+      }
+      expect(reads).not.toHaveBeenCalled()
+    } finally {
+      reads.mockRestore()
+    }
+  })
+
+  it('cancels, saves and clears the history start without moving the next occurrence', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const open = async () => render(<HabitFormDialog req={{ taskId: id }} task={(await db.tasks.get(id))!} />)
+    const field = () => document.querySelector<HTMLInputElement>('[data-habit-start]')!
+    let r = await open()
+    await type(field(), '2026-11-09')
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+    await r.unmount()
+    expect((await db.tasks.get(id))?.habit_start_date).toBeFalsy()
+    r = await open()
+    await type(field(), '2026-11-09')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === '2026-11-09', 'history extended')
+    await r.unmount()
+    r = await open()
+    expect(field().value).toBe('2026-11-09')
+    await type(field(), '')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === null, 'history reset')
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-11')
     await r.unmount()
   })
 

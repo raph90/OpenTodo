@@ -42,7 +42,7 @@ func (r *Registry) planCreateTasks(ctx context.Context, c Caller, a args, overla
 		p := fmt.Sprintf("items[%d].", i)
 		if err := it.only(p, "title", "description", "project_id", "section_id", "parent_id", "priority", "due", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin", "id",
 			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "workspace_id", "new", "assignee", "billable", "billing_text",
-			"habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
+			"habit", "habit_start_date", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}
 		title, _, err := it.contentText(c, "title", true, 500)
@@ -202,7 +202,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 		p := fmt.Sprintf("updates[%d].", i)
 		if err := it.only(p, "id", "title", "description", "parent_id", "priority", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin",
 			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "rotation", "assignee", "billable", "billing_text",
-			"request_status", "habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
+			"request_status", "habit", "habit_start_date", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}
 		id, err := it.str("id")
@@ -261,7 +261,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 		rotation, hasRotation := it["rotation"]
 		_, hasAssignee := it["assignee"]
 		_, hasCo := it["co_assignees"]
-		hasHabit := it.present("habit") || it.present("habit_tiny") || it.present("habit_anchor") || it.present("habit_target") || it.present("habit_period") ||
+		hasHabit := it["habit_start_date"] != nil || it.present("habit") || it.present("habit_tiny") || it.present("habit_anchor") || it.present("habit_target") || it.present("habit_period") ||
 			it.present("habit_amount") || it.present("habit_unit") || it.present("habit_step") || it.present("habit_measure") || it.present("habit_ask")
 		if len(patch) == 0 && !it.present("fields") && !hasRotation && !hasAssignee && !hasCo && !hasHabit {
 			return Plan{}, argErr(p + "nothing to change: give at least one field besides id")
@@ -274,13 +274,11 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 			missing = append(missing, id)
 			continue
 		}
-		// Habit fields (habits-assistant): checked against the task's rule.
 		if err := habitPatch(p, it, c, patch, t, r.userDay(ctx, c.UserID)); err != nil {
 			return Plan{}, err
 		}
 		compatibleRecurrence(patch, t)
-		// The assignee (mcp-assignee) and the other people assigned
-		// (multiple-assignees), resolved among the task's project members.
+		// Resolve assignees among the task's project members.
 		if err := snap.newAssignee(p, c, it, t.String("project_id"), patch); err != nil {
 			return Plan{}, err
 		}
@@ -312,7 +310,10 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 				break
 			}
 		}
-		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch)})
+		cs, err = snap.appendTaskUpdate(cs, t, patch, seen)
+		if err != nil {
+			return Plan{}, err
+		}
 		out = append(out, map[string]any{"id": id, "status": "updated"})
 	}
 	if len(missing) > 0 {
