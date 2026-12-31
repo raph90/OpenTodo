@@ -36,6 +36,15 @@ describe('habit references', () => {
 })
 
 describe('a habit number\'s history', () => {
+  it('starts readings on the logical day of the piece owning the history date', () => {
+    const root = { ...series, habit_start_date: '2026-10-16', due: { date: '2026-10-13', time: '09:00', tz: 'UTC' } }
+    const next = { ...series, id: 'next', split_from: { series: root.id, date: '2026-10-14' },
+      due: { date: '2026-10-18', time: '01:00', tz: 'UTC' } }
+    const readings = habitNumberSeries({ seriesId: next.id, number: 'strength', weeks: 1 }, [root, next],
+      '2026-10-17', { zone: 'UTC', dayStart: 240 })
+    expect(readings[0]?.date).toBe('2026-10-15')
+  })
+
   it('reports a zero rate for an explicit missed day before any check-ins', () => {
     const rows = [{ ...series, habit_start_date: '2026-12-14' }]
     expect(habitNumberSeries({ seriesId: 'h', number: 'rate', weeks: 1 }, rows, TODAY).at(-1)?.value).toBe(0)

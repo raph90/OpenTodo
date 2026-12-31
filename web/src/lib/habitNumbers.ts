@@ -4,7 +4,7 @@
 // at the end of that day; today's is exactly what the habit's page shows.
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
-import { habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, scheduled, type HabitOptions } from './habits'
+import { habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, pieceFor, scheduled, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
@@ -134,9 +134,9 @@ export function habitNumberSeries(
   const tallies = [...(opts.tallies ?? [])]
   const pieces = lineageOf(series, tasks, true)
   const ids = pieces.map((p) => p.task.id)
-  const root = pieces[0].task
-  const history = root.habit_start_date && ref.number !== 'value' && ref.number !== 'amount'
-    ? habitViewDate(root, root.habit_start_date, opts) : null
+  const date = pieces[0].task.habit_start_date
+  const history = date && ref.number !== 'value' && ref.number !== 'amount'
+    ? habitViewDate(pieceFor(series, rows, date), date, opts) : null
   const first = [firstDay(ids, rows, tallies), history].filter((d): d is string => !!d).sort()[0]
   const start = [first, from].filter((d): d is string => !!d).sort().pop()
   if (!start || start > today) return []
