@@ -84,6 +84,17 @@ func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
 	}
 }
 
+func BenchmarkExplicitHabitHistory(b *testing.B) {
+	const today = "2026-10-12"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2024-01-01"})
+	for b.Loop() {
+		got := HabitSeries(HabitRef{SeriesID: "h", Number: "strength", Weeks: 1}, h, []opsync.Entity{h}, today, habits.Options{}, "")
+		if len(got) < 1000 || got[0].Date != "2024-01-01" || got[len(got)-1].Date != today {
+			b.Fatal("incomplete history")
+		}
+	}
+}
+
 func TestHabitRateFromExplicitHistory(t *testing.T) {
 	const today = "2026-10-12"
 	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2026-10-11"})

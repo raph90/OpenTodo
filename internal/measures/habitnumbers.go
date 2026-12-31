@@ -246,6 +246,16 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 			}
 		}
 	}
+	if pieces[0].Row.String("habit_start_date") != "" && (ref.Number == "streak" || ref.Number == "strength") {
+		habits.EachProgress(ref.SeriesID, series, tasks, opts, start, today, func(date string, streak, strength int) {
+			value := streak
+			if ref.Number == "strength" {
+				value = strength
+			}
+			out = append(out, Reading{ID: ref.String() + ":" + date, Date: date, Value: float64(value)})
+		})
+		start = today
+	}
 	for d := start; d <= today; d = habits.AddDays(d, 1) {
 		var v float64
 		var ok bool

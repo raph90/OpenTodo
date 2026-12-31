@@ -4,7 +4,7 @@
 // at the end of that day; today's is exactly what the habit's page shows.
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
-import { habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, pieceFor, scheduled, type HabitOptions } from './habits'
+import { eachHabitProgress, habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, pieceFor, scheduled, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
@@ -156,7 +156,11 @@ export function habitNumberSeries(
       if (v !== null) { out.push(reading(d, v)); break }
     }
   }
-  for (let d = start; d <= today; d = addDaysISO(d, 1)) {
+  const progress = history && (ref.number === 'streak' || ref.number === 'strength')
+  if (progress) eachHabitProgress(series, all, { ...opts, tallies }, start, today, (date, streak, strength) => {
+    out.push(reading(date, ref.number === 'streak' ? streak : strength))
+  })
+  for (let d = progress ? today : start; d <= today; d = addDaysISO(d, 1)) {
     const value = d === today
       ? numberOn(series, all, ref, d, today, opts)
       : (() => {

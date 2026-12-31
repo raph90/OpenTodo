@@ -487,6 +487,78 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 	return st
 }
 
+// EachProgress walks closed days once. Today's open occurrence still uses ComputeWith.
+func EachProgress(id string, series opsync.Entity, tasks []opsync.Entity, opts Options, from, today string, emit func(string, int, int)) {
+	m := measureOf(id, series, tasks, opts)
+	due := dueDate(series)
+	if m == nil || due == "" {
+		return
+	}
+	rule, _ := Rule(series)
+	avoid := IsAvoid(series)
+	target, period, periodic := Target(series)
+	f := Frequency(rule, due)
+	if periodic {
+		f = 1.0 / 7
+		if period == "month" {
+			f = 12.0 / 365
+		}
+	}
+	alpha := StrengthAlpha(f)
+	streak, strength, count, skipped := 0, 0.0, 0, false
+	step := func(share float64) {
+		if share >= 1 {
+			streak++
+		} else {
+			streak = 0
+		}
+		strength = strength*(1-alpha) + alpha*share
+	}
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
+		date := isoOf(z)
+		mark := m.records[date]
+		if periodic {
+			skipped = skipped || mark == Skipped
+			if kept(mark) {
+				count++
+				if count == target {
+					step(1)
+				}
+			}
+			if date >= from {
+				emit(date, streak, round(strength))
+			}
+			if date == PeriodEnd(date, period, opts.weekStart()) {
+				if !skipped && count < target {
+					step(float64(count) / float64(target))
+				}
+				count, skipped = 0, false
+			}
+			continue
+		}
+		active := mark != Skipped && m.isScheduled(date)
+		switch {
+		case avoid:
+			if mark == Slipped {
+				step(0)
+			}
+		case date <= due && kept(mark):
+			step(1)
+		case date < due && active:
+			step(0)
+		case date == due && mark == Failed:
+			streak = 0
+		}
+		if date >= from {
+			emit(date, streak, round(strength))
+		}
+		// A clean day counts tomorrow; a slip counts immediately.
+		if avoid && active && mark != Slipped {
+			step(1)
+		}
+	}
+}
+
 // avoidStats is an avoidance habit's numbers (habit-avoidance D2): completed
 // scheduled days before today without a slip or skip count as clean; a slip on
 // today resets the current streak to 0 immediately; never pending or overdue.

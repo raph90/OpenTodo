@@ -45,6 +45,29 @@ describe('a habit number\'s history', () => {
     expect(readings[0]?.date).toBe('2026-10-15')
   })
 
+  it('keeps daily progress through skips, slips and target boundaries when history is extended', () => {
+    const dates = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-14']
+    for (const settings of [{}, { habit_mode: 'avoid' }, { habit_target: 2, habit_period: 'week' }]) {
+      const h = { ...series, ...settings, habit_start_date: dates[0] }
+      const rows = [h, rec(dates[0]), rec(dates[1], { skipped: true }), rec(dates[2], { slipped: h.habit_mode === 'avoid' }), rec(dates[3])]
+      for (const number of ['strength', 'streak'] as const) {
+        const ref = { seriesId: 'h', number, weeks: 1 }
+        const expected = habitNumberSeries(ref, [{ ...h, habit_start_date: null }, ...rows.slice(1)], TODAY)
+        expect(habitNumberSeries(ref, rows, TODAY)).toEqual(expected)
+        expect(habitNumberSeries(ref, rows, TODAY, {}, dates[3])).toEqual(expected.slice(-2))
+      }
+    }
+  })
+
+  it('keeps the full explicit streak series without rereading the schedule for each date', () => {
+    let reads = 0
+    const row = { ...series, habit_start_date: '2024-01-01', get recurrence() { reads++; return 'every day' } }
+    const readings = habitNumberSeries({ seriesId: 'h', number: 'streak', weeks: 1 }, [row], TODAY)
+    expect(readings[0]).toMatchObject({ date: '2024-01-01', value: 0 })
+    expect(readings.at(-1)).toMatchObject({ date: TODAY, value: 0 })
+    expect(reads).toBeLessThan(50)
+  })
+
   it('reports a zero rate for an explicit missed day before any check-ins', () => {
     const rows = [{ ...series, habit_start_date: '2026-12-14' }]
     expect(habitNumberSeries({ seriesId: 'h', number: 'rate', weeks: 1 }, rows, TODAY).at(-1)?.value).toBe(0)
