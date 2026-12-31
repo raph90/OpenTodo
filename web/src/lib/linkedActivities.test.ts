@@ -6,7 +6,7 @@ import { previewLink, saveLink, linkInputs } from './activityLinkActions'
 import { effectiveTallies, linkedSource, linkId, linkReview } from './linkedActivities'
 import { db, useDatabase } from './db'
 import { resetDeviceId } from './ops'
-import { undoBatch } from './undo'
+import { redoBatch, undoBatch } from './undo'
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { statViews } from './statViews'
 import type { Effect, HabitTally, Stat } from './types'
@@ -47,6 +47,10 @@ it('counts entries once, never cascades, and keeps the source identity across ed
   expect((await read()).find((x) => x.series_id === sugar)?.id).toBe(linked.id)
   await undoBatch(edit!.entry.id)
   expect(await total(third)).toBe(12)
+  await redoBatch(edit!.entry.id)
+  expect(await total(third, yesterday)).toBe(4)
+  await undoBatch(edit!.entry.id)
+  expect(await total(third)).toBe(12)
   await setDayTotal(sugar, today, 3, { today })
   expect(await total(sugar)).toBe(3)
   await setDayTotal(sugar, today, 0, { today })
@@ -76,6 +80,24 @@ it('refuses stale previews, matches a different amount explicitly, and never own
   await undoBatch(unlinked!.entry.id)
   await undoBatch(source!.entry.id)
   expect(await total(sugar)).toBe(3)
+})
+
+it('keeps a newer removal over an older move delivered late, with Undo and Redo', async () => {
+  await log(cake)
+  await saveLink((await previewLink(draft()))!, {})
+  const [original] = await db.habitTallies.toArray()
+  await editActivityLog(original, { date: yesterday, amount: 4, note: '' }, today)
+  const moved = (await read()).find((row) => row.series_id === cake)!
+  const removed = await editActivityLog(moved, null, today)
+  const late = { ...moved, id: 'late', date: today, log_revision: moved.log_revision! - 1 }
+  await db.habitTallies.put(late)
+  expect(await read()).toHaveLength(0)
+  expect(await editActivityLog(late, { date: today, amount: 5, note: '' }, today)).toBeNull()
+  await undoBatch(removed!.entry.id)
+  expect(await total(cake, yesterday)).toBe(4)
+  expect(await total(sugar, yesterday)).toBe(1)
+  await redoBatch(removed!.entry.id)
+  expect(await read()).toHaveLength(0)
 })
 
 it('holds displaced matches and newly synced overlaps for review', async () => {

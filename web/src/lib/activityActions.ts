@@ -145,9 +145,9 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
     if (!activity || !isOpenActivity(activity)) return null
     // Delete all live versions so a losing offline move cannot reappear.
     const versions = await db.habitTallies.where('series_id').equals(row.series_id)
-      .filter((x) => !x.deleted_at && logId(x) === logId(row)).toArray()
+      .filter((x) => logId(x) === logId(row)).toArray()
     if (originalTallies(versions)[0]?.id !== row.id) return null
-    const remove = versions.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { deleted_at: Date.now() } }))
+    const remove = versions.filter((x) => !x.deleted_at).map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { deleted_at: Date.now() } }))
     if (!edit) return applyChanges(remove, t('Removed log for {title}', { title: activity.title }))
     if (!edit.date || edit.date > today || !Number.isFinite(edit.amount) || edit.amount <= 0) return null
     const label = t('Updated log for {title}', { title: activity.title })

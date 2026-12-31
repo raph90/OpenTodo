@@ -656,38 +656,36 @@ export function eachHabitProgress(series: Task, rows: readonly Task[], opts: Hab
   }
   const first = dayOf(firstDay(due, m.records, m.historyStart))
   let cursor = first
+  let closePeriod = false
   for (let z = first, end = dayOf(today); z < end; z++) {
     const date = isoOf(z)
-    const mark = m.records.get(date)
-    if (target) {
-      if (mark === 'skipped') skipped = true
-      if (kept(mark) && ++count === target.target) step(1)
-      if (date >= from) emit(date, streak, Math.round(strength * 100))
-      if (date === periodEnd(date, target.period, opts.weekStart ?? 1)) {
+    // A record belongs to its viewer day, but only becomes visible on its stored date.
+    while (cursor <= z) {
+      const day = isoOf(cursor)
+      if (target && closePeriod) {
         if (!skipped && count < target.target) step(count / target.target)
         count = 0
         skipped = false
+        closePeriod = false
       }
-      continue
+      const key = m.occurrenceOn ? m.occurrenceOn(day) : day
+      if (key && key > date) break
+      const mark = m.records.get(day)
+      // A clean day counts tomorrow; a visible slip counts immediately.
+      if (avoid && cursor === z && mark !== 'slipped') break
+      cursor++
+      if (target) {
+        if (mark === 'skipped') skipped = true
+        if (kept(mark) && ++count === target.target) step(1)
+        closePeriod = day === periodEnd(day, target.period, opts.weekStart ?? 1)
+      } else if (mark !== 'skipped' && isScheduled(m.sched, m.records, day)) {
+        if (avoid) step(mark === 'slipped' ? 0 : 1)
+        else if (day < due) step(kept(mark) ? 1 : 0)
+        else if (day === due && kept(mark)) step(1)
+        else if (day === due && mark === 'failed') streak = 0
+      }
     }
-    if (!avoid) {
-      // An early occurrence belongs to yesterday on screen but is not part of
-      // yesterday's saved history until its stored occurrence date is reached.
-      while (cursor <= z) {
-        const day = isoOf(cursor)
-        const key = m.occurrenceOn ? m.occurrenceOn(day) : day
-        if (key && key > date) break
-        cursor++
-        const outcome = m.records.get(day)
-        if (outcome === 'skipped' || !isScheduled(m.sched, m.records, day)) continue
-        if (day < due) step(kept(outcome) ? 1 : 0)
-        else if (day === due && kept(outcome)) step(1)
-        else if (day === due && outcome === 'failed') streak = 0
-      }
-    } else if (mark === 'slipped') step(0)
-    if (date >= from) emit(date, streak, strengthAt(date))
-    // A clean day counts tomorrow; a slip counts immediately.
-    if (avoid && mark !== 'skipped' && mark !== 'slipped' && isScheduled(m.sched, m.records, date)) step(1)
+    if (date >= from) emit(date, streak, target ? Math.round(strength * 100) : strengthAt(date))
   }
 }
 

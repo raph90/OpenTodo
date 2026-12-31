@@ -69,13 +69,21 @@ func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity
 	return live
 }
 
+func (r *Registry) liveTallies(ctx context.Context, userID string) ([]opsync.Entity, error) {
+	rows, err := r.list(ctx, userID, "habit_tally", true)
+	if err != nil {
+		return nil, err
+	}
+	return habits.OriginalTallies(rows), nil
+}
+
 func (r *Registry) loadActivities(ctx context.Context, userID string) (*activityData, error) {
 	d := &activityData{measures: map[string]opsync.Entity{}, goals: map[string]opsync.Entity{}, stats: map[string]opsync.Entity{}}
 	var err error
 	if d.snap, err = r.load(ctx, userID); err != nil {
 		return nil, err
 	}
-	if d.tallies, err = r.list(ctx, userID, "habit_tally", false); err != nil {
+	if d.tallies, err = r.liveTallies(ctx, userID); err != nil {
 		return nil, err
 	}
 	if d.effects, err = r.list(ctx, userID, "effect", false); err != nil {

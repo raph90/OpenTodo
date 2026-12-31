@@ -59,6 +59,21 @@ describe('a habit number\'s history', () => {
     }
   })
 
+  it.each(['target', 'avoid'])('respects the stored cutoff for early morning %s records', (mode) => {
+    const due = (date: string) => ({ date, time: '01:00', tz: 'UTC' })
+    const settings = mode === 'target' ? { habit_target: 2, habit_period: 'week' } : { habit_mode: 'avoid' }
+    const h = { ...series, ...settings, due: due('2026-10-21') }
+    const logs = ['2026-10-13', '2026-10-15', '2026-10-19'].map((date) =>
+      rec(date, { due: due(date), slipped: mode === 'avoid' && date !== '2026-10-13' }))
+    const opts = { zone: 'UTC', dayStart: 240 }
+    for (const number of ['streak', 'strength'] as const) {
+      const ref = { seriesId: h.id, number, weeks: 1 }
+      const original = habitNumberSeries(ref, [h, ...logs], '2026-10-20', opts)
+      const extended = habitNumberSeries(ref, [{ ...h, habit_start_date: '2026-10-13' }, ...logs], '2026-10-20', opts)
+      expect(extended.slice(1)).toEqual(original)
+    }
+  })
+
   it('preserves historical strength before a rule ends when the start is made explicit', () => {
     const h = { ...series, recurrence: 'every day until 2026-03-31' }
     const logs = Array.from({ length: 31 }, (_, i) => rec(addDaysISO('2026-03-01', i)))

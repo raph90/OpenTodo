@@ -272,6 +272,10 @@ type tally struct{ points, count float64 }
 // count and points on each day, after its daily cap, in effect order.
 func Points(statID string, effects []opsync.Entity, d Data, from, today string) map[string][]Part {
 	d.Tallies = habits.EffectiveTallies(d.Tasks, effects, d.Tallies)
+	return points(statID, effects, d, from, today)
+}
+
+func points(statID string, effects []opsync.Entity, d Data, from, today string) map[string][]Part {
 	out := map[string][]Part{}
 	if from > today {
 		return out

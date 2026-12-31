@@ -39,6 +39,14 @@ func TestActivityLinkHistory(t *testing.T) {
 			t.Fatalf("move replay: %v", got)
 		}
 	}
+	moved["deleted_at"] = opsync.JSONOf(3)
+	older := row("older", "cake", "phone:log:older", 100)
+	older["log_origin"], older["log_revision"] = opsync.JSONOf("c"), opsync.JSONOf(1)
+	for _, logs := range [][]opsync.Entity{{older, moved}, {moved, older}} {
+		if len(read(logs...)) != 0 || len(EffectiveTallies(tasks, nil, logs)) != 0 {
+			t.Fatal("older offline move revived a removed entry")
+		}
+	}
 	tasks[0]["project_id"] = opsync.JSONOf("shared")
 	if read(cake)[date] != 0 {
 		t.Fatal("a shared activity contributed")

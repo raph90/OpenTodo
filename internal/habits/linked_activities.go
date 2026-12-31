@@ -23,11 +23,13 @@ func logID(row opsync.Entity) string {
 	return row.String("id")
 }
 
-func originalTallies(tallies []opsync.Entity) []opsync.Entity {
+// OriginalTallies resolves moves before dropping tombstones. A delayed older
+// move cannot bring back an entry removed after a newer move.
+func OriginalTallies(tallies []opsync.Entity) []opsync.Entity {
 	byOrigin := map[[2]string]int{}
 	rows := make([]opsync.Entity, 0, len(tallies))
 	for _, x := range tallies {
-		if x.Deleted() || x["linked_source"] != nil {
+		if x["linked_source"] != nil {
 			continue
 		}
 		key := [2]string{x.String("series_id"), logID(x)}
@@ -42,7 +44,7 @@ func originalTallies(tallies []opsync.Entity) []opsync.Entity {
 		byOrigin[key] = len(rows)
 		rows = append(rows, x)
 	}
-	return rows
+	return slices.DeleteFunc(rows, opsync.Entity.Deleted)
 }
 
 func closesCycle(source, target string, edges map[string][]string) bool {
@@ -71,7 +73,7 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 	if !slices.ContainsFunc(effects, pair) {
 		for _, row := range tallies {
 			if row.String("log_origin") != "" {
-				return originalTallies(tallies)
+				return OriginalTallies(tallies)
 			}
 		}
 		return tallies
@@ -96,7 +98,7 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 		edges[src] = append(edges[src], dst)
 		links[e.String("id")] = *cfg
 	}
-	rows := originalTallies(tallies)
+	rows := OriginalTallies(tallies)
 	index := map[string][]opsync.Entity{}
 	for _, row := range rows {
 		if row.String("date") != "" && row.Number("count") > 0 {

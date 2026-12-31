@@ -624,6 +624,8 @@ async function reverse(entry: AssistantUndo, src: Reversal): Promise<{ restored:
       // restores it. A default reminder also loses its offset (default-reminders D4).
       if (row && !row.deleted_at) {
         Object.assign(patch, inv.patch, { deleted_at: Date.now() })
+        // Undoing a move retires the replacement, not the restored log. Redo reattaches it.
+        if (inv.entity === 'habit_tally' && row.log_origin) patch.log_origin = ''
         for (const f of Object.keys(patch)) now[f] = norm(readField(row, f))
       }
     } else if (inv.open && row && (row.completed_at || row.skipped)) {

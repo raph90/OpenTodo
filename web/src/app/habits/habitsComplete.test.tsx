@@ -116,11 +116,11 @@ describe('the habit page', () => {
     return out
   }
 
-  it('puts Check in, Tiny version and Skip this day side by side, and the tiny version logs today', async () => {
+  it('offers Check in, Tiny version, Skip and Failed together, and the tiny version logs today', async () => {
     const read = await habit('Read', 'every day', '2026-11-11', { habit_tiny: 'One page' })
     const r = await render(<HabitPage id={read} />)
-    await waitFor(() => log().length === 3, 'the log row')
-    expect(log()).toEqual(['Check in', 'Tiny version', 'Skip'])
+    await waitFor(() => log().length === 4, 'the log row')
+    expect(log()).toEqual(['Check in', 'Tiny version', 'Skip', 'Failed'])
     expect(document.querySelector('[data-page-actions] [data-check-in]')).toBeNull()
     expect((await menu()).filter((x) => /tiny|Skip/i.test(x))).toEqual([])
     await click(document.querySelector<HTMLElement>('[data-habit-log] [data-log-tiny]')!)
@@ -147,7 +147,10 @@ describe('the habit page', () => {
     const gym = await habit('Gym', 'every day', '2026-11-11', { habit_target: 3, habit_period: 'week' })
     let r = await render(<HabitPage id={gym} />)
     await waitFor(() => log().length > 0, 'Gym')
-    expect(log()).toEqual(['Check in', 'Tiny version', 'Skip'])
+    expect(log()).toEqual(['Check in', 'Tiny version', 'Skip', 'Failed'])
+    await click([...document.querySelectorAll<HTMLButtonElement>('[data-habit-log] button')].find((b) => b.textContent?.trim() === 'Failed')!)
+    await waitFor(async () => (await record(gym))?.failed === true, 'failed target day')
+    expect(await record(gym)).toMatchObject({ failed: true, skipped: true })
     await r.unmount()
     r = await render(<HabitPage id={run} />)
     await waitFor(() => !!document.querySelector('[data-log-skip]'), 'Skip this day')

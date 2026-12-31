@@ -6,6 +6,28 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 )
 
+func TestLinkedActivityLateMove(t *testing.T) {
+	f := activityFixture(t)
+	f.put("u1", "effect", ids.NameID("activity-activity", "chores:takeaway"), map[string]any{
+		"source_kind": "activity", "source_id": "chores", "target_kind": "activity", "target_id": "takeaway", "amount": 1, "activity_link": `{}`,
+	})
+	f.put("u1", "stat", "rate", map[string]any{"kind": "measured", "title": "Rate", "activity_id": "takeaway", "window_days": 1, "zero": 0, "hundred": 4})
+	move := func(id, date string, revision int) {
+		f.put("u1", "habit_tally", id, map[string]any{"series_id": "chores", "date": date, "device": "phone:log:" + id,
+			"count": 2, "log_origin": "original", "log_revision": revision})
+	}
+	move("newer", "2026-10-11", 2)
+	f.put("u1", "habit_tally", "newer", map[string]any{"deleted_at": 3})
+	move("older", "2026-10-12", 1)
+	list := f.mustCall(agent("u1"), "list_activities", nil)["activities"].([]map[string]any)
+	if list[1]["today"] != 0.0 || list[2]["today"] != 0.0 {
+		t.Errorf("removed log returned: %v", list)
+	}
+	if got := f.mustCall(agent("u1"), "stat_summary", map[string]any{"id": "rate"})["level"]; got != nil {
+		t.Errorf("removed log counted in stats: %v", got)
+	}
+}
+
 func TestLinkedActivityTotals(t *testing.T) {
 	f := activityFixture(t)
 	link := func(source, target, config string, amount float64) {

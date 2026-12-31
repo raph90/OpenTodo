@@ -10,9 +10,29 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
+	"github.com/OpenTodoApp/opentodo/internal/ids"
 	"github.com/OpenTodoApp/opentodo/internal/measures"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
+
+func TestLinkedActivityHoldsEstimate(t *testing.T) {
+	const day = "2026-10-15"
+	j := opsync.JSONOf
+	d := Data{DayOf: utcDay, Tallies: []opsync.Entity{{
+		"id": j("log"), "series_id": j("a"), "date": j(day), "device": j("web:log:1"), "count": j(1),
+	}}}
+	for _, id := range []string{"a", "b"} {
+		d.Tasks = append(d.Tasks, taskOf(vTask{ID: id, Habit: true, HabitActivity: true}))
+	}
+	link := opsync.Entity{"id": j(ids.NameID("activity-activity", "a:b")), "source_kind": j("activity"),
+		"source_id": j("a"), "target_kind": j("activity"), "target_id": j("b"), "amount": j(1), "activity_link": j("{}")}
+	hold := opsync.Entity{"id": j("hold"), "source_kind": j("activity"), "source_id": j("b"),
+		"target_kind": j("stat"), "target_id": j("estimate"), "holds": j(true)}
+	_, days := Holds("estimate", []opsync.Entity{link, hold}, d, day, day)
+	if !slices.Equal(days[day], []string{"hold"}) {
+		t.Fatalf("expected linked activity to hold the estimate, got %v", days)
+	}
+}
 
 type vTask struct {
 	ID            string   `json:"id"`
