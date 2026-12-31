@@ -139,6 +139,18 @@ func TestHabitsRouteAgentToken(t *testing.T) {
 }
 
 // OpenSpec change habit-targets, "Targets and amounts in tools and routes".
+func TestAmountBeforeHabitStart(t *testing.T) {
+	e, id := habitEnv(t)
+	resp, out := e.do("PATCH", "/api/v1/tasks/"+id, map[string]any{"habit_amount": 8, "habit_start_date": "2026-10-11"})
+	e.mustStatus(resp, 200, out)
+	before := countOps(t, e)
+	resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"date": "2026-10-10", "amount": 1})
+	e.mustStatus(resp, 400, out)
+	if errCode(out) != "invalid_input" || countOps(t, e) != before {
+		t.Fatalf("expected invalid input without writes: %v", out)
+	}
+}
+
 func TestHabitsRouteAmounts(t *testing.T) {
 	e := ownerEnv(t)
 	e.now.Freeze(time.Date(2026, 10, 12, 12, 0, 0, 0, time.Local))

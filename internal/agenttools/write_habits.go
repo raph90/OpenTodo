@@ -418,6 +418,8 @@ func (r *Registry) planLogAmount(ctx context.Context, c Caller, snap *snapshot, 
 	tallies = overlay.habitRows("habit_tally", tallies)
 	writes, sum, err := habits.PlanAmount(id, t, snap.tasks, tallies, date, a.add, a.exact, device, stamp(), today)
 	switch {
+	case errors.Is(err, habits.ErrNotADay):
+		return Plan{}, toolErr("invalid_input", "date: not a scheduled day of the habit from its first one to today; nothing was changed")
 	case errors.Is(err, habits.ErrNoAmount):
 		return Plan{}, toolErr("invalid_input", "amount: the habit has no amount (only a habit with an amount, such as 8 glasses, takes one); nothing was changed")
 	case errors.Is(err, habits.ErrFuture):

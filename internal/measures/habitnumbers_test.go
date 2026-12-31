@@ -84,6 +84,15 @@ func runHabitNumberFixture(t *testing.T, h habitNumberFixture) {
 	}
 }
 
+func TestHabitRateFromExplicitHistory(t *testing.T) {
+	const today = "2026-10-12"
+	h := ent(map[string]any{"id": "h", "habit": true, "recurrence": "every day", "due": map[string]string{"date": today}, "habit_start_date": "2026-10-11"})
+	got := HabitSeries(HabitRef{SeriesID: "h", Number: "rate", Weeks: 1}, h, []opsync.Entity{h}, today, habits.Options{}, "")
+	if len(got) == 0 || got[len(got)-1].Value != 0 {
+		t.Fatalf("missing rate for yesterday's missed day: %v", got)
+	}
+}
+
 func TestBackfilledNumbersAfterClearingStart(t *testing.T) {
 	const date = "2026-01-01"
 	root := ent(map[string]any{"id": "root", "habit": true, "recurrence": "every day", "habit_start_date": date})

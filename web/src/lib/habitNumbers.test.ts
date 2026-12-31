@@ -36,6 +36,11 @@ describe('habit references', () => {
 })
 
 describe('a habit number\'s history', () => {
+  it('reports a zero rate for an explicit missed day before any check-ins', () => {
+    const rows = [{ ...series, habit_start_date: '2026-12-14' }]
+    expect(habitNumberSeries({ seriesId: 'h', number: 'rate', weeks: 1 }, rows, TODAY).at(-1)?.value).toBe(0)
+  })
+
   it('keeps backfilled numeric readings after clearing the start beyond 50 pieces', () => {
     const date = '2026-01-01'
     const root = { ...series, habit_start_date: date as string | null }

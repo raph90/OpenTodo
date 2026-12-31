@@ -4,7 +4,7 @@
 // at the end of that day; today's is exactly what the habit's page shows.
 import { addDaysISO } from './dateParts'
 import { habitValues } from './goalAverage'
-import { habitGoal, habitRowsOf, habitRule, habitStats, measureUnit, scheduled, type HabitOptions } from './habits'
+import { habitGoal, habitRowsOf, habitRule, habitStats, habitViewDate, measureUnit, scheduled, type HabitOptions } from './habits'
 import { lineageOf } from './lineage'
 import { isRecordOf, recordDate } from './recurring'
 import { keptRate } from './trends'
@@ -132,8 +132,13 @@ export function habitNumberSeries(
   const rows = habitRowsOf(tasks)(series)
   const all = [series, ...rows.filter((r) => r.id !== series.id)]
   const tallies = [...(opts.tallies ?? [])]
-  const ids = lineageOf(series, tasks, true).map((p) => p.task.id)
-  const start = [firstDay(ids, rows, tallies), from].filter((d): d is string => !!d).sort().pop()
+  const pieces = lineageOf(series, tasks, true)
+  const ids = pieces.map((p) => p.task.id)
+  const root = pieces[0].task
+  const history = root.habit_start_date && ref.number !== 'value' && ref.number !== 'amount'
+    ? habitViewDate(root, root.habit_start_date, opts) : null
+  const first = [firstDay(ids, rows, tallies), history].filter((d): d is string => !!d).sort()[0]
+  const start = [first, from].filter((d): d is string => !!d).sort().pop()
   if (!start || start > today) return []
   const out: GoalMetricEntry[] = []
   const refText = habitRef(ref.seriesId, ref.number, ref.weeks)

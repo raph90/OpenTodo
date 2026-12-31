@@ -199,7 +199,11 @@ func HabitSeries(ref HabitRef, series opsync.Entity, tasks []opsync.Entity, toda
 		}
 	}
 	ids := map[string]bool{}
-	for _, p := range opsync.HabitLineage(ref.SeriesID, series, tasks) {
+	pieces := opsync.HabitLineage(ref.SeriesID, series, tasks)
+	if ref.Number != "value" && ref.Number != "amount" {
+		see(pieces[0].Row.String("habit_start_date"))
+	}
+	for _, p := range pieces {
 		ids[p.ID] = true
 		for _, t := range tasks {
 			if !t.Deleted() && opsync.IsRecordOf(p.ID, t) {
