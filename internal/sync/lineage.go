@@ -113,7 +113,7 @@ func collectLineage(id string, row Entity, tasks []Entity, history bool) []piece
 		return later[i].id < later[j].id
 	})
 	out = append(out, later...)
-	if len(out) <= MaxPieces || (history && out[0].row.String("habit_start_date") != "") {
+	if history || len(out) <= MaxPieces {
 		return out
 	}
 	kept := out[len(out)-MaxPieces:]
@@ -253,7 +253,7 @@ func Lineage(id string, row Entity, tasks []Entity) []LineagePiece {
 	return lineagePieces(lineageOf(id, row, tasks))
 }
 
-// HabitLineage retains original rules and record owners for explicit backfill.
+// HabitLineage keeps past record owners even after the history start is cleared.
 func HabitLineage(id string, row Entity, tasks []Entity) []LineagePiece {
 	return lineagePieces(collectLineage(id, row, tasks, true))
 }

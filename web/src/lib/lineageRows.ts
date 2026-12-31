@@ -13,7 +13,7 @@ export async function lineageRows(seriesId: string, scanned?: Task[]): Promise<T
   const roots = (await db.tasks.bulkGet([...new Set(named)])).filter((tk): tk is Task => !!tk)
   const ids = new Set(lineageOf(series, [...rows, ...roots], !!series.habit).map((p) => p.task.id))
   const ancestors = new Set<string>()
-  if (series.split_from) {
+  if (!series.habit && series.split_from) {
     const byId = new Map([...rows, ...roots].map((t) => [t.id, t]))
     let parent = series.split_from.series
     while (parent && !ancestors.has(parent)) {

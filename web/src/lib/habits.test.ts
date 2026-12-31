@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { logicalToday, setDayStart } from './dates'
 import { completeTask, createTask, resetDeviceId } from './ops'
-import { habitRule, habitStats, monthGrid, pieceFor, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { habitRule, habitStats, monthGrid, patchHabitStats, pieceFor, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
 import { addDaysISO } from './dateParts'
 import rawVectors from './habits.vectors.json'
 import { ownForExact, planAmount } from './habitAmounts'
@@ -68,6 +68,14 @@ function recordRows(seriesId: string, records: Record<string, string>): Task[] {
   })
 }
 
+it('invalidates cached streaks when an original task gains or loses a history start', () => {
+  const original = task({ id: ROOT, habit: false, recurrence: 'every day' })
+  const extended = { ...original, habit_start_date: '2025-12-31' }
+  for (const [before, after] of [[original, extended], [extended, original]]) {
+    expect(patchHabitStats(new Map(), [{ id: ROOT, before, after }])).toBeNull()
+  }
+})
+
 it('backfills against the original rule after more than 50 pieces and a conversion', () => {
   const root = task({ id: ROOT, habit: false, recurrence: 'every wed', due: { date: '2025-12-31' }, habit_start_date: '2025-12-31' })
   const all = [root]
@@ -79,6 +87,10 @@ it('backfills against the original rule after more than 50 pieces and a conversi
   expect(monthGrid(last, all, 2026, 1, '2026-02-20')[0].state).toBe('blank')
   expect(monthGrid(last, all, 2025, 12, '2026-02-20')[30].state).toBe('missed')
   expect(pieceFor(last, all, '2025-12-31').id).toBe(ROOT)
+  all.push(...recordRows(ROOT, { '2025-12-31': 'done' }))
+  root.habit_start_date = null
+  expect(monthGrid(last, all, 2025, 12, '2026-02-20')[30].state).toBe('done')
+  expect(habitStats(last, all, '2026-02-20')?.best).toBe(1)
 })
 
 it('accepts a past amount on the start but not before it', () => {

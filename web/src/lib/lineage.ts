@@ -61,7 +61,8 @@ export function lineageOf(series: Task, tasks: Iterable<Task>, history = false):
     .map((p): Piece => ({ task: p.id === series.id ? series : p, start: splitOf(p)!.date }))
     .sort((a, b) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : a.task.id < b.task.id ? -1 : 1))
   const out: Piece[] = [{ task: root.id === series.id ? series : root, start: null }, ...later]
-  if (out.length <= MAX_PIECES || (history && out[0].task.habit_start_date)) return out
+  // Clearing the history start must not hide records on older pieces.
+  if (history || out.length <= MAX_PIECES) return out
   const kept = out.slice(out.length - MAX_PIECES)
   return kept.some((p) => p.task.id === series.id) ? kept : [{ task: series, start: null }]
 }

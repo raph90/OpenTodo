@@ -778,7 +778,7 @@ export function continuedIds(tasks: readonly Task[]): Set<string> {
 }
 
 /** A row a habit's streak reads: a habit, an occurrence record of a series, or part of a split lineage. */
-const habitRow = (t: Task | undefined) => !!t && (!!t.habit || !!t.series_id || !!t.split_from)
+const habitRow = (t: Task | undefined) => !!t && (!!t.habit || !!t.series_id || !!t.split_from || !!t.habit_start_date)
 
 /**
  * habitStatsMap after `changes` (incremental-list-updates D2): the same map when no

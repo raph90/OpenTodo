@@ -157,6 +157,11 @@ func TestHistoryBeyondPieceLimit(t *testing.T) {
 	if days[0].State != Missed || days[1].State != Blank || PieceFor(id, last, all, "2025-12-31") != series {
 		t.Fatalf("backfill must use the original Wednesday rule and owner: %+v", days)
 	}
+	all = append(all, recordRows(series, map[string]string{"2025-12-31": "done"})...)
+	all[0]["habit_start_date"] = opsync.JSONOf(nil)
+	if got := Days(id, last, all, "2025-12-31", "2025-12-31", dueDate(last)); got[0].State != Done {
+		t.Fatalf("clearing the date hid a saved check-in: %v", got)
+	}
 }
 
 func TestAmountHistoryStart(t *testing.T) {
