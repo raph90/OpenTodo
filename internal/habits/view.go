@@ -128,7 +128,7 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	}
 	if goal := Goal(row); goal > 0 {
 		ids := map[string]bool{}
-		for _, p := range opsync.Lineage(id, row, tasks) {
+		for _, p := range opsync.HabitLineage(id, row, tasks) {
 			ids[p.ID] = true
 		}
 		n := AmountsOf(ids, opts.Tallies)[today]
@@ -205,7 +205,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 	}
 	notes := map[string]string{}
 	values := map[string]*float64{}
-	pieces := opsync.Lineage(id, row, tasks)
+	pieces := opsync.HabitLineage(id, row, tasks)
 	for _, t := range tasks {
 		if t.Deleted() {
 			continue

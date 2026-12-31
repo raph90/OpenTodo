@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { logicalToday, setDayStart } from './dates'
 import { completeTask, createTask, resetDeviceId } from './ops'
-import { habitRule, habitStats, monthGrid, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { habitRule, habitStats, monthGrid, pieceFor, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { addDaysISO } from './dateParts'
 import rawVectors from './habits.vectors.json'
 import { ownForExact, planAmount } from './habitAmounts'
 import { occurrenceId } from './ids'
@@ -66,6 +67,19 @@ function recordRows(seriesId: string, records: Record<string, string>): Task[] {
     })
   })
 }
+
+it('backfills against the original rule after more than 50 pieces and a conversion', () => {
+  const root = task({ id: ROOT, habit: false, recurrence: 'every wed', due: { date: '2025-12-31' }, habit_start_date: '2025-12-31' })
+  const all = [root]
+  for (let i = 1; i <= 50; i++) {
+    const date = addDaysISO('2026-01-01', i)
+    all.push(task({ id: `part-${i}`, habit: true, recurrence: 'every day', due: { date }, split_from: { series: all.at(-1)!.id, date } }))
+  }
+  const last = all.at(-1)!
+  expect(monthGrid(last, all, 2026, 1, '2026-02-20')[0].state).toBe('blank')
+  expect(monthGrid(last, all, 2025, 12, '2026-02-20')[30].state).toBe('missed')
+  expect(pieceFor(last, all, '2025-12-31').id).toBe(ROOT)
+})
 
 it('accepts a past amount on the start but not before it', () => {
   const [series] = rows('every day', '2026-10-12', {}, undefined, { habit_start_date: '2026-10-11', habit_amount: 8 })

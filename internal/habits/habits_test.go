@@ -151,6 +151,12 @@ func TestHistoryBeyondPieceLimit(t *testing.T) {
 	if got := View(id, last, all, dueDate(last), nil, Options{}); got.HistoryStart != "2025-12-31" {
 		t.Fatalf("lost history start: %+v", got)
 	}
+	all[0]["recurrence"] = opsync.JSONOf("every wed")
+	delete(all[0], "habit")
+	days := Days(id, last, all, "2025-12-31", "2026-01-01", dueDate(last))
+	if days[0].State != Missed || days[1].State != Blank || PieceFor(id, last, all, "2025-12-31") != series {
+		t.Fatalf("backfill must use the original Wednesday rule and owner: %+v", days)
+	}
 }
 
 func TestAmountHistoryStart(t *testing.T) {
@@ -163,6 +169,9 @@ func TestAmountHistoryStart(t *testing.T) {
 	}
 	if _, total, err := PlanAmount(series, h, all, nil, "2026-10-11", 1, nil, "phone", 1, "2026-10-12"); err != nil || total != 1 {
 		t.Fatalf("first day: %v, %v", total, err)
+	}
+	if writes, err := PlanActivityCheckIn(series, h, all, nil, "2026-10-10", ActivityCheckIn+"entry", 1, "2026-10-12"); err != nil || len(writes) != 0 {
+		t.Fatalf("independent activity should survive without a premature check-in: %v %v", writes, err)
 	}
 }
 

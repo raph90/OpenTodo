@@ -32,7 +32,7 @@ export interface Piece {
  * all, is a lineage of one. `series` stands for its own row (it may carry unsaved
  * values).
  */
-export function lineageOf(series: Task, tasks: Iterable<Task>): Piece[] {
+export function lineageOf(series: Task, tasks: Iterable<Task>, history = false): Piece[] {
   const list = Array.isArray(tasks) ? (tasks as Task[]) : [...tasks]
   const pieces = list.filter((t) => splitOf(t) && !t.deleted_at && !t.series_id)
   if (!pieces.length && !splitOf(series)) return [{ task: series, start: null }]
@@ -61,7 +61,7 @@ export function lineageOf(series: Task, tasks: Iterable<Task>): Piece[] {
     .map((p): Piece => ({ task: p.id === series.id ? series : p, start: splitOf(p)!.date }))
     .sort((a, b) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : a.task.id < b.task.id ? -1 : 1))
   const out: Piece[] = [{ task: root.id === series.id ? series : root, start: null }, ...later]
-  if (out.length <= MAX_PIECES) return out
+  if (out.length <= MAX_PIECES || (history && out[0].task.habit_start_date)) return out
   const kept = out.slice(out.length - MAX_PIECES)
   return kept.some((p) => p.task.id === series.id) ? kept : [{ task: series, start: null }]
 }

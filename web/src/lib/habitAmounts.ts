@@ -51,7 +51,7 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   device: string, now: number, today: string): AmountPlan | null {
   const goal = habitGoal(series)
   if (!goal || date > today) return null
-  const pieces = lineageOf(series, tasks)
+  const pieces = lineageOf(series, tasks, true)
   if (date < today && historyRoot(series, tasks)?.habit_start_date &&
     habitDays(series, tasks, date, date, today, { tallies, storedDates: true })[0]?.state === 'blank') return null
   const ids = new Set(pieces.map((p) => p.task.id))

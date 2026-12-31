@@ -264,7 +264,7 @@ func scheduleOf(id string, series opsync.Entity, tasks []opsync.Entity) *measure
 	if _, ok := Rule(series); !ok {
 		return nil
 	}
-	pieces := opsync.Lineage(id, series, tasks)
+	pieces := opsync.HabitLineage(id, series, tasks)
 	m := &measure{records: map[string]string{}, historyStart: historyStart(series, tasks)}
 	for _, p := range pieces {
 		row := p.Row
@@ -335,7 +335,7 @@ func HistoryRoot(row opsync.Entity, lookup func(string) opsync.Entity) opsync.En
 		}
 		seen[parent.Series] = true
 		row = lookup(parent.Series)
-		if row == nil || !IsHabit(row) {
+		if row == nil || row.Deleted() || row.String("series_id") != "" || IsActivity(row) {
 			return nil
 		}
 	}
@@ -347,7 +347,7 @@ func historyStart(row opsync.Entity, tasks []opsync.Entity) string {
 	}
 	byID := make(map[string]opsync.Entity)
 	for _, t := range tasks {
-		if IsHabit(t) {
+		if !t.Deleted() && t.String("series_id") == "" && !IsActivity(t) {
 			byID[t.String("id")] = t
 		}
 	}

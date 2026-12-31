@@ -59,7 +59,7 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
       if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })
     }
     if (habitGoal(series) > 0) {
-      const ids = new Set(lineageOf(series, tasks).map((p) => p.task.id))
+      const ids = new Set(lineageOf(series, tasks, true).map((p) => p.task.id))
       for (const x of tallies) if (x.date === date && ids.has(x.series_id) && !x.deleted_at && x.count > 0) changes.push({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } })
     }
     return changes.length ? changes : null

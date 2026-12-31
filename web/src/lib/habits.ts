@@ -442,7 +442,7 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, inc
 /** The setting belongs to the root even when the schedule keeps only the latest pieces. */
 export function historyRoot(series: Task, rows: readonly Task[]): Task | undefined {
   if (!series.split_from) return series
-  const byId = new Map(rows.filter((t) => t.habit && !t.deleted_at && !t.series_id && !t.habit_activity).map((t) => [t.id, t]))
+  const byId = new Map(rows.filter((t) => !t.deleted_at && !t.series_id && !t.habit_activity).map((t) => [t.id, t]))
   const seen = new Set<string>()
   let current: Task | undefined = series
   while (current?.split_from) {
@@ -456,7 +456,7 @@ export function historyRoot(series: Task, rows: readonly Task[]): Task | undefin
 function scheduleOf(series: Task, list: readonly Task[]): Measure | null {
   const rule = habitRule(series)
   if (!rule) return null
-  const pieces = lineageOf(series, list)
+  const pieces = lineageOf(series, list, true)
   const historyStart = historyRoot(series, list)?.habit_start_date
   if (pieces.length === 1) {
     const dueDate = series.due?.date ?? null

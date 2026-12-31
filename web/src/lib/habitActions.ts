@@ -432,7 +432,7 @@ async function changeAmountNow(seriesId: string, how: AmountChange, opts: Amount
   if (!series) return null
   const today = opts.today ?? logicalToday()
   const rows = await lineageRows(seriesId)
-  const ids = lineageOf(series, rows).map((p) => p.task.id)
+  const ids = lineageOf(series, rows, true).map((p) => p.task.id)
   const tallies = await db.habitTallies.where('series_id').anyOf(ids).toArray()
   const now = opts.now ?? Date.now()
   const date = opts.date ?? today
@@ -463,7 +463,7 @@ async function setPastDayNow(seriesId: string, date: string, choice: DayChoice, 
   const displayDate = habitViewDate(piece, date, undefined, record?.completed_at ? record.due : piece.due)
   const instances = await dayInstanceChanges(series, displayDate, choice, now)
   // An amount habit's Clear also zeroes the day's tallies (they are what the day reads from).
-  const ids = lineageOf(series, rows).map((p) => p.task.id)
+  const ids = lineageOf(series, rows, true).map((p) => p.task.id)
   const tallies = choice === 'clear' && habitGoal(series) > 0 ? await db.habitTallies.where('series_id').anyOf(ids).toArray() : []
   const checkDate = habitCheckDay(series, today, rows)
   // The overdue occurrence's own day moves the habit on (overdue-habit-past-days), judged by the calendar day;
@@ -514,7 +514,7 @@ export async function dayChoiceExtras(seriesId: string, date: string, choice: Da
   const shown = habitViewDate(piece, date, undefined, record?.due ?? piece.due)
   const instances = await dayInstanceChanges(series, shown, choice, now)
   if (choice !== 'clear' || habitGoal(series) <= 0) return instances
-  const ids = new Set(lineageOf(series, rows).map((p) => p.task.id))
+  const ids = new Set(lineageOf(series, rows, true).map((p) => p.task.id))
   const tallies = (await db.habitTallies.where('series_id').anyOf([...ids]).toArray()).filter((x) => x.date === date && !x.deleted_at && x.count > 0)
   return [...instances, ...tallies.map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { count: 0 } }))]
 }

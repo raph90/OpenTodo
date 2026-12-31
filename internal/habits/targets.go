@@ -220,7 +220,7 @@ func PlanClearTallies(id string, row opsync.Entity, tasks, tallies []opsync.Enti
 		return nil
 	}
 	lineage := map[string]bool{}
-	for _, p := range opsync.Lineage(id, row, tasks) {
+	for _, p := range opsync.HabitLineage(id, row, tasks) {
 		lineage[p.ID] = true
 	}
 	var out []Write
@@ -261,10 +261,13 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	if date > today {
 		return nil, 0, ErrFuture
 	}
-	pieces := opsync.Lineage(id, row, tasks)
+	pieces := opsync.HabitLineage(id, row, tasks)
 	if date < today && historyStart(row, tasks) != "" {
 		days := DaysWith(id, row, tasks, date, date, today, Options{Tallies: tallies})
 		if len(days) != 1 || days[0].State == Blank {
+			if linked {
+				return nil, 0, nil
+			}
 			return nil, 0, ErrNotADay
 		}
 	}
