@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { linkCandidates, type LinkPickerInput } from './linkPicker'
-import type { Goal, Measure, Project, Stat, Task } from './types'
+import type { Goal, Measure, Note, Person, Project, Stat, Task } from './types'
 
 // The `[[` picker's goals, stats, measures and activities (OpenSpec change note-links-goals).
 const task = (id: string, title: string, extra: Partial<Task> = {}) => ({ id, title, project_id: null, parent_id: null, deleted_at: null, completed_at: null, ...extra }) as unknown as Task
@@ -9,7 +9,7 @@ const plan = <T,>(id: string, title: string, extra: Partial<T> = {}) => ({ id, t
 const base: LinkPickerInput = {
   tasks: [task('t1', 'Run errands'), task('a1', 'Run in the park', { habit: true, habit_activity: true } as Partial<Task>)],
   projects: [{ id: 'p1', name: 'Running club', deleted_at: null, archived: false } as unknown as Project],
-  notes: [],
+  notes: [], people: [],
   scope: null,
   self: 'note:n0',
   untitled: 'Untitled note',
@@ -34,4 +34,21 @@ it('offers goals, stats and measures only with Goals on, activities as activitie
 
 it('offers none of them in a shared project\'s note', () => {
   expect(kinds({ ...base, scope: 'p1', tasks: [] })).toEqual(['project:p1'])
+})
+
+// People in the `[[` picker (OpenSpec change people-in-notes): name, nickname, order and scope.
+const person = (id: string, name: string, nickname = '') => ({ id, name, nickname, created_at: 1 }) as Person
+const input = (over: Partial<LinkPickerInput> = {}): LinkPickerInput => ({
+  tasks: [{ id: 't', title: 'Call Ada', project_id: null } as Task], projects: [], notes: [{ id: 'n', title: 'Ada and the garden', project_id: null } as Note],
+  people: [person('ada', 'Ada Rossi'), person('marta', 'Margherita Conti', 'Marta')], scope: null, self: '', untitled: 'Untitled note', ...over,
+})
+const found = (q: string, over?: Partial<LinkPickerInput>) => linkCandidates(q, input(over)).map((c) => `${c.kind}:${c.id}`)
+
+describe('people in the link picker', () => {
+  it('come after notes, tasks and projects', () => expect(found('ada')).toEqual(['note:n', 'task:t', 'person:ada']))
+  it('are found by nickname, which is shown beside the name', () => {
+    expect(linkCandidates('marta', input())).toEqual([{ kind: 'person', id: 'marta', title: 'Margherita Conti', secondary: 'Marta', done: false }])
+    expect(found('marta conti')).toEqual(['person:marta'])
+  })
+  it('are never offered in a note of a shared project', () => expect(found('ada', { scope: 'shared' })).toEqual([]))
 })

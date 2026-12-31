@@ -193,6 +193,13 @@
    "now",
    "right now"
   ],
+  "projectWords": [
+   "project"
+  ],
+  "labelWords": [
+   "label",
+   "tag"
+  ],
   "morningWords": [
    "this morning"
   ],
@@ -593,6 +600,13 @@
   ],
   "nowWords": [
    "jetzt"
+  ],
+  "projectWords": [
+   "projekt"
+  ],
+  "labelWords": [
+   "label",
+   "etikett"
   ],
   "morningWords": [
    "heute morgen",
@@ -995,6 +1009,13 @@
   "nowWords": [
    "maintenant"
   ],
+  "projectWords": [
+   "projet"
+  ],
+  "labelWords": [
+   "etiquette",
+   "etiquette"
+  ],
   "morningWords": [
    "ce matin"
   ],
@@ -1389,6 +1410,12 @@
   "nowWords": [
    "adesso"
   ],
+  "projectWords": [
+   "progetto"
+  ],
+  "labelWords": [
+   "etichetta"
+  ],
   "morningWords": [
    "stamattina",
    "stamani",
@@ -1781,6 +1808,12 @@
   ],
   "nowWords": [
    "ahora"
+  ],
+  "projectWords": [
+   "proyecto"
+  ],
+  "labelWords": [
+   "etiqueta"
   ],
   "morningWords": [
    "esta manana"
@@ -2175,6 +2208,13 @@
   ],
   "nowWords": [
    "agora"
+  ],
+  "projectWords": [
+   "projeto",
+   "projecto"
+  ],
+  "labelWords": [
+   "etiqueta"
   ],
   "morningWords": [
    "esta manha",
@@ -2584,6 +2624,12 @@
   ],
   "nowWords": [
    "nu"
+  ],
+  "projectWords": [
+   "project"
+  ],
+  "labelWords": [
+   "label"
   ],
   "morningWords": [
    "vanochtend",
@@ -2998,6 +3044,12 @@
   "nowWords": [
    "simdi"
   ],
+  "projectWords": [
+   "proje"
+  ],
+  "labelWords": [
+   "etiket"
+  ],
   "morningWords": [
    "bu sabah"
   ],
@@ -3379,6 +3431,12 @@
   ],
   "nowWords": [
    "teraz"
+  ],
+  "projectWords": [
+   "projekt"
+  ],
+  "labelWords": [
+   "etykieta"
   ],
   "morningWords": [
    "dzis rano",
@@ -3871,6 +3929,12 @@
   ],
   "nowWords": [
    "сеичас"
+  ],
+  "projectWords": [
+   "проект"
+  ],
+  "labelWords": [
+   "метка"
   ],
   "morningWords": [
    "сегодня утром"
@@ -4378,6 +4442,12 @@
   "nowWords": [
    "tagad"
   ],
+  "projectWords": [
+   "projekts"
+  ],
+  "labelWords": [
+   "birka"
+  ],
   "morningWords": [
    "sorit"
   ],
@@ -4778,6 +4848,12 @@
   ],
   "nowWords": [
    "ara"
+  ],
+  "projectWords": [
+   "projecte"
+  ],
+  "labelWords": [
+   "etiqueta"
   ],
   "morningWords": [
    "aquest mati"
@@ -5204,6 +5280,12 @@
   "nowWords": [
    "nu"
   ],
+  "projectWords": [
+   "projekt"
+  ],
+  "labelWords": [
+   "etikett"
+  ],
   "morningWords": [
    "i formiddag"
   ],
@@ -5424,6 +5506,428 @@
   "dueTimeWords": [
    "vid planerad tid",
    "pa planerad tid"
+  ]
+ },
+ "da": {
+  "code": "da",
+  "dayMonthOrder": "DM",
+  "dottedIntervalCounts": true,
+  "dottedClockMeridiem": true,
+  "dayWords": {
+   "i dag": 0,
+   "i aften": 0,
+   "i morgen": 1,
+   "i overmorgen": 2,
+   "overmorgen": 2
+  },
+  "weekdays": [
+   [
+    "mandag",
+    "man.",
+    "man",
+    "mandagen"
+   ],
+   [
+    "tirsdag",
+    "tir.",
+    "tir",
+    "tirs.",
+    "tirsdagen"
+   ],
+   [
+    "onsdag",
+    "ons.",
+    "ons",
+    "onsdagen"
+   ],
+   [
+    "torsdag",
+    "tor.",
+    "tor",
+    "tors.",
+    "torsdagen"
+   ],
+   [
+    "fredag",
+    "fre.",
+    "fre",
+    "fredagen"
+   ],
+   [
+    "lørdag",
+    "lør.",
+    "lør",
+    "lørdagen"
+   ],
+   [
+    "søndag",
+    "søn.",
+    "søn",
+    "søndagen"
+   ]
+  ],
+  "months": [
+   {
+    "names": [
+     "januar"
+    ],
+    "abbr": [
+     "jan"
+    ]
+   },
+   {
+    "names": [
+     "februar"
+    ],
+    "abbr": [
+     "feb"
+    ]
+   },
+   {
+    "names": [
+     "marts"
+    ],
+    "abbr": [
+     "mar"
+    ]
+   },
+   {
+    "names": [
+     "april"
+    ],
+    "abbr": [
+     "apr"
+    ]
+   },
+   {
+    "names": [
+     "maj"
+    ],
+    "abbr": []
+   },
+   {
+    "names": [
+     "juni"
+    ],
+    "abbr": [
+     "jun"
+    ]
+   },
+   {
+    "names": [
+     "juli"
+    ],
+    "abbr": [
+     "jul"
+    ]
+   },
+   {
+    "names": [
+     "august"
+    ],
+    "abbr": [
+     "aug"
+    ]
+   },
+   {
+    "names": [
+     "september"
+    ],
+    "abbr": [
+     "sep",
+     "sept"
+    ]
+   },
+   {
+    "names": [
+     "oktober"
+    ],
+    "abbr": [
+     "okt"
+    ]
+   },
+   {
+    "names": [
+     "november"
+    ],
+    "abbr": [
+     "nov"
+    ]
+   },
+   {
+    "names": [
+     "december"
+    ],
+    "abbr": [
+     "dec"
+    ]
+   }
+  ],
+  "before": [
+   "pa",
+   "den",
+   "senest"
+  ],
+  "deadlineWords": [
+   "deadline",
+   "frist:"
+  ],
+  "byWords": [
+   "senest"
+  ],
+  "startOnWords": [
+   "start",
+   "starter"
+  ],
+  "somedayWords": [
+   "pa et tidspunkt"
+  ],
+  "sectorPhrases": {
+   "this-week": [
+    "i denne uge"
+   ],
+   "next-week": [
+    "pa et tidspunkt i næste uge"
+   ],
+   "this-month": [
+    "i denne maned"
+   ],
+   "next-month": [
+    "pa et tidspunkt i næste maned"
+   ],
+   "this-quarter": [
+    "i dette kvartal"
+   ],
+   "next-quarter": [
+    "i næste kvartal"
+   ]
+  },
+  "eveningWords": [
+   "i aften"
+  ],
+  "nowWords": [
+   "nu",
+   "lige nu"
+  ],
+  "projectWords": [
+   "projekt"
+  ],
+  "labelWords": [
+   "etiket"
+  ],
+  "morningWords": [
+   "i formiddag"
+  ],
+  "afternoonWords": [
+   "i eftermiddag"
+  ],
+  "partWords": {
+   "morning": [
+    "morgen",
+    "tidlig",
+    "formiddag"
+   ],
+   "afternoon": [
+    "eftermiddag"
+   ],
+   "evening": [
+    "aften"
+   ]
+  },
+  "nextBefore": [
+   "næste"
+  ],
+  "nextAfter": [],
+  "thisBefore": [
+   "denne",
+   "kommende"
+  ],
+  "inWords": [
+   "om"
+  ],
+  "oneWords": [
+   "en",
+   "et"
+  ],
+  "countWords": {
+   "to": 2,
+   "tre": 3,
+   "fire": 4,
+   "fem": 5,
+   "seks": 6,
+   "syv": 7,
+   "otte": 8,
+   "ni": 9,
+   "ti": 10,
+   "elleve": 11,
+   "tolv": 12
+  },
+  "units": {
+   "minute": [
+    "minut",
+    "minutter",
+    "min.",
+    "min"
+   ],
+   "hour": [
+    "time",
+    "timer",
+    "t."
+   ],
+   "day": [
+    "dag",
+    "dage"
+   ],
+   "week": [
+    "uge",
+    "uger"
+   ],
+   "month": [
+    "maned",
+    "maneder"
+   ],
+   "year": [
+    "ar"
+   ]
+  },
+  "ofWords": [],
+  "atWords": [
+   "kl.",
+   "kl",
+   "klokken"
+  ],
+  "hourWords": [],
+  "hourSuffixH": false,
+  "timeWords": {
+   "midnat": "00:00"
+  },
+  "am": [
+   "om morgenen",
+   "om formiddagen"
+  ],
+  "pm": [
+   "om eftermiddagen",
+   "om aftenen"
+  ],
+  "halfWords": [
+   "halv"
+  ],
+  "guardedAbbreviations": [
+   "man",
+   "tir",
+   "tirs.",
+   "ons",
+   "tor",
+   "tors.",
+   "fre",
+   "lør",
+   "søn"
+  ],
+  "every": [
+   "hver",
+   "hvert"
+  ],
+  "everyOne": {
+   "dagligt": "day",
+   "ugentligt": "week",
+   "manedligt": "month",
+   "arligt": "year",
+   "pa hverdage": "weekday"
+  },
+  "weekdayAll": [
+   "hverdag",
+   "hverdage"
+  ],
+  "ordinals": {
+   "første": 1,
+   "anden": 2,
+   "tredje": 3,
+   "fjerde": 4,
+   "sidste": -1
+  },
+  "ordinalArticles": [
+   "den"
+  ],
+  "ordinalOf": [
+   "i"
+  ],
+  "ofMonthWords": [
+   "i maneden",
+   "i hver maned",
+   "hver maned"
+  ],
+  "ordinalsBeforeWeekday": {},
+  "andWords": [
+   "og"
+  ],
+  "afterCompletion": [
+   "efter afslutning"
+  ],
+  "untilWords": [
+   "til og med",
+   "indtil"
+  ],
+  "timesWords": {
+   "before": [],
+   "after": [
+    "gange",
+    "gang"
+   ]
+  },
+  "everyOther": [
+   "hver anden",
+   "hvert andet"
+  ],
+  "everyOtherAround": {
+   "before": [],
+   "after": []
+  },
+  "weekOnWords": [
+   "pa"
+  ],
+  "repeatWords": [
+   "og gentag",
+   "gentag",
+   "og derefter",
+   "derefter",
+   "og"
+  ],
+  "startWords": [
+   "fra og med",
+   "fra",
+   "med start",
+   "med start den",
+   "begyndende"
+  ],
+  "monthTextBefore": [
+   "fra",
+   "til",
+   "med",
+   "siden",
+   "for",
+   "om",
+   "efter",
+   "før"
+  ],
+  "remindWords": [
+   "mind mig",
+   "pamind mig",
+   "husk mig pa",
+   "giv mig besked"
+  ],
+  "beforeWords": [
+   "før",
+   "inden",
+   "i forvejen"
+  ],
+  "afterWords": [
+   "efter",
+   "bagefter",
+   "senere"
+  ],
+  "dueTimeWords": [
+   "pa det planlagte tidspunkt",
+   "ved forfald"
   ]
  },
  "uk": {
@@ -5683,6 +6187,13 @@
   ],
   "nowWords": [
    "зараз"
+  ],
+  "projectWords": [
+   "проєкт",
+   "проект"
+  ],
+  "labelWords": [
+   "мітка"
   ],
   "morningWords": [
    "сьогодні вранці",

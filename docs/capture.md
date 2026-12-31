@@ -9,13 +9,14 @@ order: 50
 ---
 # Capturing pages
 
-Many tasks start as "deal with this page later". OpenTodo can receive a page from three places, and all of them open the same **capture screen** at `/share` on your own server:
+Many tasks start as "deal with this page later". OpenTodo can receive a page from four places, and all of them open the same **capture screen** at `/share` on your own server:
 
 | From | How | Works offline |
 | --- | --- | --- |
 | Phone or desktop share sheet | Install the app, then choose **OpenTodo** in the share menu | Yes, once the app has been opened online |
 | Any desktop browser | The bookmarklet from **Settings → Capture → Bookmarklet and extension** | The popup opens from the app's offline cache once the app has been loaded in that browser |
 | Chromium and Firefox | The browser extension in [`extension/`](../extension/) | Same as the bookmarklet in Capture screen mode |
+| Outlook (web, Windows, Mac, phones) | The [Outlook add-in](outlook.md) from **Settings → Capture → Bookmarklet and extension** | No: Outlook needs the server |
 
 The capture screen proposes:
 
@@ -108,7 +109,7 @@ Right-click to start from something else with **Add to OpenTodo**: on a link, th
 
 The extension's own texts follow the browser's interface language in English, German, French, Spanish, Italian, Portuguese and Simplified Chinese, and English otherwise; the chips and the capture screen follow your [interface language](language.md).
 
-**Install** from your browser's store: [Chrome Web Store](https://chromewebstore.google.com/detail/opentodo-capture/aohlkamgjanbbmkobfhhemdbliadlned) (Chrome, Edge, Brave and other Chromium browsers) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/opentodo-capture/).
+**Install** from your browser's store, also linked in **Settings → Capture → Bookmarklet and extension**: [Chrome Web Store](https://chromewebstore.google.com/detail/opentodo-capture/aohlkamgjanbbmkobfhhemdbliadlned) (Chrome, Edge, Brave and other Chromium browsers) or [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/opentodo-capture/).
 
 To load it without a store, download `opentodo-browser-extension-chrome.zip` or `opentodo-browser-extension-firefox.zip` from a release (or run `make extension`) and unzip it:
 

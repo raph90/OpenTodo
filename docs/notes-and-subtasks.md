@@ -32,7 +32,7 @@ These lines understand [quick add](quick-add.md); a subtask keeps its parent's p
 
 To add several at once, paste a list (up to 100 lines) into the empty **Add subtask** line and confirm **Add 3 subtasks**. Markers such as `-` and `1.` are removed as in [quick add](quick-add.md#paste-a-list); the lines are not read for dates. One **Undo** removes them all.
 
-To turn an existing task into a subtask, select it and press <kbd>Tab</kbd>: it moves under the task above it. <kbd>Shift</kbd>+<kbd>Tab</kbd> moves it back out. You can also pick a **Parent task** in the panel. Use <kbd>←</kbd> and <kbd>→</kbd> to fold and unfold a parent's subtasks.
+To turn an existing task into a subtask, select it and press <kbd>Tab</kbd>: it moves under the task above it. <kbd>Shift</kbd>+<kbd>Tab</kbd> moves it back out. Or pick a **Parent task** in the panel. <kbd>←</kbd> and <kbd>→</kbd> fold and unfold subtasks.
 
 In a task's **Subtasks**, done ones fold under **Show completed**, and with [One at a time](project-flows.md) the later steps fold under **Show later**.
 

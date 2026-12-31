@@ -39,14 +39,14 @@ const titles = (g: { rows: { task: Task }[] }) => g.rows.map((r) => r.task.title
 
 describe('listDisplayOf', () => {
   it('reads missing, empty and unknown values as the page default', () => {
-    expect(listDisplayOf('project', null)).toEqual({ groupBy: 'section', sortBy: 'position', sortDir: 'asc', rowLayout: 'line', showCompleted: true, completedInPlace: false, hidden: [], subProjects: false, undatedFirst: false })
+    expect(listDisplayOf('project', null)).toEqual({ groupBy: 'section', sortBy: 'position', sortDir: 'asc', rowLayout: 'line', showCompleted: true, completedInPlace: false, hidden: [], subProjects: false, undatedFirst: false, hideEmptySections: false })
     expect(listDisplayOf('label', { group_by: '', sort_by: 'colour', sort_dir: 'up' }, 'detailed')).toEqual({ groupBy: 'project', sortBy: 'position', sortDir: 'asc', rowLayout: 'detailed', showCompleted: true, hidden: [], undatedFirst: false })
     // The page's own layout wins over the account's.
     expect(listDisplayOf('label', { row_layout: 'line' }, 'detailed').rowLayout).toBe('line')
     // A label page has no sections and no grouping by label; a project none by project.
     expect(listDisplayOf('label', { group_by: 'section' }).groupBy).toBe('project')
     expect(listDisplayOf('project', { group_by: 'project' }).groupBy).toBe('section')
-    expect(listDisplayOf('project', { group_by: 'priority', sort_by: 'deadline', sort_dir: 'desc' })).toEqual({ groupBy: 'priority', sortBy: 'deadline', sortDir: 'desc', rowLayout: 'line', showCompleted: true, completedInPlace: false, hidden: [], subProjects: false, undatedFirst: false })
+    expect(listDisplayOf('project', { group_by: 'priority', sort_by: 'deadline', sort_dir: 'desc' })).toEqual({ groupBy: 'priority', sortBy: 'deadline', sortDir: 'desc', rowLayout: 'line', showCompleted: true, completedInPlace: false, hidden: [], subProjects: false, undatedFirst: false, hideEmptySections: false })
     expect(listDisplayOf('project', { sort_by: fieldSortBy('cccccccc-cccc-4ccc-8ccc-cccccccccccc') }).sortBy).toBe(fieldSortBy('cccccccc-cccc-4ccc-8ccc-cccccccccccc'))
     expect(listDisplayOf('project', { sort_by: 'field:' }).sortBy).toBe('position')
     // urgency-sort: offered on project, label and Inbox pages; Today and Upcoming keep their own orders.
@@ -464,5 +464,14 @@ describe('Calendar events in the list (fork: today-timeline-polish)', () => {
     expect(listDisplayOf('today', { today_events_inline: 'off' }).eventsInline).toBe(false)
     expect(listDisplayOf('upcoming', {}).eventsInline).toBeUndefined()
     expect(isDefaultDisplay('today', { ...listDisplayOf('today', {}), eventsInline: false }, 'line')).toBe(false)
+  })
+})
+
+describe('Empty sections (hide-empty-sections)', () => {
+  it('reads only "hidden" as Hide, and is offered on a project only', () => {
+    expect(listDisplayOf('project', { empty_sections: 'hidden' }).hideEmptySections).toBe(true)
+    for (const v of ['', 'shown', 'later', 3, null]) expect(listDisplayOf('project', { empty_sections: v }).hideEmptySections).toBe(false)
+    expect('hideEmptySections' in listDisplayOf('label', { empty_sections: 'hidden' })).toBe(false)
+    expect('hideEmptySections' in listDisplayOf('inbox', { empty_sections: 'hidden' })).toBe(false)
   })
 })

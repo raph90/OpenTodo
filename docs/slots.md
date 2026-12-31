@@ -26,7 +26,7 @@ The title opens for editing; without one it reads *Slot*.
 - **Keyboard**: press **s** on a task, move over the slot with the arrows and press **Shift+Enter**. **Enter** still places the task as its own block.
 - **Choose**: the phone's **Schedule** sheet and **When → Do on** offer the day's slots, such as *Add to Admin 16:00*.
 
-Adding a task sets its date to the slot's day without a time, so it shows in Today and Upcoming, and takes it out of that day's other slots. One **Undo** reverts it all. A slot holds up to 20 tasks, and a task you may only view is added only when it is already on that day.
+Adding a task sets its date to the slot's day, clears its time and removes it from that day's other slots. It appears in Today and Upcoming. One **Undo** reverses these changes. A slot holds up to 20 tasks. You can add a read-only task only on its existing date.
 
 ## Work through it
 
@@ -55,7 +55,7 @@ By **Due date**, Today and Upcoming show a slot as one row at its start, its tas
 
 - Slots sync to your own devices only and work offline; people you share a project with only see the task's date.
 - With [end-to-end encryption](e2ee.md), the title is encrypted.
-- Slots are in your [export](import-export.md). The [REST API](api.md#calendar-slots), the [command line](cli.md#calendar-slots) (`ot slots`) and [MCP assistants](mcp.md) can read them; assistants cannot change them.
-- Calendar apps see its tasks as date-only tasks.
+- Slots are in your [export](import-export.md). The [REST API](api.md#calendar-slots), the [command line](cli.md#calendar-slots) (`ot slots`) and [MCP assistants](mcp.md) can read them; MCP assistants can also change them when you allow it.
+- Calendar apps see the tasks as ordinary date-only tasks.
 
 Slots don't repeat yet; a frame with **Make a slot here** covers a daily habit.

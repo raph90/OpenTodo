@@ -18,6 +18,7 @@ import { resettable } from './moduleState'
 import { deviceFor, mutateMany, readField, unfoldFieldPatches, type Change } from './ops'
 import { holdScheduled, inboxShown, noteMoved } from './inboxHold'
 import { defaultReminderChanges } from './defaultReminder'
+import { withPersonLinks } from './personLinks'
 import { withSectorClears } from './sectorWrites'
 import type { ProposedChange } from './assistantTypes'
 import type { Entity, Project } from './types'
@@ -65,7 +66,7 @@ async function commitBatch(changes: ProposedChange[], opts: BatchOptions): Promi
   if (!opts.linksPlanned) changes = await linkedChanges(changes)
   changes = await captureCheckIns(changes)
   const checkIns = reviewedCheckIns(changes)
-  changes = await withSectorClears(changes)
+  changes = await withPersonLinks(await withSectorClears(changes))
   const inverse: AssistantUndo['inverse'] = []
   // A field this device cannot decrypt (OpenSpec e2ee): the change is written, but no step is kept.
   let unreadable = false

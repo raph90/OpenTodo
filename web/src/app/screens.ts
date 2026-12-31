@@ -18,6 +18,7 @@ import type { Route } from './router'
 export const ROUTE_SCREENS: Record<Route['view'], string | null> = {
   inbox: 'inbox',
   goals: 'goals',
+  people: 'people',
   today: 'today',
   upcoming: 'upcoming',
   someday: 'someday',
@@ -96,8 +97,8 @@ export const SETTINGS_SCREENS: readonly string[] = [
   'settings/general', 'settings/integrations', 'settings/invitations', 'settings/issues', 'settings/keyboard',
   'settings/language', 'settings/notification-channels', 'settings/notifications', 'settings/outgoing-email',
   'settings/notes', 'settings/people', 'settings/priorities', 'settings/quick-add', 'settings/security', 'settings/server', 'settings/sso',
-  'settings/start-view', 'settings/tasks', 'settings/tokens', 'settings/users', 'settings/voice', 'settings/webhooks',
-  'settings/workspaces',
+  'settings/start-view', 'settings/tasks', 'settings/today', 'settings/today-limit', 'settings/tokens', 'settings/users', 'settings/voice', 'settings/webhooks',
+  'settings/workspaces', 'settings/your-apps',
 ]
 
 /** Dialogs and panels with their own Help action. */

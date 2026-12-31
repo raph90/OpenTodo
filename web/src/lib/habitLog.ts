@@ -53,7 +53,7 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
     // Clearing today's check-in or skip brings the habit back to today, as taking it back does, so
     // today is due again rather than missed with the habit stood on a later day (habit-skip-fixes).
     const due = series.due?.date
-    if (existing && date === today && piece.id === series.id && due && due > today && movedWithRecord(series, existing)) {
+    if (existing && date === today && !isAvoidHabit(series) && piece.id === series.id && due && due > today && movedWithRecord(series, existing)) {
       const pieces = new Set(lineageOf(series, tasks).map((p) => p.task.id))
       const later = tasks.some((x) => !x.deleted_at && x.id !== id && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
       if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })
@@ -80,7 +80,9 @@ export function planPastDay(series: Task, tasks: readonly Task[], date: string, 
  * overdue habit still stands on (overdue-habit-past-days). There Done, Tiny and
  * Skipped act on that occurrence as on its own day: the record is written and the
  * series moves to its next scheduled day without a record, so it never passes today
- * unrecorded. A target or amount habit, and Clear, keep planPastDay.
+ * unrecorded. A target or amount habit, and Clear, keep planPastDay; clearing today's
+ * record also brings back a series that moved past today, as taking back a check-in
+ * does, so the habit is due today again wherever it was completed from (#3912).
  */
 export function planSetDay(series: Task, tasks: readonly Task[], date: string, choice: DayChoice, now: number, today: string, tallies: readonly HabitTally[] = []): Change[] | null {
   const due = series.due?.date
@@ -152,7 +154,7 @@ export function planUncheck(series: Task, tasks: readonly Task[], today: string,
   const due = series.due?.date
   if (piece.id !== series.id || !due || due <= today || !movedWithRecord(series, record)) return changes
   const pieces = new Set(lineageOf(series, tasks).map((p) => p.task.id))
-  const later = tasks.some((x) => !x.deleted_at && x.id !== id && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
+  const later = tasks.some((x) => !x.deleted_at && !!x.series_id && pieces.has(x.series_id) && (recordDate(x) ?? '') > today)
   if (!later) changes.push({ entity: 'task', entityId: series.id, patch: moveDates(series, today, today) })
   return changes
 }

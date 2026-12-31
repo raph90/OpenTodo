@@ -37,9 +37,14 @@ async function holdStill(row: HTMLElement) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   await act(async () => { row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: 30, clientY: 30, isPrimary: true })) })
   await act(async () => { vi.advanceTimersByTime(400) })
-  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: 30, clientY: 30 })) })
-  await act(async () => { vi.advanceTimersByTime(10) })
+  // Release opens the menu and starts a Dexie live query. Restoring timers after that
+  // would discard the pending read along with the hold timer.
   vi.useRealTimers()
+  await act(async () => {
+    window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: 30, clientY: 30 }))
+    // The browser sends the hold's click before the next tap. The row swallows it.
+    row.click()
+  })
 }
 
 describe('a phone\'s hold on a view\'s row (hold-to-select)', () => {

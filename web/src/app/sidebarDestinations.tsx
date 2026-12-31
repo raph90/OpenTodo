@@ -206,6 +206,7 @@ function primaryDestinations(calendarMode: Route['view'], counts: { inbox?: numb
     { id: 'activities', route: { view: 'habits', tab: 'activities' }, label: t('Activities'), icon: 'activity' },
     // Plan is a tab of the Goals space only, not a sidebar destination (goal-plan-tab).
     ...goalsTabs().filter((x) => x.id !== 'plan').map(({ id, label }) => ({ id: id === 'stats' ? 'goal-stats' : id, route: (id === 'goals' ? { view: 'goals', entryTab: id } : { view: 'goals', tab: id }) as Route, label, icon: GOALS_ICONS[id] })),
+    { id: 'people', route: { view: 'people' }, label: t('People'), icon: 'users' },
     { id: 'calendar', route: { view: calendarMode } as Route, label: t('Calendar'), icon: 'calendar-range' },
     { id: 'views', route: { view: 'views' }, label: t('Views'), icon: 'rows-3' },
     { id: 'notes', route: { view: 'notes', graph: false }, label: t('Notes'), icon: 'notebook-pen' },

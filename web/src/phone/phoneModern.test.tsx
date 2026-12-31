@@ -3,6 +3,8 @@
 // what the tiles count, which task Up next opens, and the days the strip offers.
 import { describe, expect, it, vi } from 'vitest'
 import { addDaysISO, setDateTime } from '../lib/dates'
+import { completedOn } from '../lib/dayLists'
+import { withoutHabitDays } from '../app/task-list/useClosedList'
 import type { Task } from '../lib/types'
 import { click, render } from '../ui/test-utils'
 import { glanceOf, TodayGlance } from './components/TodayGlance'
@@ -29,6 +31,15 @@ describe('Today at a glance', () => {
     // Every task completed today counts, a skipped one does not; the earlier one is the Late tile's.
     expect([g.done, g.total, g.late]).toEqual([2, 6, 1])
     expect(g.next?.id).toBe('soon')
+  })
+
+  it('leaves a habit kept today to the Habits card, as the Done today group does (#3891)', () => {
+    const water = task('water', { habit: true, due: null })
+    const kept = task('water-today', { series_id: 'water', completed_at: at('08:00') })
+    const all = [water, kept, task('mail', { completed_at: at('09:00') })]
+    const done = withoutHabitDays(completedOn(all, TODAY), new Map(all.map((x) => [x.id, x])))
+    const g = glanceOf([], done.length, 0, TODAY, at('10:30'))
+    expect([g.done, g.total]).toEqual([1, 1])
   })
 
   it('falls back to the first task of the day without a time once every time has passed', () => {

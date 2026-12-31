@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie'
 import type { FocusState } from './focus/timer'
 import { platform } from './platform'
 import { forgetShellData } from './shell'
-import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type TaskTemplate, type TrackerSection, type Effect, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
+import { ENTITIES, type Attachment, type Clock, type Entity, type FieldDef, type Form, type CalendarEvent, type CalendarSubscription, type EventCommand, type ActivityEntry, type AppNotification, type Comment, type Goal, type HabitInstance, type GoalLink, type GoalMetricEntry, type Measure, type Stat, type TaskTemplate, type TrackerSection, type Effect, type Person, type PersonLink, type PersonTie, type PersonTouch, type Circle, type Label, type Membership, type Op, type Place, type Project, type Rule, type Frame, type CustomTheme, type MemoryItem, type Objective, type ProjectPrefs, type Reminder, type Resurface, type Review, type RowEncryption, type Note, type Section, type Slot, type Task, type TimeEntry, type HabitTally, type UserPrefs, type View, type Workspace, type WorkspaceGroup, type WorkspaceMember } from './types'
 import { createStore } from './store'
 
 export interface OutboxOp extends Op {
@@ -227,6 +227,15 @@ class OpenTodoDB extends Dexie {
   taskTemplates!: Table<TaskTemplate, string>
   trackerSections!: Table<TrackerSection, string>
   effects!: Table<Effect, string>
+  /** The people the user keeps and their links to tasks (people D1): synced personal entities. */
+  people!: Table<Person, string>
+  personLinks!: Table<PersonLink, string>
+  /** The circles they are in (people-in-touch D1): a synced personal entity. */
+  circles!: Table<Circle, string>
+  /** What one person is to another (people-orbit D1): a synced personal entity. */
+  personTies!: Table<PersonTie, string>
+  /** The days in touch with them (people-history D1): a synced personal entity. */
+  personTouches!: Table<PersonTouch, string>
   /** When each note comes back in Resurface (notes-resurface D1): the synced personal `resurface` entity, keyed by note id. */
   resurface!: Table<Resurface, string>
   /** A desk's request forms (OpenSpec desk-forms): a synced entity, by project. */
@@ -292,16 +301,19 @@ class OpenTodoDB extends Dexie {
     this.version(36).stores({ habitInstances: 'id, series_id, date' }) // v36 (habit-times): the synced `habit_instance` entity.
     // The fork shipped habit instances at v36. Add both upstream note stores on upgrade.
     this.version(37).stores({ resurface: 'id', comments: 'id, task_id, note_id' })
-    // Also upgrade upstream v37 databases that have no habit instance store.
-    this.version(38).stores({ habitInstances: 'id, series_id, date' })
-    this.version(39).stores({ measures: 'id, position', goalMetricEntries: 'id, goal_id, date, measure_id' }) // v39 (measures): the synced `measure` entity; readings by measure.
-    this.version(40).stores({ effects: 'id, source_id, target_id' }) // v40 (activities): what logging an activity moves.
-    this.version(41).stores({ stats: 'id, position' }) // v41 (stats): what to maintain.
+    // Upstream shipped People at v38–41. Include those stores before Dexie compares each
+    // later schema, or an intermediate fork version drops them before v45 can keep them.
+    this.version(38).stores({ habitInstances: 'id, series_id, date', people: 'id', personLinks: 'id, person_id, task_id' })
+    this.version(39).stores({ circles: 'id', measures: 'id, position', goalMetricEntries: 'id, goal_id, date, measure_id' })
+    this.version(40).stores({ personTies: 'id', effects: 'id, source_id, target_id' })
+    this.version(41).stores({ personTouches: 'id, person_id', stats: 'id, position' })
     // v42 (slot-dialog): no new store. Slot notes are content now, sealed at upload; an older tab, which
     // would upload them as plaintext, closes its connection on this upgrade (watchVersionChange).
     this.version(42).stores({})
     this.version(43).stores({ trackerSections: 'id, position' }) // v43 (tracker-sections): sections of activities and measures.
     this.version(44).stores({ taskTemplates: 'id' })
+    // Upgrade existing fork databases, which shipped v44 without the People stores.
+    this.version(45).stores({})
   }
 }
 
@@ -380,6 +392,7 @@ function tableMap(d: OpenTodoDB) {
     project: d.projects, task: d.tasks, label: d.labels, view: d.views, reminder: d.reminders, section: d.sections,
     field: d.fields, comment: d.comments, project_prefs: d.prefs, user_prefs: d.userPrefs, attachment: d.attachments, review: d.review,
     time_entry: d.timeEntries, place: d.places, rule: d.rules, frame: d.frames, slot: d.slots, note: d.notes, theme: d.themes, objective: d.objectives, memory: d.memories, habit_tally: d.habitTallies, habit_instance: d.habitInstances, form: d.forms, goal: d.goals, goal_link: d.goalLinks, goal_metric_entry: d.goalMetricEntries, measure: d.measures, effect: d.effects, stat: d.stats, task_template: d.taskTemplates, tracker_section: d.trackerSections, resurface: d.resurface,
+    person: d.people, person_link: d.personLinks, circle: d.circles, person_tie: d.personTies, person_touch: d.personTouches,
   } satisfies Record<Entity, Table<unknown, string>>
 }
 

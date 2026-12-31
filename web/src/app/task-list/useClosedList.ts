@@ -42,6 +42,11 @@ const newestDone = (a: Task, b: Task) => (b.completed_at ?? 0) - (a.completed_at
 const NO_COMPLETIONS: Task[] = []
 const NONE: SlotFill = { limit: 0, slots: [], waiting: [], chosen: 0 }
 
+/** A habit checked in today already counts on the Habits card (#3891). */
+export function withoutHabitDays(done: readonly Task[], tasks: ReadonlyMap<string, Task>): Task[] {
+  return done.filter((x) => !(x.series_id && tasks.get(x.series_id)?.habit))
+}
+
 /** Today's done tasks as a group: Simple lists have no empty one, whose heading is where the method modes log a win (completed-everywhere D2). */
 export const doneGroup = (done: Task[], prefs: Partial<UserPrefs> | null | undefined): Task[] | null => (done.length || readMethodMode(prefs) !== 'lists' ? done : null)
 

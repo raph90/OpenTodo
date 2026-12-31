@@ -3,6 +3,7 @@
 // headings (dates, projects, sections, Later, Blocked, the logbook's days), and the
 // tree positions assistive technology announces. TaskListView only wires these to
 // the live data; tests call them directly.
+import { listedClosed } from './wontDo'
 import { REQUEST_STATUSES, requestStatusOf, type RequestStatus } from './requests'
 import { nextWaiting, waitingTimeSensitive } from './closedList'
 import { formatDateHeading, formatTime, localDueOf, type ResolvedDateTime } from './dates'
@@ -119,6 +120,8 @@ export interface ListGroup {
   daySlot?: DaySlot
   /** One line under an open folded group's heading (today-closed-list: the Waiting hint). */
   hint?: string
+  /** A project's empty section while Empty sections is Hide (hide-empty-sections): left out of the list, shown while a task is dragged. */
+  hiddenEmpty?: true
   /**
    * Today's folded Waiting for a slot group (today-waiting-time-sensitive D2): the waiting
    * tasks with a time today, soonest first, listed under the heading while it is folded.
@@ -315,16 +318,17 @@ export function tasksForView(scope: ListScope, allTasks: readonly Task[], projec
     case 'someday':
       return all.filter((task) => !task.completed_at && isSomeday(task) && !assignedToSomeoneElse(task, me)).sort(compareByPosition)
     case 'anytime': {
-      // A subtask follows its parent (anytime-follows-parent): out while a task above it is not available.
+      // A subtask follows its parent (anytime-follows-dated-parent): out while a task above it is planned or blocked.
       const byId = taskIndexOf(allTasks)
       const blocked = liveBlocked(allTasks)
       return all.filter((task) => inAnytime(task, today) && !assignedToSomeoneElse(task, me)
-        && !heldBack(task, (id) => byId.get(id), today, (id) => blocked.has(id))).sort(compareByPosition)
+        && !heldBack(task, (id) => byId.get(id), (id) => blocked.has(id))).sort(compareByPosition)
     }
     case 'completed':
       // The logbook pages through every completion (completed-date-filters D4);
-      // a habit's skipped occurrence record is not a completion (habits D6).
-      return all.filter((task) => task.completed_at && !task.skipped).sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0))
+      // a habit's skipped occurrence record is not a completion (habits D6); a task closed as
+      // Won't do is listed, drawn apart (wont-do D1).
+      return all.filter(listedClosed).sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0))
     case 'project': {
       const ids = projectIdsOf(scope)
       return ids ? all.filter((task) => !task.completed_at && ids.has(task.project_id ?? '')) : projectOpenList(all, scope.id)
@@ -392,10 +396,10 @@ export function patchViewTasks(prev: Task[], changes: readonly TaskChange[], sco
       const { taskOf, blocked, blocksAParent } = ctx
       if (changes.some((c) => ctx.hasChildren(c.id) || blocksAParent(c.id))) return null
       return patchOrdered(prev, changes, (task) => shown(task) && inAnytime(task, today) && !assignedToSomeoneElse(task, me)
-        && !heldBack(task, taskOf, today, blocked), compareByPosition)
+        && !heldBack(task, taskOf, blocked), compareByPosition)
     }
     case 'completed':
-      return patchOrdered(prev, changes, (task) => shown(task) && !!task.completed_at && !task.skipped, byDone)
+      return patchOrdered(prev, changes, (task) => shown(task) && listedClosed(task), byDone)
     case 'project': {
       const ids = projectIdsOf(scope)
       return linked(prev, patchSorted(prev, changes, (task) => shown(task) && !task.completed_at && (ids ? ids.has(task.project_id ?? '') : task.project_id === scope.id)))
@@ -987,6 +991,44 @@ function archivedSections(p: GroupInput, order: ((a: Task, b: Task) => number) |
   return out
 }
 
+/** The key of a project's "n empty sections" line (hide-empty-sections). */
+export const EMPTY_SECTIONS = 'empty-sections'
+/** In the per-device collapse set while a project's hidden empty sections are shown again. */
+export const emptySectionsOpenKey = (projectId: string) => `project:${projectId}:empty-sections:open`
+
+const hiddenCopy = new WeakMap<ListGroup, ListGroup>()
+
+/**
+ * A project's List with Empty sections set to Hide (hide-empty-sections): a section with
+ * nothing listed in it (no open task, no Later, no completed task under its header) and not
+ * kept by `keep` (one added during this visit) is marked hidden, and one "n empty sections"
+ * line follows the last section; it folds them away (closed) or shows them (open, on this
+ * device under `emptySectionsOpenKey`). Nothing changes when no section is empty.
+ */
+export function hideEmptySections(groups: ListGroup[], o: { projectId: string; open: boolean; done: ReadonlyMap<string, readonly Task[]>; keep: (section: Section) => boolean }): ListGroup[] {
+  const withLater = new Set(groups.flatMap((g) => (g.laterOf !== undefined && (g.count || g.rows.length) ? [g.laterOf] : [])))
+  const empty = (g: ListGroup) => !!g.section && !g.section.archived_at && g.laterOf === undefined && !g.count && !g.rows.length
+    && !withLater.has(g.section.id) && !o.done.get(g.section.id)?.length && !o.keep(g.section)
+  let hidden = 0
+  let last = -1
+  const out = groups.map((g, i) => {
+    if (g.laterOf !== undefined || (g.section !== undefined && !g.section?.archived_at)) last = i
+    if (!empty(g)) return g
+    hidden++
+    if (o.open) return g
+    let copy = hiddenCopy.get(g)
+    if (!copy) hiddenCopy.set(g, (copy = { ...g, hiddenEmpty: true }))
+    return copy
+  })
+  if (!hidden) return groups
+  const line: ListGroup = {
+    key: EMPTY_SECTIONS, heading: t('{n, plural, one {# empty section} other {# empty sections}}', { n: hidden }),
+    folded: !o.open, openKey: emptySectionsOpenKey(o.projectId), rows: [],
+  }
+  out.splice(last + 1, 0, line)
+  return out
+}
+
 /** In the per-device collapse set while a project's Tasks group is folded (subprojects-above-tasks). */
 export const tasksFoldedKey = (projectId: string) => `project:${projectId}:tasks:folded`
 
@@ -1389,7 +1431,7 @@ function completedTest(allTasks: readonly Task[], [scope, projects, today, userI
       default: return false
     }
   }
-  return (task) => !!task.completed_at && !task.skipped && !task.deleted_at && listed(task, archived) && wouldHold({ ...task, completed_at: null })
+  return (task) => listedClosed(task) && !task.deleted_at && listed(task, archived) && wouldHold({ ...task, completed_at: null })
 }
 
 const newestCompleted = (a: Task, b: Task) => (b.completed_at ?? 0) - (a.completed_at ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
@@ -1457,7 +1499,7 @@ export function completedRows(done: readonly Task[], taskMap: ReadonlyMap<string
  * filters. The open list itself when the project has no completed task to add.
  */
 export function withCompletedInPlace(open: readonly Task[], allTasks: readonly Task[], projectId: string, keep: ((task: Task) => boolean) | null): readonly Task[] {
-  const done = latestOccurrences(allTasks.filter((task) => task.project_id === projectId && !!task.completed_at && !task.skipped && !task.deleted_at
+  const done = latestOccurrences(allTasks.filter((task) => task.project_id === projectId && listedClosed(task) && !task.deleted_at
     && task.habit_graduated_at == null && (!keep || keep(task))))
   return done.length ? [...open, ...done] : open
 }
@@ -1484,7 +1526,7 @@ export function latestOccurrences(done: readonly Task[]): Task[] {
  */
 export function patchCompletedBySection(prev: Map<string, Task[]>, changes: readonly TaskChange[], _tasks: readonly Task[], projectId: string | null, sectionMap: Map<string, Section>): Map<string, Task[]> | null {
   if (!projectId) return prev
-  const counts = (task: Task | undefined): task is Task => !!task && task.project_id === projectId && !!task.completed_at && !task.skipped
+  const counts = (task: Task | undefined): task is Task => !!task && task.project_id === projectId && listedClosed(task)
   // A completed occurrence can hide or show another of its series: worked out in full.
   if (changes.some((c) => (counts(c.before) && !!c.before.series_id) || (counts(c.after) && !!c.after.series_id))) return null
   let next: Map<string, Task[]> | null = null
@@ -1509,7 +1551,7 @@ export function completedBySection(allTasks: readonly Task[], projectId: string 
   if (!projectId) return m
   let series = false
   for (const task of allTasks) {
-    if (task.project_id !== projectId || !task.completed_at || task.skipped) continue
+    if (task.project_id !== projectId || !listedClosed(task)) continue
     appendTo(m, effectiveSection(task, sectionMap) ?? '', task)
     series ||= !!task.series_id
   }

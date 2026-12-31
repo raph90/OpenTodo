@@ -9,6 +9,7 @@ import { keysOf } from '../../lib/shortcuts'
 import { Icon, type IconName, Menu, MenuGroup, MenuItem, MenuSeparator } from '../../ui'
 import { requestAttach } from './attachRequest'
 import { useDetailScope } from './detailScope'
+import { CustomiseFieldsItem } from './CustomiseFields'
 
 export interface FactOffer { id: string; label: string; icon: IconName }
 
@@ -17,7 +18,7 @@ const KEY: Record<string, string> = {
   deadline: 'list.deadline', when: 'list.defer', estimate: 'list.estimate', labels: 'list.labels', 'blocked-by': 'list.blocked-by',
 }
 
-export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassName, label }: {
+export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassName, label, customise = false }: {
   groups: { title: string; offers: FactOffer[] }[]
   onPick: (id: string) => void
   /** Offer Attach too, for this task. */
@@ -26,10 +27,12 @@ export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassNam
   triggerClassName?: string
   /** The button's name, when the trigger shows other words than "Add": it must contain them. */
   label?: string
+  /** End with Customise fields… (task-fields D6). */
+  customise?: boolean
 }) {
   const scope = useDetailScope()
   const shown = groups.filter((g) => g.offers.length > 0)
-  if (!shown.length && !attachTo) return null
+  if (!shown.length && !attachTo && !customise) return null
   return (
     <div data-add-property>
       <Menu kind="menu" label={label ?? t('Add a property')} title={t('Add')} width="sm:w-64" align="start"
@@ -44,6 +47,10 @@ export function AddFactMenu({ groups, onPick, attachTo, trigger, triggerClassNam
           {shown.length > 0 && <MenuSeparator />}
           <MenuItem label={t('Choose files…')} icon="upload" description={t('Or paste or drop files on the task')} onSelect={() => requestAttach(attachTo, 'files', scope)} />
           <MenuItem label={t('Add a link…')} icon="link" onSelect={() => requestAttach(attachTo, 'link', scope)} />
+        </>}
+        {customise && <>
+          {(shown.length > 0 || attachTo) && <MenuSeparator />}
+          <CustomiseFieldsItem />
         </>}
       </Menu>
     </div>

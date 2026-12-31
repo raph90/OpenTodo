@@ -9,8 +9,8 @@ import type { ProposedChange } from './assistantTypes'
 import { addDaysISO, logicalToday, weekStartOf } from './dates'
 import { db, tableOf } from './db'
 import { memberSet } from './rotation'
-import { getDeviceId, keepsSubtasksNow, planCompletePlain, planProjectChange, planReopenSubtasks, type Change } from './ops'
-import { planCompletion, seriesRule, skipsInstead } from './recurring'
+import { getDeviceId, keepsSubtasksNow, planCompletePlain, planParentsCompleted, planProjectChange, planReopenSubtasks, type Change } from './ops'
+import { planCompletion, planSkip, seriesRule, skipsInstead } from './recurring'
 import { refusedSeries, withNotMoved } from './seriesDates'
 import { assignableIn, canEditTask, currentUserId, membershipMap, scopeOf } from './sharing'
 import { descendants } from './tree'
@@ -56,6 +56,23 @@ export function planComplete(tasks: readonly Task[], all: Task[], now: number, t
   const patches = new Map(completed.filter((c) => c.entity === 'task').map((c) => [c.entityId, c.patch]))
   const after = all.map((task) => patches.has(task.id) ? { ...task, ...patches.get(task.id) } : task)
   return mergeChanges([...completed, ...checklists.flatMap((id) => planReopenSubtasks(id, after))])
+}
+
+/**
+ * Close the open tasks as "Won't do" (OpenSpec change wont-do, D1, D2): completed and
+ * skipped, with their open subtasks unless the user keeps them open. A recurring task
+ * skips its current occurrence instead, as Skip does; a series at its end closes.
+ */
+export function planWontDo(tasks: readonly Task[], all: Task[], now: number, today: string, keep = false): Change[] {
+  const out: Change[] = []
+  for (const task of tasks) {
+    if (task.completed_at) continue
+    const rule = seriesRule(task)
+    const skip = rule ? planSkip(task, rule, now, today, all) : null
+    if (skip) { out.push(...skip); continue }
+    out.push(...planCompletePlain(task.id, all, now, keep).map((c) => ({ ...c, patch: { ...c.patch, skipped: true } })))
+  }
+  return mergeChanges(out)
 }
 
 export function planReopen(tasks: readonly Task[]): Change[] {
@@ -230,7 +247,7 @@ export async function toProposed(changes: Change[], memberships?: Map<string, Me
     const project = (c.entity === 'task' ? (c.patch.project_id ?? row?.project_id ?? null) : null) as string | null
     const shared = !!memberships && !!project && memberships.has(project)
     const base = row ? Object.fromEntries(Object.keys(c.patch).map((f) => [f, row[f] ?? null])) : undefined
-    out.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(base ? { base } : { create: true }), ...(shared ? { shared } : {}) })
+    out.push({ entity: c.entity, entityId: c.entityId, patch: c.patch, ...(base ? { base } : { create: true }), ...(shared ? { shared } : {}), ...(c.copyOf ? { copyOf: c.copyOf } : {}) })
   }
   return out
 }
@@ -244,6 +261,7 @@ export async function readTicked(ids: readonly string[]): Promise<{ tasks: Task[
 
 export type BulkAction =
   | { kind: 'complete' }
+  | { kind: 'wont-do' }
   | { kind: 'priority'; priority: Priority }
   | { kind: 'due'; pick: DuePick }
   | { kind: 'label'; labelId: string; add: boolean }
@@ -255,6 +273,7 @@ export function bulkLabel(a: BulkAction | { kind: 'reopen' }, n: number): string
   switch (a.kind) {
     case 'complete': return t('{n, plural, one {# task completed} other {# tasks completed}}', { n })
     case 'reopen': return t('{n, plural, one {# task reopened} other {# tasks reopened}}', { n })
+    case 'wont-do': return t("{n, plural, one {# task marked Won't do} other {# tasks marked Won't do}}", { n })
     case 'priority': return isNoPriority(a.priority)
       ? t('{n, plural, one {Priority removed from # task} other {Priority removed from # tasks}}', { n })
       : t('{n, plural, one {{p} set on # task} other {{p} set on # tasks}}', { n, p: priorityName(a.priority) })
@@ -282,7 +301,14 @@ export async function applyBulk(ids: readonly string[], action: BulkAction, opts
     case 'complete': {
       const reopen = allCompleted(tasks)
       changes = planComplete(tasks, all, now, today, await membershipMap(), await keepsSubtasksNow())
+      // Parents whose last subtasks these were, when the account completes them too (#3731).
+      if (!reopen) changes = mergeChanges([...changes, ...await planParentsCompleted(changes, now)])
       label = bulkLabel(reopen ? { kind: 'reopen' } : action, reopen ? tasks.length : tasks.filter((task) => !task.completed_at).length)
+      break
+    }
+    case 'wont-do': {
+      changes = planWontDo(tasks, all, now, today, await keepsSubtasksNow())
+      label = bulkLabel(action, tasks.filter((task) => !task.completed_at).length)
       break
     }
     // Counted from what changes: a toast never names a change it did not make, and a change always has Undo (state-fixes).
