@@ -82,6 +82,34 @@ it('refuses stale previews, matches a different amount explicitly, and never own
   expect(await total(sugar)).toBe(3)
 })
 
+it('keeps an explicit deletion of the original over an earlier offline move', async () => {
+  await log(cake)
+  await saveLink((await previewLink(draft()))!, {})
+  const [original] = await db.habitTallies.toArray()
+  const removed = await editActivityLog(original, null, today)
+  await db.habitTallies.put({ ...original, id: 'late', date: yesterday, log_origin: original.id, log_revision: 1 })
+  expect(await read()).toHaveLength(0)
+  await undoBatch(removed!.entry.id)
+  expect(await total(sugar)).toBe(1)
+  await redoBatch(removed!.entry.id)
+  expect(await read()).toHaveLength(0)
+})
+
+it('restores the original over a competing offline move on Undo and the winning move on Redo', async () => {
+  await log(cake)
+  await saveLink((await previewLink(draft()))!, {})
+  const [original] = await db.habitTallies.toArray()
+  const move = await editActivityLog(original, { date: yesterday, amount: 4, note: '' }, today)
+  const moved = (await read()).find((row) => row.series_id === cake)!
+  await db.habitTallies.put({ ...moved, id: 'late', date: '2026-12-13', log_revision: moved.log_revision! - 1 })
+  await undoBatch(move!.entry.id)
+  expect(await total(cake)).toBe(1)
+  expect(await total(sugar)).toBe(1)
+  await redoBatch(move!.entry.id)
+  expect(await total(cake, yesterday)).toBe(4)
+  expect(await total(sugar, yesterday)).toBe(1)
+})
+
 it('keeps a newer removal over an older move delivered late, with Undo and Redo', async () => {
   await log(cake)
   await saveLink((await previewLink(draft()))!, {})

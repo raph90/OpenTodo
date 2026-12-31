@@ -143,12 +143,15 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
     if (!row || row.deleted_at || !row.date || row.count <= 0 || row.series_id !== original.series_id) return null
     const activity = await db.tasks.get(row.series_id)
     if (!activity || !isOpenActivity(activity)) return null
-    // Delete all live versions so a losing offline move cannot reappear.
+    // Only the winner owns the edit. Undo must not revive losing versions.
     const versions = await db.habitTallies.where('series_id').equals(row.series_id)
       .filter((x) => logId(x) === logId(row)).toArray()
     if (originalTallies(versions)[0]?.id !== row.id) return null
-    const remove = versions.filter((x) => !x.deleted_at).map((x): Change => ({ entity: 'habit_tally', entityId: x.id, patch: { deleted_at: Date.now() } }))
-    if (!edit) return applyChanges(remove, t('Removed log for {title}', { title: activity.title }))
+    const remove: Change = { entity: 'habit_tally', entityId: row.id, patch: { deleted_at: Date.now() } }
+    if (!edit) {
+      remove.patch.log_revision = hlcNow()
+      return applyChanges([remove], t('Removed log for {title}', { title: activity.title }))
+    }
     if (!edit.date || edit.date > today || !Number.isFinite(edit.amount) || edit.amount <= 0) return null
     const label = t('Updated log for {title}', { title: activity.title })
     const note = edit.note.trim()
@@ -163,12 +166,12 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
         const patch = { ...origin, series_id: row.series_id, date: edit.date, device, count: changedAmount ? edit.amount : row.count,
           note: changedNote ? note : row.note, created_at: row.created_at, deleted_at: null }
         const entityId = tallyId(activity.id, edit.date, device)
-        return applyChanges([...remove.filter((x) => x.entityId !== entityId), { entity: 'habit_tally', entityId, patch }], label)
+        return applyChanges([remove, { entity: 'habit_tally', entityId, patch }], label)
       }
       const plan = planActivityLog(activity, [], edit.date, { add: changedAmount ? edit.amount : row.count },
         await getDeviceId(), row.created_at || Date.now(), today, uuid(), changedNote ? note : row.note)
       if (plan) Object.assign(plan.changes[0].patch, origin)
-      return plan && applyChanges([...remove, ...plan.changes], label)
+      return plan && applyChanges([remove, ...plan.changes], label)
     }
     if (!changedAmount && !changedNote) return null
     const patch = { ...(changedAmount ? { count: edit.amount } : {}), ...(changedNote ? { note } : {}) }
