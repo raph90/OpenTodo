@@ -14,6 +14,7 @@ import { Combobox, IconButton, Input } from '../../ui'
 import { act } from '../actionError'
 import { LogDialog } from '../habits/activities/LogDialog'
 import { openSetAmount } from '../habits/amountStore'
+import { AmountHost } from '../habits/AmountDialog'
 import { checkStateOf, onCheck, openHabit } from '../habits/HabitRow'
 import { checkInInstanceWithUndo, pickDay } from '../habits/habitUndo'
 import { useHabitOptions } from '../habits/useHabitOptions'
@@ -84,6 +85,7 @@ function Cards({ cards, today, onChange, editing, requireCard, enabled }: Props 
       onPick={(ref) => change([...refs, `${uuid()}:open:${ref}`])} />}
     {editing && !targets.size && !rows.length && <p className="text-muted">{t('No activities or habits available.')}</p>}
     <ol aria-label={t('Cards')} className={editing ? 'space-y-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3'}>{rows}</ol>
+    {!editing && <AmountHost />}
   </div>
 }
 

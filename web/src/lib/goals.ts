@@ -383,7 +383,8 @@ export function evaluateGoal(
   for (const child of children ? ctx.goals : []) {
     const edge = children?.get(child.id)
     if (!edge?.contributes) continue
-    const scope = windowed || within || (!edge.legacy && goal.target_date) ? { start, end } : undefined
+    const shared = (relationships.parents.get(child.id)?.length ?? 0) > 1
+    const scope = windowed || within || ((!edge.legacy || shared) && goal.target_date) ? { start, end } : undefined
     const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited, scope, relationships, cache)
     const target = successPercent(child) ?? 100
     const score = clamp01(ev.progress * 100 / target)

@@ -84,6 +84,20 @@ it('enables a non-counting parent from Breakdown and removes both representation
   expect((await db.goals.get(child))?.parent_id).toBeNull()
 })
 
+it('scopes a shared child to its original parent’s deadline without clamping its other parent', async () => {
+  const race = await goal('Race'), fitness = await goal('Fitness')
+  const run = await createGoal({ title: 'Run', ...dates, parent_id: race, counts_towards_parent: true, metric_kind: 'total', metric_target: 10 })
+  await logGoalMetric(run, '2026-08-01', 8)
+  await setGoalLink(fitness, 'goal', run)
+  await updateGoal(race, { target_date: '2026-06-01' })
+  const goals = await db.goals.toArray()
+  const ctx = { goals, links: await db.goalLinks.toArray(), entries: await db.goalMetricEntries.toArray(), tasks: [], projects: [], labels: [] }
+  const score = (id: string) => evaluateGoal(goals.find((g) => g.id === id)!, ctx, 'whole', '2026-09-01').progress
+  expect(score(race)).toBe(0)
+  expect(score(fitness)).toBeCloseTo(0.8)
+  expect(await db.goals.get(run)).toMatchObject(dates)
+})
+
 it('converges after offline additions on two devices and keeps the other parent’s score when one deadline moves', async () => {
   const laptop = db.name
   const phone = `phone-${laptop}`

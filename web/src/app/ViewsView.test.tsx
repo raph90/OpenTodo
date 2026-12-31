@@ -109,6 +109,28 @@ it('overrides an activity panel without adding a panel and restores the default 
   expect(await db.habitTallies.count()).toBe(0)
 })
 
+it.each(['list', 'dashboard'] as const)('records amounts today and yesterday with only a habit card in a %s', async (kind) => {
+  await setHabitsOn(true)
+  const today = logicalToday(), yesterday = addDaysISO(today, -1)
+  const habit = await createHabit({ title: 'Water', rule: 'every day', part: null, tiny: '', anchor: '', historyStart: yesterday,
+    amount: { goal: 8, unit: 'cups', step: 1, ask: true } })
+  const id = await createView({ name: 'Drinks', kind, cards: [`water:check:habit:${habit!.id}`] })
+  const r = await render(<SavedViewRoute id={id} />)
+  const q = (selector: string) => document.querySelector<HTMLInputElement>(selector)
+  const log = () => q('[aria-label="Log amount: Water"]')
+  await waitFor(() => !!log())
+  for (const [date, count] of [[today, 2], [yesterday, 3]] as const) {
+    await type(q('[aria-label="Day for Water"]')!, date)
+    await click(log()!)
+    await waitFor(() => !!q('[data-habit-set-amount]'), 'amount dialog')
+    await type(q('[data-habit-set-amount]')!, String(count))
+    await click(q('[data-habit-amount-save]')!)
+    await waitFor(() => !q('[data-habit-set-amount]'))
+    expect((await db.habitTallies.toArray()).find((row) => row.date === date)?.count).toBe(count)
+  }
+  await r.unmount()
+})
+
 it.each(['list', 'dashboard'] as const)('opens the shared log dialog on a %s without navigating or changing the habit date', async (kind) => {
   await setHabitsOn(true)
   const activity = await createActivity({ title: 'Ride', unit: 'km', serving: 5 })
