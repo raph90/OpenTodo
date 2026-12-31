@@ -8,6 +8,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
+import * as lineage from '../../lib/lineageRows'
 import { setDateTime } from '../../lib/dates'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { occurrenceId } from '../../lib/ids'
@@ -370,6 +371,20 @@ describe('habits-polish', () => {
     await expect(waitFor(() => !!document.querySelector(`[data-habit-page="${run}"]`), 'the habit page', 1500)).rejects.toThrow()
     expect(document.querySelector(`[data-detail-for="${run}"]`)).toBeTruthy()
     await r.unmount()
+  })
+
+  it('does not load unrelated history for new or unsplit habits', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const reads = vi.spyOn(lineage, 'lineageRows')
+    try {
+      for (const task of [null, (await db.tasks.get(id))!]) {
+        const r = await render(<HabitFormDialog req={task ? { taskId: task.id } : {}} task={task} />)
+        await r.unmount()
+      }
+      expect(reads).not.toHaveBeenCalled()
+    } finally {
+      reads.mockRestore()
+    }
   })
 
   it('cancels, saves and clears the history start without moving the next occurrence', async () => {

@@ -558,7 +558,7 @@ export function useTasksByIdRead(ids: readonly string[]): { tasks: Task[]; read:
 
 /** The occurrence records of a recurring task and the other pieces of its lineage with theirs (series-split). */
 export function useSeriesRecords(seriesId: string): Task[] {
-  return useLiveQuery(() => lineageRows(seriesId), [seriesId], NO_TASK_ROWS)
+  return useLiveQuery(() => seriesId ? lineageRows(seriesId) : NO_TASK_ROWS, [seriesId], NO_TASK_ROWS)
 }
 
 /** Deleted tasks (the Trash). */
