@@ -27,6 +27,13 @@ func TestActivityLinkHistory(t *testing.T) {
 	if read(cake, old)[date] != 1 || read(cake, old, sugar)[date] != 3 {
 		t.Fatal("unreviewed aggregate or overlap counted")
 	}
+	for _, config := range []string{`{"matches":[]}`, `{"matches":{"x":null}}`, `{"separate":[]}`, `{"separate":{"x":null}}`,
+		`{"separate":{"x":[null]}}`, `{"matches":null}`, `{"per":null}`, `{"separate":{"x":"id"}}`} {
+		link["activity_link"] = opsync.JSONOf(config)
+		if read(cake)[date] != 0 {
+			t.Errorf("accepted malformed link: %s", config)
+		}
+	}
 	link["activity_link"] = opsync.JSONOf(`{"matches":{"c":"s"},"separate":{"old":["s"]}}`)
 	if read(cake, old, sugar)[date] != 4 || read(cake)[date] != 0 {
 		t.Fatal("match lost when target missing or counted twice")

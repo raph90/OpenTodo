@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest'
 import { dayTotals, activityGoalValues } from './activities'
 import { createActivity, editActivityLog, logActivity, removeEffect, setDayTotal } from './activityActions'
 import { previewLink, saveLink, linkInputs } from './activityLinkActions'
-import { effectiveTallies, linkedSource, linkId, linkReview } from './linkedActivities'
+import { effectiveTallies, linkedSource, linkConfig, linkId, linkReview } from './linkedActivities'
 import { db, useDatabase } from './db'
 import { resetDeviceId } from './ops'
 import { redoBatch, undoBatch } from './undo'
@@ -30,6 +30,11 @@ const read = async () => {
 const total = async (id: string, date = today) => dayTotals(id, await read()).get(date) ?? 0
 const draft = () => ({ source: cake, target: sugar, amount: 1 })
 const log = (id: string, add = 1) => logActivity(id, { add }, { today })
+
+it.each(['{"matches":[]}', '{"matches":{"x":null}}', '{"separate":[]}', '{"separate":{"x":null}}',
+  '{"separate":{"x":[null]}}', '{"matches":null}', '{"per":null}', '{"separate":{"x":"id"}}'])('ignores malformed rules: %s', (activity_link) => {
+  expect(linkConfig({ amount: 1, activity_link } as Effect)).toBeNull()
+})
 
 it('counts entries once, never cascades, and keeps the source identity across edits and Undo', async () => {
   await log(cake, 150)

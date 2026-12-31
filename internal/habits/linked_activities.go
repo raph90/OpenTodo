@@ -16,6 +16,58 @@ type activityLink struct {
 	Separate map[string][]string `json:"separate"`
 }
 
+// Decode exact field names and reject nulls, which encoding/json otherwise
+// accepts as zero values inside typed maps and slices.
+func parseActivityLink(text string) (activityLink, bool) {
+	var fields map[string]any
+	var cfg activityLink
+	if json.Unmarshal([]byte(text), &fields) != nil || fields == nil {
+		return cfg, false
+	}
+	if value, exists := fields["per"]; exists {
+		per, ok := value.(float64)
+		if !ok || per <= 0 {
+			return cfg, false
+		}
+		cfg.Per = &per
+	}
+	if value, exists := fields["matches"]; exists {
+		matches, ok := value.(map[string]any)
+		if !ok {
+			return cfg, false
+		}
+		cfg.Matches = make(map[string]string, len(matches))
+		for id, entry := range matches {
+			target, ok := entry.(string)
+			if !ok {
+				return cfg, false
+			}
+			cfg.Matches[id] = target
+		}
+	}
+	if value, exists := fields["separate"]; exists {
+		separate, ok := value.(map[string]any)
+		if !ok {
+			return cfg, false
+		}
+		cfg.Separate = make(map[string][]string, len(separate))
+		for id, entry := range separate {
+			list, ok := entry.([]any)
+			if !ok {
+				return cfg, false
+			}
+			targets := make([]string, len(list))
+			for i, v := range list {
+				if targets[i], ok = v.(string); !ok {
+					return cfg, false
+				}
+			}
+			cfg.Separate[id] = targets
+		}
+	}
+	return cfg, true
+}
+
 func logID(row opsync.Entity) string {
 	if origin := row.String("log_origin"); origin != "" {
 		return origin
@@ -96,12 +148,12 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 		if !pair(e) || !live[src] || !live[dst] || e.String("id") != ids.NameID("activity-activity", src+":"+dst) || e.Number("amount") <= 0 {
 			continue
 		}
-		var cfg *activityLink
-		if json.Unmarshal([]byte(e.String("activity_link")), &cfg) != nil || cfg == nil || cfg.Per != nil && *cfg.Per <= 0 {
+		cfg, ok := parseActivityLink(e.String("activity_link"))
+		if !ok {
 			continue
 		}
 		edges[src] = append(edges[src], dst)
-		links[e.String("id")] = *cfg
+		links[e.String("id")] = cfg
 	}
 	rows := OriginalTallies(tallies)
 	index := map[string][]opsync.Entity{}

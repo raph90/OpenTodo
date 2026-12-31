@@ -20816,6 +20816,7 @@
   "Show more": [
     "web/src/app/EntityNote.tsx",
     "web/src/app/UnlinkedMentions.tsx",
+    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/goals/HabitValues.tsx",
     "web/src/app/habits/CheckIns.tsx",
     "web/src/app/notes/Journal.tsx",

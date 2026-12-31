@@ -8,6 +8,8 @@ import { createGoal, logGoalMetric, updateGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
 import { click, key, render, waitFor } from '../../ui/test-utils'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
+import type { Goal, GoalLink } from '../../lib/types'
+import { GoalTreeList } from './GoalsSidebar'
 
 beforeEach(async () => {
   await db.delete()
@@ -20,6 +22,21 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('goals tree on the Goals screen', () => {
+  it('loads repeated paths in batches instead of expanding every path at once', async () => {
+    const goals = Array.from({ length: 18 }, (_, i) => ({ id: String(i), position: i } as Goal))
+    const links = goals.slice(2).flatMap((g, i) => [0, 1].map((offset) => ({
+      id: `${i}:${offset}`, goal_id: String(i - i % 2 + offset), target_id: g.id, target_kind: 'goal',
+    } as GoalLink)))
+    const r = await render(<GoalTreeList goals={goals} links={links} renderGoal={(g) => g.id} />)
+    const count = () => r.container.querySelectorAll('[data-goal-row]').length
+    await waitFor(() => count() > 0, 'first paths')
+    const first = count()
+    expect(first).toBeLessThan(1022)
+    await click([...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Show more')!)
+    await waitFor(() => count() > first, 'more paths')
+    await r.unmount()
+  })
+
   it('shows both paths to Run but only one tracker, history and completed row', async () => {
     const { setGoalsOn } = await import('../../lib/goalPrefs')
     const { default: GoalsScreen } = await import('./GoalsScreen')

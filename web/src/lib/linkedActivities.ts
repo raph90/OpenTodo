@@ -13,10 +13,16 @@ export type LinkRow = { id: string; source: HabitTally; amount: number; targets:
 type Linked = HabitTally & { linked?: HabitTally }
 export const linkedSource = (row: Linked) => row.linked
 
+function validMap(value: unknown, valid: (entry: unknown) => boolean) {
+  return value === undefined || (value !== null && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every(valid))
+}
+
 export function linkConfig(e: Effect): LinkConfig | null {
   try {
     const config = JSON.parse(e.activity_link || '') as LinkConfig
     if (!config || typeof config !== 'object' || Array.isArray(config) || !positive(e.amount)) return null
+    if (!validMap(config.matches, (id) => typeof id === 'string') ||
+        !validMap(config.separate, (ids) => Array.isArray(ids) && ids.every((id) => typeof id === 'string'))) return null
     return config.per === undefined || positive(config.per) ? config : null
   } catch {
     return null
@@ -66,8 +72,8 @@ export function reviewRows(source: HabitTally[], target: HabitTally[], amount: n
     const id = logId(row)
     const aggregate = earlierTotal(row)
     const targets = row.created_at <= through ? byDay.get(row.date!) ?? [] : []
-    const match = config.matches?.[id]
-    const seen = config.separate?.[id]
+    const match = config.matches && Object.hasOwn(config.matches, id) ? config.matches[id] : undefined
+    const seen = config.separate && Object.hasOwn(config.separate, id) ? config.separate[id] : undefined
     const reviewed = Array.isArray(seen) && targets.every((t) => seen.includes(logId(t)))
     let choice = reviewed || (!aggregate && !targets.length) ? 'add' : ''
     if (match) choice = match === 'skip' || targets.some((t) => logId(t) === match) ? match : ''
