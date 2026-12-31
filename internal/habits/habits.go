@@ -215,10 +215,11 @@ type part struct {
 
 // measure is what a habit is measured against (series-split D5).
 type measure struct {
-	sched   func(string) bool
-	records map[string]string
-	parts   []part
-	amounts map[string]float64
+	historyStart string
+	sched        func(string) bool
+	records      map[string]string
+	parts        []part
+	amounts      map[string]float64
 }
 
 func (m *measure) partOf(date string) part {
@@ -264,7 +265,7 @@ func scheduleOf(id string, series opsync.Entity, tasks []opsync.Entity) *measure
 		return nil
 	}
 	pieces := opsync.Lineage(id, series, tasks)
-	m := &measure{records: map[string]string{}}
+	m := &measure{records: map[string]string{}, historyStart: historyStart(series, tasks)}
 	for _, p := range pieces {
 		row := p.Row
 		if p.ID == id {
@@ -311,8 +312,53 @@ func dueDate(t opsync.Entity) string {
 	return d.Date
 }
 
-func firstDay(due string, records map[string]string) string {
+// ValidHistoryStart checks a user edit, not replay on a device in another time zone.
+func ValidHistoryStart(value json.RawMessage, today string) bool {
+	if opsync.IsNull(value) {
+		return true
+	}
+	date := opsync.StringOf(value)
+	_, err := time.Parse(time.DateOnly, date)
+	return err == nil && date <= today
+}
+
+// HistoryRoot follows only visible parents. Never treat a missing parent as a new root.
+func HistoryRoot(row opsync.Entity, lookup func(string) opsync.Entity) opsync.Entity {
+	seen := map[string]bool{}
+	for {
+		parent, split := opsync.DecodeSplitFrom(row["split_from"])
+		if !split {
+			return row
+		}
+		if seen[parent.Series] {
+			return nil
+		}
+		seen[parent.Series] = true
+		row = lookup(parent.Series)
+		if row == nil || !IsHabit(row) {
+			return nil
+		}
+	}
+}
+
+func historyStart(row opsync.Entity, tasks []opsync.Entity) string {
+	if opsync.IsNull(row["split_from"]) {
+		return row.String("habit_start_date")
+	}
+	byID := make(map[string]opsync.Entity)
+	for _, t := range tasks {
+		if IsHabit(t) {
+			byID[t.String("id")] = t
+		}
+	}
+	return HistoryRoot(row, func(id string) opsync.Entity { return byID[id] }).String("habit_start_date")
+}
+
+func (m *measure) firstDay(due string, records map[string]string) string {
 	first := due
+	if m != nil && m.historyStart != "" && m.historyStart < first {
+		first = m.historyStart
+	}
 	for d := range records {
 		if d < first {
 			first = d
@@ -328,7 +374,7 @@ func (m *measure) isScheduled(date string) bool {
 
 func (m *measure) past(due, today string) []string {
 	var out []string
-	for z, end := dayOf(firstDay(due, m.records)), dayOf(due); z < end; z++ {
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(due); z < end; z++ {
 		if d := isoOf(z); m.isScheduled(d) && (d <= today || marks(m.records[d])) {
 			out = append(out, d)
 		}
@@ -446,7 +492,7 @@ func ComputeWith(id string, series opsync.Entity, tasks []opsync.Entity, today s
 // today resets the current streak to 0 immediately; never pending or overdue.
 func avoidStats(series opsync.Entity, m *measure, due, today string) *Stats {
 	var past []string
-	for z, end := dayOf(firstDay(due, m.records)), dayOf(today); z < end; z++ {
+	for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
 		if d := isoOf(z); m.isScheduled(d) {
 			past = append(past, d)
 		}
@@ -537,7 +583,7 @@ func KeptDays(id string, series opsync.Entity, tasks []opsync.Entity, today stri
 			return 0
 		}
 		n := 0
-		for z, end := dayOf(firstDay(due, m.records)), dayOf(today); z < end; z++ {
+		for z, end := dayOf(m.firstDay(due, m.records)), dayOf(today); z < end; z++ {
 			if d := isoOf(z); m.isScheduled(d) {
 				if r := m.records[d]; r != Slipped && r != Skipped {
 					n++
@@ -572,7 +618,7 @@ func DaysWith(id string, series opsync.Entity, tasks []opsync.Entity, from, to, 
 	}
 	first := ""
 	if due != "" {
-		first = firstDay(due, records)
+		first = m.firstDay(due, records)
 	}
 	avoid := IsAvoid(series)
 	target, period, isTarget := Target(series)
@@ -634,8 +680,7 @@ func dayState(m *measure, seriesDue, first string, records map[string]string, da
 	if m == nil || due == "" || first == "" {
 		return Blank
 	}
-	// A habit with no record yet has no history: nothing before today reads as missed.
-	if overdue && date < today && len(records) == 0 {
+	if overdue && date < today && len(records) == 0 && m.historyStart == "" {
 		return Blank
 	}
 	if date == due && !overdue {

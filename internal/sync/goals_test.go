@@ -83,6 +83,34 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 	}
 }
 
+func TestHabitStartDateSync(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	mustApply(t, s, "u1", op("a", "task", "h", "habit", `true`, 100, "phone"))
+	check := func(want string) {
+		t.Helper()
+		row, err := s.Get(ctx, "u1", "task", "h")
+		if err != nil || row == nil || row.String("habit_start_date") != want || IsNull(row["habit_start_date"]) != (want == "") {
+			t.Fatalf("start = %s, want %q: %v", row["habit_start_date"], want, err)
+		}
+	}
+	check("")
+	mustApply(t, s, "u1", op("b", "task", "h", "habit_start_date", `"2026-10-10"`, 300, "phone"))
+	mustApply(t, s, "u1", op("c", "task", "h", "habit_start_date", `"2026-10-09"`, 200, "laptop"))
+	mustApply(t, s, "u1", op("d", "task", "h", "title", `"Read"`, 400, "laptop"))
+	check("2026-10-10")
+	var exported []Entity
+	err := s.EachExportPage(ctx, "u1", "task", func(page []Entity) error {
+		exported = append(exported, page...)
+		return nil
+	})
+	if err != nil || len(exported) != 1 || exported[0].String("habit_start_date") != "2026-10-10" || exported[0].String("title") != "Read" {
+		t.Fatalf("export: %v, %v", exported, err)
+	}
+	mustApply(t, s, "u1", op("e", "task", "h", "habit_start_date", `null`, 500, "phone"))
+	check("")
+}
+
 func TestRollingStatOfflineEdits(t *testing.T) {
 	s := newTestService(t)
 	mustApply(t, s, "u1", op("a", "stat", "s1", "kind", `"measured"`, 100, "phone"))

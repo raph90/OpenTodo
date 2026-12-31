@@ -220,6 +220,8 @@ var Schema = map[string]map[string]Field{
 		// or "avoid"; slipped marks an occurrence record logged as a slip. Not content; additive.
 		"habit_mode": {Kind: kString, Default: `""`},
 		"slipped":    {Kind: kBool, Default: `false`},
+		// Earliest requested habit history date on the root series, independent of task scheduling.
+		"habit_start_date": {Kind: kDate, Default: `null`},
 		// The habit's tiny version and anchor (OpenSpec change habits-home,
 		// design D5): the two-minute version that still counts ("One page") and
 		// the moment it follows ("After dinner"). User-written text, so content;

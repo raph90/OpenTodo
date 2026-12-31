@@ -209,6 +209,8 @@ Errors: a missing or malformed argument (for example `priority: 7`) is a JSON-RP
 
 ## Letting an assistant make changes
 
+For habits, `create_tasks` and `update_tasks` accept `habit_start_date` (YYYY-MM-DD through today, or `null` to clear). `get_habit` shows the saved date. Use `log_habit` separately to fill in past scheduled days.
+
 Write tools are offered only when **all three** of these hold, and they are checked again on every request:
 
 1. **The owner allows it.** Settings → AI → AI apps → **AI may change tasks** (owner only, off by default; `PUT /api/v1/settings/mcp` with `{"writes_enabled": true}`). The optional `OPENTODO_MCP_WRITES=true` presets it on the first start only, like `OPENTODO_MCP`.

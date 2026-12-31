@@ -225,6 +225,77 @@ func TestLogHabitConvergesWithDevice(t *testing.T) {
 	}
 }
 
+func TestHabitStartDateConfirmsExistingLog(t *testing.T) {
+	f := habitFixture(t)
+	c := agent("u1")
+	f.task("u1", "veg", "Vegetables", map[string]any{"habit": true, "habit_activity": true})
+	f.put("u1", "stat", "rate", map[string]any{"kind": "measured", "title": "Rate", "activity_id": "veg", "confirmation_habit_id": "read", "window_days": 14, "zero": 0, "hundred": 4})
+	f.mustCall(c, "log_activity", map[string]any{"id": "veg", "date": "2026-10-11", "amount": 2})
+	f.mustCall(c, "update_tasks", map[string]any{"updates": []any{map[string]any{"id": "read", "habit_start_date": "2026-10-11"}}})
+	for _, step := range []struct {
+		state string
+		level any
+	}{{"", nil}, {"tiny", nil}, {"done", 50.0}, {"clear", nil}, {"done", 50.0}} {
+		if step.state != "" {
+			f.mustCall(c, "log_habit", map[string]any{"id": "read", "date": "2026-10-11", "state": step.state})
+		}
+		got := f.mustCall(c, "stat_summary", map[string]any{"id": "rate"})
+		if got["level"] != step.level {
+			t.Fatalf("after %q: %v", step.state, got)
+		}
+	}
+}
+
+func TestHabitStartDateTools(t *testing.T) {
+	f := habitFixture(t)
+	c := agent("u1")
+	out := f.mustCall(c, "create_tasks", map[string]any{"items": []any{map[string]any{
+		"title": "Journal", "habit": true, "recurrence": "every day", "habit_start_date": "2026-10-11",
+	}}})
+	id := out["results"].([]map[string]any)[0]["id"].(string)
+	f.mustCall(c, "log_habit", map[string]any{"id": id, "date": "2026-10-11", "state": "done"})
+	h := f.mustCall(c, "get_habit", map[string]any{"id": id})["habit"].(habits.Habit)
+	if h.Current == nil || *h.Current != "2026-10-12" || h.Kept != 1 {
+		t.Fatalf("backfill moved the schedule or lost the record: %+v", h)
+	}
+	for _, start := range []any{"2026-10-09", nil} {
+		f.mustCall(c, "update_tasks", map[string]any{"updates": []any{map[string]any{"id": id, "habit_start_date": start}}})
+		if got := f.get("u1", id); got.String("habit_start_date") != opsync.StringOf(raw(start)) {
+			t.Fatalf("start = %s, want %v", got["habit_start_date"], start)
+		}
+	}
+}
+
+func TestHabitStartDateSplit(t *testing.T) {
+	f := habitFixture(t)
+	next := opsync.PieceID("read", "2026-10-12")
+	f.task("u1", next, "Next", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-10-12"},
+		"split_from": map[string]string{"series": "read", "date": "2026-10-12"}})
+	change := map[string]any{"id": next, "title": "Edited", "habit_start_date": "2026-10-09"}
+	update := map[string]any{"updates": []any{change}}
+	f.mustCall(agent("u1"), "update_tasks", update)
+	if f.get("u1", "read").String("habit_start_date") != "2026-10-09" || !opsync.IsNull(f.get("u1", next)["habit_start_date"]) {
+		t.Fatal("history start must belong to the original series only")
+	}
+	f.task("u1", "read", "Read", map[string]any{"deleted_at": 123})
+	change["title"] = "Should not save"
+	if _, err := f.call(agent("u1"), "update_tasks", update); err == nil || f.get("u1", next).String("title") != "Edited" {
+		t.Fatalf("unavailable original allowed a partial update: %v", err)
+	}
+}
+
+func TestHabitStartDateRefusals(t *testing.T) {
+	f := habitFixture(t)
+	for _, date := range []string{"2026-02-30", "2026-10-13"} {
+		_, err := f.call(agent("u1"), "update_tasks", map[string]any{"updates": []any{map[string]any{
+			"id": "read", "title": "Changed", "habit_start_date": date,
+		}}})
+		if !isArgErr(err) || f.get("u1", "read").String("title") != "Read" {
+			t.Fatalf("invalid start %s: %v", date, err)
+		}
+	}
+}
+
 func TestHabitFieldsInWrites(t *testing.T) {
 	f := newFixture(t)
 	c := agent("u1")

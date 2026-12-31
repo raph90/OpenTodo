@@ -372,6 +372,29 @@ describe('habits-polish', () => {
     await r.unmount()
   })
 
+  it('cancels, saves and clears the history start without moving the next occurrence', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const open = async () => render(<HabitFormDialog req={{ taskId: id }} task={(await db.tasks.get(id))!} />)
+    const field = () => document.querySelector<HTMLInputElement>('[data-habit-start]')!
+    let r = await open()
+    await type(field(), '2026-11-09')
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+    await r.unmount()
+    expect((await db.tasks.get(id))?.habit_start_date).toBeFalsy()
+    r = await open()
+    await type(field(), '2026-11-09')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === '2026-11-09', 'history extended')
+    await r.unmount()
+    r = await open()
+    expect(field().value).toBe('2026-11-09')
+    await type(field(), '')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === null, 'history reset')
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-11')
+    await r.unmount()
+  })
+
   it('Edit saves in one batch with the colour; "?" explains Tiny version and After', async () => {
     const read = await habit('Read', 'every day', '2026-11-11')
     const r = await render(<HabitFormDialog req={{ taskId: read }} task={(await db.tasks.get(read))!} />)

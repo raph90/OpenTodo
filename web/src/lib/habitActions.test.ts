@@ -65,6 +65,34 @@ beforeEach(async () => {
   await use(`habit-actions-${run()}`)
 })
 
+describe('habit history start', () => {
+  it('creates and converts without moving due dates or adding check-ins', async () => {
+    const historyStart = '2020-10-10'
+    const made = await createHabit(input({ historyStart, remindAt: '09:00' }))
+    expect((await db.tasks.get(made!.id))?.habit_start_date).toBe(historyStart)
+    const reminders = await db.reminders.toArray()
+    expect(reminders).toHaveLength(1)
+    await makeHabit(made!.id, input({ historyStart: null }))
+    expect(await db.reminders.toArray()).toEqual(reminders)
+    const id = await createTask({ title: 'Read', due: { date: '2026-10-12' } })
+    await makeHabit(id, input({ historyStart }), '2026-10-12')
+    expect(await db.tasks.get(id)).toMatchObject({ habit_start_date: historyStart, due: { date: '2026-10-12' } })
+    expect(await db.tasks.where('series_id').equals(id).count()).toBe(0)
+  })
+
+  it('edits a resumed habit on its root, with one Undo', async () => {
+    const root = await habit('Read', 'every day', '2026-10-10')
+    await graduate(root, 9000, '2026-10-10')
+    await resume(root, 10000, '2026-10-12')
+    const piece = (await db.tasks.where('split_from.series').equals(root).first())!
+    const result = await makeHabit(piece.id, input({ historyStart: '2026-10-08' }), '2026-10-12')
+    expect((await db.tasks.get(root))?.habit_start_date).toBe('2026-10-08')
+    expect((await db.tasks.get(piece.id))?.due).toEqual(piece.due)
+    await undoBatch(result!.entry.id)
+    expect((await db.tasks.get(root))?.habit_start_date).toBeFalsy()
+  })
+})
+
 describe('the Habits switch (task 1.3)', () => {
   it('reads not decided, on, off and an unknown value', () => {
     expect(habitsChoice({ habits: '' })).toBe('undecided')

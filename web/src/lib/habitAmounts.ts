@@ -3,7 +3,7 @@
 // tally of the day, so two offline devices never lose an addition; reaching the
 // day's goal checks the day in as any check-in does, falling below it clears that
 // check-in. Pure functions of the local rows, like habitLog.ts.
-import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitDays, habitGoal, historyRoot, pieceFor } from './habits'
 import { planLog, planPastDay, scheduledToday } from './habitLog'
 import { nameId, occurrenceId } from './ids'
 import { lineageOf } from './lineage'
@@ -51,7 +51,10 @@ export function planAmount(series: Task, tasks: readonly Task[], tallies: readon
   device: string, now: number, today: string): AmountPlan | null {
   const goal = habitGoal(series)
   if (!goal || date > today) return null
-  const ids = new Set(lineageOf(series, tasks).map((p) => p.task.id))
+  const pieces = lineageOf(series, tasks)
+  if (date < today && historyRoot(series, tasks)?.habit_start_date &&
+    habitDays(series, tasks, date, date, today, { tallies, storedDates: true })[0]?.state === 'blank') return null
+  const ids = new Set(pieces.map((p) => p.task.id))
   const piece = pieceFor(series, tasks, date)
   const id = tallyId(piece.id, date, device)
   const mine = tallies.find((x) => x.id === id && !x.deleted_at)

@@ -21,6 +21,36 @@ func habitEnv(t *testing.T) (*env, string) {
 	return e, out["id"].(string)
 }
 
+func TestHabitStartDateREST(t *testing.T) {
+	e, id := habitEnv(t)
+	path := "/api/v1/tasks/" + id
+	start := map[string]any{"habit_start_date": "2026-10-11"}
+	c := e.bearerClient()
+	read := e.token("read")
+	before := countOps(t, e)
+	resp, out := c.do("PATCH", path, start, bearer(read)...)
+	c.mustStatus(resp, 403, out)
+	for _, date := range []string{"2026-02-30", "2026-10-13"} {
+		resp, out = e.do("PATCH", path, map[string]any{"habit_start_date": date, "title": "Changed"})
+		e.mustStatus(resp, 400, out)
+	}
+	if countOps(t, e) != before {
+		t.Fatal("rejected start wrote operations")
+	}
+	resp, out = e.do("PATCH", path, start)
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"date": "2026-10-11", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	if h := out["habit"].(map[string]any); h["habit_start_date"] != "2026-10-11" || h["current_date"] != "2026-10-12" {
+		t.Fatalf("history = %v", h)
+	}
+	resp, out = e.do("PATCH", path, map[string]any{"habit_start_date": nil})
+	e.mustStatus(resp, 200, out)
+	if out["habit_start_date"] != nil {
+		t.Fatalf("not cleared: %v", out)
+	}
+}
+
 func TestHabitsRouteLogsWater(t *testing.T) {
 	e, water := habitEnv(t)
 	c := e.bearerClient()

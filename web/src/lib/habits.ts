@@ -383,6 +383,7 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, inc
     pieceOf: () => series, ids: new Set([series.id]),
   } : null)
   if (!m) return null
+  if (m.historyStart) m.historyStart = habitViewDate(m.pieceOf(m.historyStart), m.historyStart, opts)
   if (!opts?.storedDates && !habitGoal(series) && (isZoned(series.due) ||
     rows.some((r) => !r.deleted_at && m.ids.has(r.series_id ?? r.id) && isZoned(r.due)))) {
     const dues = new Map<string, Task['due']>()
@@ -438,13 +439,28 @@ function measureOf(series: Task, tasks: Iterable<Task>, opts?: HabitOptions, inc
   return m
 }
 
+/** The setting belongs to the root even when the schedule keeps only the latest pieces. */
+export function historyRoot(series: Task, rows: readonly Task[]): Task | undefined {
+  if (!series.split_from) return series
+  const byId = new Map(rows.filter((t) => t.habit && !t.deleted_at && !t.series_id && !t.habit_activity).map((t) => [t.id, t]))
+  const seen = new Set<string>()
+  let current: Task | undefined = series
+  while (current?.split_from) {
+    if (seen.has(current.id)) return undefined
+    seen.add(current.id)
+    current = byId.get(current.split_from.series)
+  }
+  return current
+}
+
 function scheduleOf(series: Task, list: readonly Task[]): Measure | null {
   const rule = habitRule(series)
   if (!rule) return null
   const pieces = lineageOf(series, list)
+  const historyStart = historyRoot(series, list)?.habit_start_date
   if (pieces.length === 1) {
     const dueDate = series.due?.date ?? null
-    return { sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list), pieceOf: () => series, ids: new Set([series.id]) }
+    return { historyStart, sched: (d) => scheduled(rule, dueDate, d), records: recordsByDate(series.id, list), pieceOf: () => series, ids: new Set([series.id]) }
   }
   const records = new Map<string, RecordMark>()
   const synthetic = new Set<string>()
@@ -467,10 +483,11 @@ function scheduleOf(series: Task, list: readonly Task[]): Measure | null {
     const part = partOf(d)
     return !!part.rule && (!part.end || d <= part.end) && scheduled(part.rule, part.due, d)
   }
-  return { sched, records, synthetic, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
+  return { historyStart, sched, records, synthetic, pieceOf: (d) => partOf(d).task, ids: new Set(pieces.map((p) => p.task.id)) }
 }
 
 interface Measure {
+  historyStart?: string | null
   occurrenceOn?: (date: string) => string | null
   /** Terminal days with no occurrence record to clear. */
   synthetic?: Set<string>
@@ -484,9 +501,9 @@ interface Measure {
   amounts?: Map<string, number>
 }
 
-/** The first day of the habit's history: its earliest record, or the current occurrence. */
-function firstDay(dueDate: string, records: Map<string, unknown>): string {
-  let first = dueDate
+/** An explicit start can extend history, never hide a record or the current occurrence. */
+function firstDay(dueDate: string, records: Map<string, unknown>, start?: string | null): string {
+  let first = start && start < dueDate ? start : dueDate
   for (const d of records.keys()) if (d < first) first = d
   return first
 }
@@ -496,11 +513,11 @@ function isScheduled(sched: Schedule, records: Map<string, unknown>, date: strin
   return records.has(date) || sched(date)
 }
 
-/** Scheduled dates from the first record up to, not including, the current occurrence, oldest first. */
-function pastSchedule(sched: Schedule, dueDate: string, records: Map<string, unknown>): string[] {
+/** Scheduled dates before the current occurrence, oldest first. */
+function pastSchedule({ sched, records, historyStart }: Measure, dueDate: string): string[] {
   const out: string[] = []
   const end = dayOf(dueDate)
-  for (let z = dayOf(firstDay(dueDate, records)); z < end; z++) {
+  for (let z = dayOf(firstDay(dueDate, records, historyStart)); z < end; z++) {
     const date = isoOf(z)
     if (isScheduled(sched, records, date)) out.push(date)
   }
@@ -539,7 +556,7 @@ export function habitStats(series: Task, tasks: Iterable<Task>, today: string, o
   const target = habitTarget(series)
   if (target) return targetStats(m, dueDate, today, target.target, target.period, opts?.weekStart ?? 1)
   const { records } = m
-  const past = pastSchedule(m.sched, dueDate, records).filter((d) => d <= today || marks(records.get(d)))
+  const past = pastSchedule(m, dueDate).filter((d) => d <= today || marks(records.get(d)))
   // Best: every maximal run of records, skipped days neither breaking nor counting.
   let best = 0
   let run = 0
@@ -604,7 +621,7 @@ function targetStats(m: Measure, dueDate: string, today: string, target: number,
   // A past period with a skipped day (Away, GitHub issue 3603) whose target was
   // not met is left out: it neither breaks nor extends the streak, nor moves strength.
   const past: string[] = []
-  for (let p = periodStart(firstDay(dueDate < today ? dueDate : today, m.records), period, weekStart); p < now; p = addDays(periodEnd(p, period, weekStart), 1)) {
+  for (let p = periodStart(firstDay(dueDate < today ? dueDate : today, m.records, m.historyStart), period, weekStart); p < now; p = addDays(periodEnd(p, period, weekStart), 1)) {
     if (met(p) || !skips.has(p)) past.push(p)
   }
   const nowCount = count.get(now) ?? 0
@@ -640,7 +657,7 @@ function targetStats(m: Measure, dueDate: string, today: string, target: number,
 function avoidStats(series: Task, m: Measure, dueDate: string, today: string): HabitStats {
   const { records } = m
   const past: string[] = []
-  for (let z = dayOf(firstDay(dueDate, records)), end = dayOf(today); z < end; z++) {
+  for (let z = dayOf(firstDay(dueDate, records, m.historyStart)), end = dayOf(today); z < end; z++) {
     const d = isoOf(z)
     if (isScheduled(m.sched, records, d)) past.push(d)
   }
@@ -685,10 +702,10 @@ export function keptDays(series: Task, tasks: Iterable<Task>, opts?: HabitOption
   const m = measureOf(series, tasks, opts)
   if (!m) return 0
   if (isAvoidHabit(series)) {
-    const due = series.due?.date
+    const due = series.due && habitViewDate(series, series.due.date, opts)
     if (!due || !today) return 0
     let n = 0
-    for (let z = dayOf(firstDay(due, m.records)), end = dayOf(today); z < end; z++) {
+    for (let z = dayOf(firstDay(due, m.records, m.historyStart)), end = dayOf(today); z < end; z++) {
       const d = isoOf(z)
       if (isScheduled(m.sched, m.records, d)) {
         const r = m.records.get(d)
@@ -793,7 +810,7 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
   const m = measureOf(series, tasks, opts, true)
   const dueDate = series.due && habitViewDate(series, series.due.date, opts)
   const records = m?.records ?? recordsByDate(series.id, tasks)
-  const first = dueDate ? firstDay(dueDate, records) : null
+  const first = dueDate ? firstDay(dueDate, records, m?.historyStart) : null
   const avoid = isAvoidHabit(series)
   const target = m && habitTarget(series)
   const out: DayCell[] = []
@@ -803,7 +820,7 @@ export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to:
       ? avoidDayState(m?.sched ?? null, dueDate, first, records, date, today)
       : target
         ? targetDayState(records, first, date, today, target.target, target.period, opts?.weekStart ?? 1)
-        : dayState(m?.sched ?? null, dueDate, first, records, date, today)
+        : dayState(m, dueDate, first, records, date, today)
     const amount = m?.amounts?.get(date)
     const key = m?.occurrenceOn ? m.occurrenceOn(date) : date
     const clearOnly = date > today && (amount || (records.has(date) && !m?.synthetic?.has(key ?? date)))
@@ -890,7 +907,7 @@ export function pieceFor(series: Task, tasks: Iterable<Task>, date: string): Tas
   return scheduleOf(series, [...tasks])?.pieceOf(date) ?? series
 }
 
-function dayState(sched: Schedule | null, seriesDue: string | null, first: string | null, records: Map<string, RecordMark>, date: string, today: string): DayState {
+function dayState(m: Measure | null, seriesDue: string | null, first: string | null, records: Map<string, RecordMark>, date: string, today: string): DayState {
   // A series left on a missed day stands on today: the days since are missed, today is due if
   // scheduled, never "upcoming" (fork: habit-overdue-today). A check-in then records today (planLog).
   const overdue = !!seriesDue && seriesDue < today
@@ -899,11 +916,10 @@ function dayState(sched: Schedule | null, seriesDue: string | null, first: strin
   // An open record is pending until it is done or skipped, missed once the series is past it.
   if (r === 'open') return dueDate && date <= today && date < dueDate ? 'missed' : 'pending'
   if (r) return r
-  if (!sched || !dueDate || !first) return 'blank'
-  // A habit with no record yet has no history: nothing before today reads as missed.
-  if (overdue && date < today && records.size === 0) return 'blank'
+  if (!m || !dueDate || !first) return 'blank'
+  if (overdue && date < today && records.size === 0 && !m.historyStart) return 'blank'
   if (date === dueDate && !overdue) return 'pending'
-  if (date < first || !sched(date)) return 'blank'
+  if (date < first || !m.sched(date)) return 'blank'
   if (date === dueDate) return 'pending'
   return date <= today && date < dueDate ? 'missed' : 'upcoming'
 }

@@ -61,6 +61,8 @@ type Habit struct {
 	Measure bool `json:"measure,omitempty"`
 	// Mode is "avoid" for an avoidance habit, omitted for a build habit (habit-avoidance D1).
 	Mode string `json:"mode,omitempty"`
+	// Explicit history boundary of the original series, not its next due date.
+	HistoryStart string `json:"habit_start_date,omitempty"`
 }
 
 // DayText is a day's check-in note.
@@ -113,6 +115,7 @@ func View(id string, row opsync.Entity, tasks []opsync.Entity, today string, tex
 	if d := dueDate(row); d != "" {
 		h.Current = &d
 	}
+	h.HistoryStart = historyStart(row, tasks)
 	if at := opsync.NumberOf(row["habit_graduated_at"]); at > 0 {
 		s := time.UnixMilli(int64(at)).UTC().Format(time.RFC3339)
 		h.GraduatedAt = &s

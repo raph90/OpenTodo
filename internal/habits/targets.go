@@ -109,7 +109,7 @@ func targetStats(m *measure, due, today string, target int, period string, ws in
 	// A past period with a skipped day (Away, GitHub issue 3603) whose target was
 	// not met is left out: it neither breaks nor extends the streak, nor moves strength.
 	var past []string
-	for p := PeriodStart(firstDay(from, m.records), period, ws); p < now; p = AddDays(PeriodEnd(p, period, ws), 1) {
+	for p := PeriodStart(m.firstDay(from, m.records), period, ws); p < now; p = AddDays(PeriodEnd(p, period, ws), 1) {
 		if met(p) || !skips[p] {
 			past = append(past, p)
 		}
@@ -261,8 +261,15 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	if date > today {
 		return nil, 0, ErrFuture
 	}
+	pieces := opsync.Lineage(id, row, tasks)
+	if date < today && historyStart(row, tasks) != "" {
+		days := DaysWith(id, row, tasks, date, date, today, Options{Tallies: tallies})
+		if len(days) != 1 || days[0].State == Blank {
+			return nil, 0, ErrNotADay
+		}
+	}
 	lineage := map[string]bool{}
-	for _, p := range opsync.Lineage(id, row, tasks) {
+	for _, p := range pieces {
 		lineage[p.ID] = true
 	}
 	piece := PieceFor(id, row, tasks, date)

@@ -3824,6 +3824,9 @@
     "web/src/app/PendingInvitations.tsx",
     "web/src/app/habits/partners/HabitPartnersRow.tsx"
   ],
+  "Cannot edit the original habit.": [
+    "web/src/lib/habitActions.ts"
+  ],
   "Canvas": [
     "web/src/app/themes/tokenNames.ts"
   ],
@@ -21496,6 +21499,7 @@
     "web/src/app/ProjectDatesDialog.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
     "web/src/app/goals/GoalForm.tsx",
+    "web/src/app/habits/HabitForm.tsx",
     "web/src/app/task-detail/WhenControl.tsx"
   ],
   "Start focus": [

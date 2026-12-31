@@ -1371,6 +1371,14 @@
                   ],
                   "type": "string"
                 },
+                "habit_start_date": {
+                  "description": "Extend habit history to this date through today without changing the schedule. Null clears the setting.",
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "habit_step": {
                   "description": "What one check-in adds to an amount habit's day. Default 1.",
                   "exclusiveMinimum": 0,
@@ -1670,6 +1678,14 @@
                     "month"
                   ],
                   "type": "string"
+                },
+                "habit_start_date": {
+                  "description": "Extend habit history to this date through today without changing the schedule. Null clears the setting.",
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "habit_step": {
                   "description": "What one check-in adds to an amount habit's day. Default 1.",

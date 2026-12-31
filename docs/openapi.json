@@ -1707,6 +1707,14 @@
           "habit_period": {
             "type": "string"
           },
+          "habit_start_date": {
+            "description": "Earliest requested habit history date on the root series, independent of task scheduling.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "habit_step": {
             "type": "number"
           },
@@ -55802,6 +55810,14 @@
                   "habit_period": {
                     "type": "string"
                   },
+                  "habit_start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "habit_step": {
                     "type": "number"
                   },
@@ -56548,6 +56564,14 @@
                   },
                   "habit_period": {
                     "type": "string"
+                  },
+                  "habit_start_date": {
+                    "description": "A calendar date, YYYY-MM-DD.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   },
                   "habit_step": {
                     "type": "number"

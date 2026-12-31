@@ -25,14 +25,15 @@ type split struct {
 
 type vectors struct {
 	Cases []struct {
-		Name    string            `json:"name"`
-		Rule    string            `json:"rule"`
-		Due     string            `json:"due"`
-		Today   string            `json:"today"`
-		Records map[string]string `json:"records"`
-		Split   *split            `json:"split"`
-		Stats   *Stats            `json:"stats"`
-		Grids   []struct {
+		HistoryStart string            `json:"historyStart"`
+		Name         string            `json:"name"`
+		Rule         string            `json:"rule"`
+		Due          string            `json:"due"`
+		Today        string            `json:"today"`
+		Records      map[string]string `json:"records"`
+		Split        *split            `json:"split"`
+		Stats        *Stats            `json:"stats"`
+		Grids        []struct {
 			Month string `json:"month"`
 			Days  string `json:"days"`
 		} `json:"grids"`
@@ -131,8 +132,38 @@ func load(t *testing.T) vectors {
 // forkGrids are the grids where the web app differs from the shared vectors on purpose
 // (fork: habit-overdue-today), the same as FORK_GRIDS in web/src/lib/habits.test.ts.
 var forkGrids = map[string]map[string]string{
+	"history start: overdue without records":                        {"2026-10": "............................MMP"},
 	"daily, the day is over: at risk, still pending and not missed": {"2026-10": "..........DDDMPUUUUUUUUUUUUUUUU"},
 	"a new habit with no records has no history":                    {"2026-10": "...................PUUUUUUUUUUU"},
+}
+
+func TestHistoryBeyondPieceLimit(t *testing.T) {
+	all := rows("every day", "2026-01-01", nil, nil)
+	all[0]["habit_start_date"] = opsync.JSONOf("2025-12-31")
+	for i := 1; i <= opsync.MaxPieces; i++ {
+		date := AddDays("2026-01-01", i)
+		parent := all[i-1].String("id")
+		all = append(all, entity(map[string]any{"id": opsync.PieceID(parent, date), "habit": true, "recurrence": "every day",
+			"due": map[string]string{"date": date}, "split_from": map[string]string{"series": parent, "date": date}}))
+	}
+	last := all[len(all)-1]
+	id := last.String("id")
+	if got := View(id, last, all, dueDate(last), nil, Options{}); got.HistoryStart != "2025-12-31" {
+		t.Fatalf("lost history start: %+v", got)
+	}
+}
+
+func TestAmountHistoryStart(t *testing.T) {
+	all := rows("every day", "2026-10-12", nil, nil)
+	h := all[0]
+	h["habit_start_date"] = opsync.JSONOf("2026-10-11")
+	h["habit_amount"] = opsync.JSONOf(8)
+	if _, _, err := PlanAmount(series, h, all, nil, "2026-10-10", 1, nil, "phone", 1, "2026-10-12"); !errors.Is(err, ErrNotADay) {
+		t.Fatalf("before history: %v", err)
+	}
+	if _, total, err := PlanAmount(series, h, all, nil, "2026-10-11", 1, nil, "phone", 1, "2026-10-12"); err != nil || total != 1 {
+		t.Fatalf("first day: %v, %v", total, err)
+	}
 }
 
 func TestVectors(t *testing.T) {
@@ -143,6 +174,13 @@ func TestVectors(t *testing.T) {
 	for _, c := range v.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			all := rows(c.Rule, c.Due, c.Records, c.Split)
+			if c.HistoryStart != "" {
+				for _, row := range all {
+					if c.Split == nil && row.String("id") == series || row.String("id") == root {
+						row["habit_start_date"] = opsync.JSONOf(c.HistoryStart)
+					}
+				}
+			}
 			if c.Target > 0 {
 				all[0]["habit_target"], all[0]["habit_period"] = opsync.JSONOf(c.Target), opsync.JSONOf(c.Period)
 			}

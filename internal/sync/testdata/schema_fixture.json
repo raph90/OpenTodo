@@ -466,6 +466,7 @@
       "habit_mode",
       "habit_one_off",
       "habit_period",
+      "habit_start_date",
       "habit_step",
       "habit_target",
       "habit_times",

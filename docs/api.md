@@ -732,6 +732,8 @@ An `agent` token may write through REST on this fixed list of routes only, and o
 | `POST /api/v1/activities/{id}/log`, `POST /api/v1/activities/log` | `name`, `amount`, `set_total`, `date`, `timezone`, as `log_activity` |
 | `PATCH /api/v1/time-entries/{id}` | `startedAt`, `endedAt`, `note`, only for entries the same token created (403 `not_permitted` otherwise) |
 
+When creating or editing a habit through Tasks, `habit_start_date` extends history to a calendar date through today. `null` clears the setting, not the records. Habit reads report the explicit date when set. Editing a later piece updates the original series without moving the next occurrence.
+
 These requests never reach the regular handlers: they are translated into calls of the same tool registry as the [MCP write tools](mcp.md#letting-an-assistant-make-changes) (one request is one write call) and applied in one batch through the operation log with device `agent:<token-id>`, so they show in history as "AI assistant (*token name*)", are recorded as `agent.write` in the audit log, share the token's limits with MCP (30 write calls a minute, 1,000 changed items a day; beyond that 429 `rate_limited` with `Retry-After`), and follow the same rules for end-to-end encrypted accounts. Responses have the usual REST shapes.
 
 Refusals:

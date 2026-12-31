@@ -6,12 +6,13 @@
 import { activityEdits, type ActivityEdit } from './activityLinks'
 import { addDaysISO, logicalToday } from './dates'
 import { db, tableOf } from './db'
-import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, isAvoidHabit, isOpenHabit, isGraduated, pieceFor, scheduled, type HabitMode } from './habits'
+import { dayKey, habitDays, habitGoal, habitRule, habitStep, habitTarget, habitViewDate, historyRoot, isAvoidHabit, isOpenHabit, isGraduated, pieceFor, scheduled, type HabitMode } from './habits'
 import { planAmount, type AmountChange } from './habitAmounts'
 import { habitCheckDay } from './habitDay'
 import { lineageOf } from './lineage'
 import { occurrenceId, pieceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { canEditTask, membershipMap } from './sharing'
 import { nextFree } from './occurrences'
 import { actOnOccurrenceUndoable, type OccurrenceResult } from './occurrenceActions'
 import { getDeviceId, planTask, type Change } from './ops'
@@ -97,6 +98,7 @@ export function planResume(series: Task, tasks: readonly Task[], now: number, to
 
 /** What the New habit form fills in (D9: title, how often, tiny version, anchor, part of the day). */
 export interface HabitInput {
+  historyStart?: string | null
   activityLinks?: ActivityEdit[]
   measureLinks?: MeasureLinkEdit[]
   title: string
@@ -268,6 +270,7 @@ export function habitRuleProblem(rule: string): 'invalid' | 'after-completion' |
 function habitPatch(input: HabitInput): Record<string, unknown> {
   const avoid = input.mode === 'avoid'
   return {
+    ...(input.historyStart !== undefined ? { habit_start_date: input.historyStart } : {}),
     habit: true, habit_tiny: avoid ? '' : input.tiny.trim(), habit_anchor: input.anchor.trim(),
     evening: input.part === 'evening', day_part: input.part === 'morning' || input.part === 'afternoon' ? input.part : null,
     ...(input.mode !== undefined ? { habit_mode: input.mode } : {}),
@@ -594,7 +597,7 @@ export async function resume(seriesId: string, now = Date.now(), today = logical
 
 /** Create a habit from the form (D9): one task, one batch, one Undo. */
 export async function createHabit(input: HabitInput) {
-  if (habitRuleProblem(input.rule)) return null
+  if (habitRuleProblem(input.rule) || (input.historyStart && input.historyStart > logicalToday())) return null
   const planned = await planTask({ title: input.title, recurrence: input.rule, project_id: input.projectId ?? null })
   const patch: Record<string, unknown> = { ...planned.change.patch, ...habitPatch(input) }
   const extra: Change[] = []
@@ -616,11 +619,22 @@ export async function createHabit(input: HabitInput) {
 /** Make an existing task a habit (D9), or save an edited habit (habits-polish D4), with an Undo offer. */
 export async function makeHabit(taskId: string, input: HabitInput, today = logicalToday()) {
   const task = await db.tasks.get(taskId)
+  if (!task || (input.historyStart && input.historyStart > today)) return null
+  const history: Change[] = []
+  if (task.split_from && input.historyStart !== undefined) {
+    const root = historyRoot(task, await lineageRows(taskId))
+    const memberships = await membershipMap()
+    if (!root || !canEditTask(root, memberships) || !canEditTask(task, memberships)) {
+      throw new Error(t('Cannot edit the original habit.'))
+    }
+    history.push({ entity: 'task', entityId: root.id, patch: { habit_start_date: input.historyStart } })
+    input = { ...input, historyStart: undefined }
+  }
   const reminders = input.remindAt !== undefined || input.remindAlso !== undefined || input.times !== undefined ? await db.reminders.where('task_id').equals(taskId).toArray() : []
   // Today's instance records, whose moved one-off reminders the Times follow (habit-times D5).
   const records = input.times !== undefined ? await db.habitInstances.where('series_id').equals(taskId).toArray() : []
-  const changes = task ? planMakeHabit(task, input, today, reminders, Date.now(), records) : null
-  return changes ? apply([...changes, ...activityEdits(taskId, input.activityLinks), ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task?.habit ? t('Habit saved') : t('Habit created')) : null
+  const changes = planMakeHabit(task, input, today, reminders, Date.now(), records)
+  return changes ? apply([...changes, ...history, ...activityEdits(taskId, input.activityLinks), ...linkChanges(taskId, input.measureLinks ?? [], Date.now())], task.habit ? t('Habit saved') : t('Habit created')) : null
 }
 
 /** Take back today's check-in (habits-complete D4) with an Undo offer. */

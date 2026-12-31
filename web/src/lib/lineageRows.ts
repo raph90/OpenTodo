@@ -12,7 +12,16 @@ export async function lineageRows(seriesId: string, scanned?: Task[]): Promise<T
   const named = rows.flatMap((tk) => (tk.split_from ? [tk.split_from.series] : [])).filter((id) => !rows.some((tk) => tk.id === id))
   const roots = (await db.tasks.bulkGet([...new Set(named)])).filter((tk): tk is Task => !!tk)
   const ids = new Set(lineageOf(series, [...rows, ...roots]).map((p) => p.task.id))
-  return [...rows, ...roots].filter((tk) => ids.has(tk.id) || (tk.series_id != null && ids.has(tk.series_id)))
+  const ancestors = new Set<string>()
+  if (series.habit && series.split_from) {
+    const byId = new Map([...rows, ...roots].map((t) => [t.id, t]))
+    let parent = series.split_from.series
+    while (parent && !ancestors.has(parent)) {
+      ancestors.add(parent)
+      parent = byId.get(parent)?.split_from?.series ?? ''
+    }
+  }
+  return [...rows, ...roots].filter((tk) => ancestors.has(tk.id) || ids.has(tk.id) || (tk.series_id != null && ids.has(tk.series_id)))
 }
 
 /**
