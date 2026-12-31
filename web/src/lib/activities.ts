@@ -92,7 +92,8 @@ export function planActivityLog(activity: Task, tallies: readonly HabitTally[], 
   let total = others
   for (const row of mine) {
     const count = Math.min(row.count, Math.max(0, how.exact - total))
-    if (count !== row.count) changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count } })
+    if (count !== row.count) changes.push({ entity: 'habit_tally', entityId: row.id,
+      patch: { count, log_revision: Math.max(now, (row.log_revision ?? 0) + 1) } })
     total += count
   }
   return changes.length ? { changes, total, added: total - sum } : null

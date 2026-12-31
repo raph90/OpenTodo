@@ -82,7 +82,7 @@ async function planLog(id: string, how: AmountChange | undefined, opts: LogOpts,
     tallies = inputs.effects.some((e) => e.target_id === id)
       ? effectiveTallies(inputs.tasks, inputs.effects, inputs.tallies) : originalTallies(tallies)
   }
-  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? Date.now(), today, uuid(), opts.note)
+  const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? hlcNow(), today, uuid(), opts.note)
   if (!plan) return null
   const unit = activity.habit_unit ?? ''
   const label = 'add' in change
@@ -174,7 +174,7 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
       return plan && applyChanges([remove, ...plan.changes], label)
     }
     if (!changedAmount && !changedNote) return null
-    const patch = { ...(changedAmount ? { count: edit.amount } : {}), ...(changedNote ? { note } : {}) }
+    const patch = { ...(changedAmount ? { count: edit.amount, log_revision: hlcNow() } : {}), ...(changedNote ? { note } : {}) }
     return applyChanges([{ entity: 'habit_tally', entityId: row.id, patch }], label)
   })
 }

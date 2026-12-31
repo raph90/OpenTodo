@@ -79,7 +79,10 @@ func PlanActivityLog(id string, row opsync.Entity, tallies []opsync.Entity, date
 	for _, row := range mine {
 		count := min(row.Number("count"), max(0, *exact-total))
 		if count != row.Number("count") {
-			writes = append(writes, Write{Entity: "habit_tally", ID: row.String("id"), Patch: map[string]json.RawMessage{"count": opsync.JSONOf(count)}})
+			revision := max(float64(now), row.Number("log_revision")+1)
+			writes = append(writes, Write{Entity: "habit_tally", ID: row.String("id"), Patch: map[string]json.RawMessage{
+				"count": opsync.JSONOf(count), "log_revision": opsync.JSONOf(revision),
+			}})
 		}
 		total += count
 	}

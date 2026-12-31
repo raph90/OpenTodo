@@ -82,6 +82,26 @@ it('refuses stale previews, matches a different amount explicitly, and never own
   expect(await total(sugar)).toBe(3)
 })
 
+it.each(['total', 'entry'])('orders a corrected %s and its reversals after an older offline move', async (kind) => {
+  await log(cake, 3)
+  await saveLink((await previewLink({ ...draft(), per: 1 }))!, {})
+  const [original] = await db.habitTallies.toArray()
+  const correction = kind === 'total' ? await setDayTotal(cake, today, 0, { today })
+    : await editActivityLog(original, { date: today, amount: 1, note: '' }, today)
+  await db.habitTallies.put({ ...original, id: 'late', date: yesterday, log_origin: original.id, log_revision: 1 })
+  const check = async (expected: number) => {
+    expect(await total(cake, yesterday)).toBe(0)
+    expect(await total(sugar, yesterday)).toBe(0)
+    expect(await total(cake)).toBe(expected)
+    expect(await total(sugar)).toBe(expected)
+  }
+  await check(kind === 'total' ? 0 : 1)
+  await undoBatch(correction!.entry.id)
+  await check(3)
+  await redoBatch(correction!.entry.id)
+  await check(kind === 'total' ? 0 : 1)
+})
+
 it('keeps an undone creation hidden when an offline move arrives before Redo', async () => {
   await saveLink((await previewLink(draft()))!, {})
   const created = await log(cake)

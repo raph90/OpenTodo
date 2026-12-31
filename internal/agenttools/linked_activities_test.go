@@ -6,6 +6,30 @@ import (
 	"github.com/OpenTodoApp/opentodo/internal/ids"
 )
 
+func TestActivityCorrectionUndoWinsOverDelayedMove(t *testing.T) {
+	f := activityFixture(t)
+	c := agent("u1")
+	f.mustCall(c, "log_activity", map[string]any{"id": "chores", "amount": 3})
+	clear := f.mustCall(c, "log_activity", map[string]any{"id": "chores", "set_total": 0})
+	rows, err := f.sync.List(t.Context(), "u1", "habit_tally", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if row.String("series_id") == "chores" {
+			f.put("u1", "habit_tally", "late", map[string]any{"series_id": "chores", "date": "2026-10-11",
+				"device": "phone:log:late", "count": 3, "log_origin": row.String("id"), "log_revision": 1})
+			f.mustCall(c, "undo_write", map[string]any{"write_id": clear["write_id"], "confirm": true})
+			list := f.mustCall(c, "list_activities", nil)["activities"].([]map[string]any)
+			if list[1]["today"] != 3.0 {
+				t.Fatalf("undo lost the original day: %v", list)
+			}
+			return
+		}
+	}
+	t.Fatal("missing activity entry")
+}
+
 func TestLinkedActivityLateMove(t *testing.T) {
 	f := activityFixture(t)
 	f.put("u1", "effect", ids.NameID("activity-activity", "chores:takeaway"), map[string]any{

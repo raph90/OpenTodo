@@ -490,6 +490,10 @@ async function recordedShares(entry: AssistantUndo, shared: Set<string>, tracked
 }
 
 function stampLogReversal(id: string, patch: Record<string, unknown>, tallies: (HabitTally | undefined)[]) {
+  if ('count' in patch && 'log_revision' in patch && !('deleted_at' in patch)) {
+    patch.log_revision = hlcNow()
+    return
+  }
   if (!('deleted_at' in patch)) return
   const row = tallies.find((t) => t?.id === id)
   if (!row) return
