@@ -38,7 +38,7 @@ export function closesCycle(source: string, target: string, links: readonly Effe
 }
 
 // A date is part of the immutable tally key. Concurrent replacements share an origin.
-export function originalTallies(rows: readonly HabitTally[]) {
+export function latestTallies(rows: readonly HabitTally[]) {
   const winners = new Map<string, HabitTally>()
   for (const row of rows) {
     if (linkedSource(row)) continue
@@ -47,8 +47,11 @@ export function originalTallies(rows: readonly HabitTally[]) {
     const diff = (row.log_revision ?? 0) - (before?.log_revision ?? 0)
     if (!before || diff > 0 || (!diff && row.id > before.id)) winners.set(key, row)
   }
-  // The latest move still owns its origin after removal, even if an older move syncs later.
-  return [...winners.values()].filter((row) => !row.deleted_at)
+  return [...winners.values()]
+}
+
+export function originalTallies(rows: readonly HabitTally[]) {
+  return latestTallies(rows).filter((row) => !row.deleted_at)
 }
 
 export function reviewRows(source: HabitTally[], target: HabitTally[], amount: number, config: LinkConfig, through: number): LinkRow[] {

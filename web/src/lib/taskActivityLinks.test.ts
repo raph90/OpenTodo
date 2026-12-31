@@ -40,6 +40,20 @@ it.each([[2, 5], [5, 2]])('reviews a tally replacement from %i to %i', async (be
   expect(review.items[0].title).toContain(`${before} km → ${after} km`)
 })
 
+it.each(['task', 'habit'])('keeps a cleared %s serving removed when a previous offline move arrives', async (kind) => {
+  const target = await createActivity({ title: 'Outdoors', serving: 1, unit: 'walks' })
+  await saveLink((await previewLink({ source: activity, target, amount: 1 }))!, {})
+  await mutateMany(activityEdits(habit, [{ id: activity, reverse: false }]))
+  const complete = (done: boolean) => kind === 'task' ? completeUndoable(task, done, { today, now })
+    : changeAmount(habit, { exact: done ? 3 : 0 }, { today, now })
+  await complete(true)
+  const original = (await db.habitTallies.where('series_id').equals(activity).first())!
+  await complete(false)
+  await db.habitTallies.put({ ...original, id: 'late', date: '2026-10-11', log_origin: original.id, log_revision: 1 })
+  const { tasks, effects, tallies } = await linkInputs(activity, target)
+  expect(effectiveTallies(tasks, effects, tallies)).toHaveLength(0)
+})
+
 it.each(['task', 'habit'])('reactivates a moved %s serving on the original day', async (kind) => {
   const target = await createActivity({ title: 'Outdoors', serving: 1, unit: 'walks' })
   await saveLink((await previewLink({ source: activity, target, amount: 1 }))!, {})

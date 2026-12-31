@@ -193,6 +193,7 @@ async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?:
   if (choice === 'clear') return reopenPlannedNow(task, kept && !task.slipped, now, opts.today ?? logicalToday())
   // A habit with several times a day: the day's instances follow the whole-day choice, as on Habits.
   const date = task.occurrence_date ?? task.due?.date
+  if (series && isAvoidHabit(series) && date && date > (opts.today ?? logicalToday())) return null
   const extra = task.series_id && date ? await (await import('./habitActions')).dayChoiceExtras(task.series_id, date, choice, now) : []
   if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny, extra, tallyLocked: true })
   const patch = { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }

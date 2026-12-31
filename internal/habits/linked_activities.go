@@ -26,6 +26,11 @@ func logID(row opsync.Entity) string {
 // OriginalTallies resolves moves before dropping tombstones. A delayed older
 // move cannot bring back an entry removed after a newer move.
 func OriginalTallies(tallies []opsync.Entity) []opsync.Entity {
+	return slices.DeleteFunc(LatestTallies(tallies), opsync.Entity.Deleted)
+}
+
+// LatestTallies retains deleted winners so a retraction can advance their revision.
+func LatestTallies(tallies []opsync.Entity) []opsync.Entity {
 	byOrigin := map[[2]string]int{}
 	rows := make([]opsync.Entity, 0, len(tallies))
 	for _, x := range tallies {
@@ -44,7 +49,7 @@ func OriginalTallies(tallies []opsync.Entity) []opsync.Entity {
 		byOrigin[key] = len(rows)
 		rows = append(rows, x)
 	}
-	return slices.DeleteFunc(rows, opsync.Entity.Deleted)
+	return rows
 }
 
 func closesCycle(source, target string, edges map[string][]string) bool {

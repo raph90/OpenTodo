@@ -16,6 +16,17 @@ beforeEach(async () => {
 const dates = { start_date: '2026-01-01', target_date: '2026-12-31' }
 const goal = (title: string, parent_id?: string) => createGoal({ title, parent_id, counts_towards_parent: !!parent_id, ...dates })
 
+it('edits the displayed legacy weight when duplicate rows exist', async () => {
+  const parent = await goal('Fitness'), child = await goal('Run', parent)
+  const id = await setGoalLink(parent, 'subgoal', child)
+  const original = (await db.goalLinks.get(id))!
+  await db.goalLinks.put({ ...original, id: 'z', weight: 3 })
+  const weight = async () => goalRelationships(await db.goals.toArray(), await db.goalLinks.toArray()).edges[0].weight
+  expect(await weight()).toBe(3)
+  await updateGoal(child, { parentEdits: [{ action: 'edit', parentId: parent, legacy: true, weight: 5 }] })
+  expect(await weight()).toBe(5)
+})
+
 it('edits only one weight and unlinks a single parent without touching readings', async () => {
   const a = await goal('Fitness'), b = await goal('Race')
   const child = await createGoal({ title: 'Run', ...dates, parentEdits: [

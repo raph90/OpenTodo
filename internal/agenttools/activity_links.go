@@ -132,13 +132,13 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 						continue
 					}
 					retracted[device] = true
-					for _, x := range d.tallies {
+					for _, x := range d.latest {
 						key := x.String("device")
 						if rest, moved := strings.CutPrefix(key, "moved:"); moved {
 							_, key, _ = strings.Cut(rest, ":")
 						}
 						if key == device {
-							patch := opsync.Entity{"deleted_at": raw(stamp())}
+							patch := retractServing(x)
 							extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 						}
 					}
@@ -147,14 +147,18 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 			}
 			id := habits.TallyID(aid, date, device)
 			found := false
-			for _, x := range d.tallies {
+			rows := d.tallies
+			if !done(after) {
+				rows = d.latest
+			}
+			for _, x := range rows {
 				if x.String("id") == id || (x.String("series_id") == aid && x.String("device") == "moved:"+date+":"+device) {
 					found = true
 					if done(after) {
 						break
 					}
 					// Offline moves can leave a replacement on more than one date.
-					patch := opsync.Entity{"deleted_at": raw(stamp())}
+					patch := retractServing(x)
 					extra = append(extra, Change{Entity: "habit_tally", EntityID: x.String("id"), Patch: patch, Base: base(x, patch)})
 				}
 			}
@@ -175,6 +179,11 @@ func (r *Registry) linkedCompletions(ctx context.Context, c Caller, cs ChangeSet
 		}
 	}
 	return extra, nil
+}
+
+func retractServing(row opsync.Entity) opsync.Entity {
+	now := stamp()
+	return opsync.Entity{"deleted_at": raw(now), "log_revision": raw(max(float64(now), row.Number("log_revision")+1))}
 }
 
 func (r *Registry) checkLinkedHabits(ctx context.Context, c Caller, d *activityData, aid, date, today, device string, seen map[string]bool) (ChangeSet, error) {

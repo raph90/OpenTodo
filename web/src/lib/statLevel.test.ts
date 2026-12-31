@@ -8,6 +8,7 @@ import type { Effect, GoalMetricEntry, HabitTally, Stat, Task } from './types'
 import vectors from './statLevel.vectors.json'
 import rolling from './rollingActivity.vectors.json'
 import { statViews } from './statViews'
+import { activityBreakdown } from './activityBreakdown'
 
 it('counts zoned confirmations on the logical day and hides warm-up dates', () => {
   const due = { date: '2026-10-13', time: '01:00', tz: 'UTC' }
@@ -29,6 +30,7 @@ it('uses confirmed amounts independent of the chart range and expires without lo
   expect(read('2026-01-14', 4).summary.level).toBe(50)
   expect(read('2026-01-15', 4).summary.level).toBeNull()
   expect(read('2026-01-15', 4).levels.at(-1)?.date).toBe('2026-01-14')
+  expect(activityBreakdown(read('2026-12-01', 4), '2026-01-14', '2026-12-01')).toMatchObject({ count: 1, sum: 2, score: 50 })
   tasks.shift()
   expect(read('2026-01-14', 1).summary.level).toBeNull()
 })

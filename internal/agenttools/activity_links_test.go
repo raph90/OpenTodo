@@ -203,7 +203,7 @@ func TestActivityLinkMovedServing(t *testing.T) {
 		id := habits.TallyID("choc", "2026-10-11", device)
 		f.put("u1", "habit_tally", id, map[string]any{"series_id": "choc", "date": "2026-10-11", "device": device, "count": 3})
 		plan, err := f.reg.LinkedCompletions(t.Context(), agent("u1"), ChangeSet{{Entity: "task", EntityID: "walk", Patch: opsync.Entity{"completed_at": nullRaw}}})
-		if err != nil || len(plan) != 1 || plan[0].EntityID != id || !opsync.Entity(plan[0].Patch).Deleted() {
+		if err != nil || len(plan) != 1 || plan[0].EntityID != id || !opsync.Entity(plan[0].Patch).Deleted() || opsync.Entity(plan[0].Patch).Number("log_revision") <= 0 {
 			t.Errorf("%s: want only the moved entry removed, got %+v, %v", kind, plan, err)
 		}
 	}

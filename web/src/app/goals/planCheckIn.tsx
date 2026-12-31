@@ -69,6 +69,10 @@ export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: Che
   return word ? <span className="sr-only" data-plan-status-word>{word}</span> : null
 }
 
+export function futureAvoid(c: CheckIn | null, item: PlanItem, today: string) {
+  return !!c && isAvoidHabit(c.series) && (item.task.occurrence_date ?? item.day ?? today) > today
+}
+
 /** The check-in's day choices for its menu: Done, Tiny version, Skipped, Failed (or Slipped, Skipped) and Note…. */
 export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionItem[] {
   // The day shown, and the record's own day for its note: a check-in moved on the Calendar keeps its occurrence date (PR 192 review).
@@ -78,7 +82,8 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
     if (r) showUndoToast(r.label, r.entry?.id ?? null)
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
-  return dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
+  const items = dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
+  return futureAvoid(c, item, today) ? items.filter((i) => i.id === 'clear') : items
 }
 
 /**

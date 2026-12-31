@@ -313,7 +313,20 @@ it('menu Done, then the circle reopens the day with its instances, and checking 
 })
 
 // PR 193 review: a slip is not a serving of the habit's linked activity, through Slipped, Clear and Undo.
+it('rejects a slip or skip on a future avoidance day but still allows Clear', async () => {
+  await updateTask(gym, { habit_mode: 'avoid' })
+  const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
+  expect((await completePlanned(r.id, { today })).entry).toBeNull()
+  expect(await setPlannedDay(r.id, 'skipped', { today })).toBeNull()
+  expect((await db.tasks.get(r.id))?.completed_at).toBeNull()
+  await setPlannedDay(r.id, 'slipped', { today: wednesday })
+  expect((await db.tasks.get(r.id))?.slipped).toBe(true)
+  await setPlannedDay(r.id, 'clear', { today })
+  expect((await db.tasks.get(r.id))?.completed_at).toBeNull()
+})
+
 it('Slipped on a planned avoidance check-in logs no serving of its linked activity', async () => {
+  const today = wednesday
   await updateTask(gym, { habit_mode: 'avoid' })
   const sweets = await createActivity({ title: 'Sweets', serving: 1, unit: '' })
   await mutateMany([{ entity: 'effect', entityId: 'slip-link', patch: { source_kind: 'habit', source_id: gym, target_kind: 'activity', target_id: sweets, trigger: '', created_at: 1 } }])
@@ -329,6 +342,7 @@ it('Slipped on a planned avoidance check-in logs no serving of its linked activi
 })
 
 it('a planned Avoid day rejects Done and writes one complete outcome after competing edits', async () => {
+  const today = wednesday
   await updateTask(gym, { habit_mode: 'avoid' })
   const r = (await planOnDays('goal', { kind: 'habit', id: gym }, [wednesday], opts))!
   expect(await setPlannedDay(r.id, 'done', { today })).toBeNull()

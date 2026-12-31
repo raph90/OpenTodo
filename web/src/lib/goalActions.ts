@@ -2,7 +2,7 @@
 // through mutate or mutateMany (the op log), works offline, and clamps sub-goal dates in
 // the same batch when a parent's dates narrow.
 import { db } from './db'
-import { goalRelationships } from './goalRelationships'
+import { byGoalLinkId, goalRelationships } from './goalRelationships'
 import { t } from './i18n'
 import { nameId, uuid } from './ids'
 import { isHabitNumber, statIdOf } from './measures'
@@ -133,7 +133,7 @@ function parentChanges(childId: string, edits: ParentEdit[], goals: Goal[], link
   const changes: Change[] = []
   for (const edit of edits) {
     const { parentId } = edit
-    const pair = links.filter((l) => !l.deleted_at && l.goal_id === parentId && l.target_id === childId)
+    const pair = links.filter((l) => !l.deleted_at && l.goal_id === parentId && l.target_id === childId).sort(byGoalLinkId)
     const memberships = pair.filter((l) => l.target_kind === 'goal')
     const legacy = child?.parent_id === parentId
     if (edit.action === 'remove') {
@@ -151,7 +151,7 @@ function parentChanges(childId: string, edits: ParentEdit[], goals: Goal[], link
     if (edit.action === 'edit' ? edit.legacy : legacy) {
       if (legacy && contributes !== undefined) changes.push({ entity: 'goal', entityId: childId, patch: { counts_towards_parent: contributes } })
       if (weight !== undefined) {
-        const old = pair.find((l) => l.target_kind === 'subgoal')
+        const old = pair.findLast((l) => l.target_kind === 'subgoal')
         changes.push(old ? { entity: 'goal_link', entityId: old.id, patch: { weight } } : newLink(parentId, 'subgoal', childId, weight, now))
       }
     } else if (memberships.length) {

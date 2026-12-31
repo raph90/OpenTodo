@@ -8,6 +8,8 @@ export interface GoalEdge {
   legacy: boolean
 }
 
+export const byGoalLinkId = (a: { id: string }, b: { id: string }) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+
 export function goalRelationships(goals: readonly Goal[], links: readonly GoalLink[]) {
   const live = new Map(goals.filter((g) => !g.deleted_at).map((g) => [g.id, g]))
   const children = new Map<string, Map<string, GoalEdge>>()
@@ -45,13 +47,12 @@ export function goalRelationships(goals: readonly Goal[], links: readonly GoalLi
     if (edge.contributes) contributing.add(childId)
   }
   // Keep legacy membership first. Weight-only rows can outlive a former parent.
-  const byId = (a: { id: string }, b: { id: string }) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0
-  const active = links.filter((l) => !l.deleted_at && (l.target_kind === 'subgoal' || l.target_kind === 'goal')).sort(byId)
+  const active = links.filter((l) => !l.deleted_at && (l.target_kind === 'subgoal' || l.target_kind === 'goal')).sort(byGoalLinkId)
   const weights = new Map<string, number>()
   for (const l of active) {
     if (l.target_kind === 'subgoal' && live.get(l.target_id)?.parent_id === l.goal_id) weights.set(l.target_id, l.weight > 0 ? l.weight : 1)
   }
-  for (const g of [...live.values()].sort(byId)) {
+  for (const g of [...live.values()].sort(byGoalLinkId)) {
     if (g.parent_id) add({ parentId: g.parent_id, childId: g.id, weight: weights.get(g.id) ?? 1, contributes: g.counts_towards_parent, legacy: true })
   }
   for (const l of active) {

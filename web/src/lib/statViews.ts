@@ -2,7 +2,7 @@
 import { addDaysISO } from './dateParts'
 import { dayTotals, isOpenActivity } from './activities'
 import { effectiveTallies } from './linkedActivities'
-import { habitDays, isAvoidHabit, isOpenHabit } from './habits'
+import { confirmedHabitDates, isAvoidHabit, isOpenHabit } from './habits'
 import { habitNumberSeries, parseHabitRef } from './habitNumbers'
 import { breakdown, compositeLevels, membersOf, type Breakdown } from './statComposite'
 import { rangeBreakdown } from './statPeriod'
@@ -37,8 +37,7 @@ function measuredView(stat: Stat, effects: readonly Effect[], data: StatData, to
     const history = addDaysISO(today, -84)
     const first = start < history ? start : history
     const from = addDaysISO(first, 1 - Math.min(3640, stat.window_days ?? 14))
-    const confirmed = habit && new Set(habitDays(habit, data.tasks, from, today, today, { ...data.habitOpts, tallies: data.tallies })
-      .filter((d) => d.state === 'done').map((d) => d.date))
+    const confirmed = habit && confirmedHabitDates(habit, data.tasks, today, { ...data.habitOpts, tallies: data.tallies })
     const activityWindow = activity && !stat.measure_id && (!stat.confirmation_habit_id || habit)
       ? { amounts: dayTotals(activity.id, data.tallies), confirmed, unit: activity.habit_unit ?? '' } : undefined
     const { days: rolling, count } = activityWindow

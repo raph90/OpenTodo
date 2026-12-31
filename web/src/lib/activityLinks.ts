@@ -11,6 +11,7 @@ import { habitTimesOf, hasInstances } from './habitTimes'
 import { hlcNow, wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { latestTallies } from './linkedActivities'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
 import { withTallyLock } from './tallyLock'
@@ -221,13 +222,20 @@ export function taskActivityEdit(taskId: string, activityId: string | null, user
   } : { deleted_at: now } }
 }
 
+function retractServings(rows: HabitTally[], now: number): Change[] {
+  // A clear must also beat a move whose replacement has not arrived yet.
+  return latestTallies(rows).map((row) => ({ entity: 'habit_tally', entityId: row.id,
+    patch: { deleted_at: now, log_revision: Math.max(hlcNow(), (row.log_revision ?? 0) + 1) } }))
+}
+
 async function serving(link: Effect, date: string, complete: boolean, now: number, device: string): Promise<Change[]> {
   const entityId = tallyId(link.target_id, date, device)
   const row = await db.habitTallies.get(entityId)
   if (!complete) {
-    const moved = await movedServings(link.target_id, date, device)
-    if (row && !row.deleted_at) moved.push(row)
-    return moved.map((t) => ({ entity: 'habit_tally', entityId: t.id, patch: { deleted_at: now } }))
+    const moved = await db.habitTallies.where('series_id').equals(link.target_id)
+      .filter((t) => t.device === `moved:${date}:${device}`).toArray()
+    if (row) moved.push(row)
+    return retractServings(moved, now)
   }
   if (row && !row.deleted_at) return []
   const activity = await db.tasks.get(link.target_id)
@@ -268,10 +276,8 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
       const key = `task:${entityId}`
       if (!done(after)) {
         // The link may now point to a different activity than the original completion.
-        const entries = await db.habitTallies.filter((row) => servingSource(row).device === key && !row.deleted_at).toArray()
-        for (const row of entries) {
-          extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
-        }
+        const entries = await db.habitTallies.filter((row) => servingSource(row).device === key).toArray()
+        extra.push(...retractServings(entries, now))
       } else if (!e.deleted_at) {
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)

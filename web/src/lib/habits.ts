@@ -891,6 +891,14 @@ export function monthGrid(series: Task, tasks: Iterable<Task>, year: number, mon
   return habitDays(series, tasks, `${prefix}01`, prefix + String(daysInMonth(year, month)).padStart(2, '0'), today, { ...opts, storedDates: true })
 }
 
+/** Keep confirmations outside the chart window without enumerating every day since the first log. */
+export function confirmedHabitDates(series: Task, tasks: readonly Task[], today: string, opts: HabitOptions) {
+  const records = measureOf(series, tasks, opts, true)?.records ?? recordsByDate(series.id, tasks)
+  const dates = new Set<string>()
+  for (const [date, mark] of records) if (date <= today && mark === 'done') dates.add(date)
+  return dates
+}
+
 /** The days from `from` to `to` (inclusive) with their state, as in monthGrid: the thread's seven days (habits-home D8). */
 export function habitDays(series: Task, tasks: Iterable<Task>, from: string, to: string, today: string, opts?: HabitOptions): DayCell[] {
   const m = measureOf(series, tasks, opts, true)
