@@ -323,6 +323,9 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   const perGoal = new Map<string, PlanItem[]>()
   const all = new Map<string, PlanItem>()
   const planned = new Set<string>()
+  // Each goal's planned tasks, wherever their day: a check-in moved on the Calendar keeps its
+  // occurrence day as its linked twin's day, so the twin is matched by id (PR 202 review).
+  const plannedOn = new Map<string, Set<string>>()
   const add = (g: string, item: PlanItem) => {
     const key = itemKey(item)
     const shared = all.get(key) ?? item
@@ -333,9 +336,10 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   }
   for (const task of tasks) {
     const day = planDay(task)
-    if (task.deleted_at || !day || day < range.from || day > range.to) continue
+    if (task.deleted_at || !task.plan_goal_id) continue
     const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
-    if (!goals.length) continue
+    for (const g of goals) plannedOn.set(g, (plannedOn.get(g) ?? new Set()).add(task.id))
+    if (!goals.length || !day || day < range.from || day > range.to) continue
     planned.add(task.id)
     const item: PlanItem = { task, day, status: planStatus(task, ctx) }
     for (const g of goals) add(g, item)
@@ -346,7 +350,8 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     const l = links?.byGoal.get(g)
     if (!l) continue
     // A planned copy wins where there is one: `add` keeps the planned item under this goal too (PR 202 review).
-    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to) add(g, i)
+    const mine = plannedOn.get(g)
+    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to && (i.start || !mine?.has(i.task.id))) add(g, i)
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false

@@ -310,6 +310,15 @@ export async function setTaskDay(taskId: string, date: string): Promise<PlanResu
  * Habits writes a day: the record is written then.
  */
 export async function setLinkedDay(seriesId: string, date: string, choice: DayChoice, today = logicalToday()): Promise<{ entry: AssistantUndo | null; label: string } | null> {
+  // A finite habit's last day completed on the series, with no record: clearing it reopens the habit (PR 202 review).
+  if (choice === 'clear') {
+    const series = await db.tasks.get(seriesId)
+    const record = await db.tasks.get(occurrenceId(seriesId, date))
+    if (series?.completed_at && series.due?.date === date && (!record || record.deleted_at)) {
+      const r = await completeUndoable(seriesId, false, { today })
+      return { entry: r.entry ?? null, label: r.label }
+    }
+  }
   const { setPastDay } = await import('./habitActions')
   const r = await setPastDay(seriesId, date, choice, Date.now(), today)
   return r ? { entry: r.entry ?? null, label: r.label ?? '' } : null
