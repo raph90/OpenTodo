@@ -78,4 +78,17 @@ describe('revealing an event', () => {
     await waitFor(() => (document.querySelector('[data-event-edit] input') as HTMLInputElement | null)?.value === 'Gym', 'the second event in the editor')
     await r.unmount()
   })
+
+  it('closes the fallback dialog when Search then opens an event drawn on the day', async () => {
+    const { RevealedEventFallback } = await import('./CalendarEvents')
+    const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
+    const drawn = { ...ev, id: 'e2', summary: 'Gym', location: 'Leisure centre' }
+    const r = await render(<><RevealedEventFallback events={[hidden, drawn]} subMap={new Map()} /><EventChip ev={drawn} day="2030-03-04" /></>)
+    await act(async () => { revealedEvent.set(onDay('e3')) })
+    await waitFor(() => !!document.querySelector('[data-revealed-event]'), 'the fallback')
+    await act(async () => { revealedEvent.set(onDay('e2')) })
+    await waitFor(() => !document.querySelector('[data-revealed-event]') && document.querySelectorAll('[role="dialog"]').length === 1, 'only the drawn event’s details')
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Leisure centre')
+    await r.unmount()
+  })
 })

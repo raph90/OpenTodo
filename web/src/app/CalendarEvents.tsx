@@ -179,6 +179,8 @@ export function RevealedEventFallback({ events, subMap, zone }: { events: readon
   const reveal = revealedEvent.use()
   const route = useRoute()
   const [shown, setShown] = useState<CalendarEvent | null>(null)
+  // Another event revealed closes this one, whichever block or dialog then opens it.
+  useEffect(() => { if (reveal) setShown((s) => (s && s.id !== reveal.id ? null : s)) }, [reveal])
   const ev = reveal && claimsReveal(reveal, reveal.id, route, logicalToday()) ? events.find((e) => e.id === reveal.id) : undefined
   useEffect(() => {
     if (!ev) return

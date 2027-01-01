@@ -190,7 +190,11 @@ export async function refreshAfterChange(): Promise<boolean> {
 export async function ensureEventsFor(range: DayRange, now = Date.now()): Promise<void> {
   const win = await cachedWindow()
   if (covers(win, range) && now - win!.fetchedAt < STALE_MS) return
+  // A refresh already on its way (Search's, or another screen's) is joined: once it lands,
+  // the window is checked again and this range asked for if that refresh did not cover it.
+  const joined = inflight !== null
   await refreshEvents(range)
+  if (joined && !covers(await cachedWindow(), range)) await refreshEvents(range)
 }
 
 /** How the cached events relate to what is on screen, for the toolbar's status text. */
