@@ -36,6 +36,8 @@ export interface GoalItemScore {
   childProgress?: number
   id: string
   kind: 'task' | 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
+  /** What a linked item points at: the habit, task, project or label (its link is `id`). */
+  target?: string
   label: string
   score: number // 0..1
   weight: number
@@ -347,13 +349,13 @@ export function evaluateGoal(
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
-      items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
+      items.push({ id: link.id, kind: 'habit', target: link.target_id, label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'task') {
       direct ??= goalTasks(ctx.allTasks ?? ctx.tasks)
       const task = direct.get(link.target_id)
       if (!task) continue
       const score = task.completed_at ? 1 : 0
-      items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })
+      items.push({ id: link.id, kind: 'task', target: link.target_id, label: task.title, score, weight, detail: `${score}/1` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
       if (!proj) continue
@@ -361,12 +363,12 @@ export function evaluateGoal(
       const tree = projectSubtree(proj.id, ctx.projects)
       tree.add(proj.id)
       const r = scoreTasksForGoal(ctx.tasks, (t) => !!t.project_id && tree.has(t.project_id))
-      items.push({ id: link.id, kind: 'project', label: proj.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
+      items.push({ id: link.id, kind: 'project', target: link.target_id, label: proj.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
     } else if (link.target_kind === 'label') {
       const lbl = ctx.labels.find((l) => l.id === link.target_id && !l.deleted_at)
       if (!lbl) continue
       const r = scoreTasksForGoal(ctx.tasks, (t) => t.labels.includes(lbl.id))
-      items.push({ id: link.id, kind: 'label', label: lbl.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
+      items.push({ id: link.id, kind: 'label', target: link.target_id, label: lbl.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
     }
   }
 
