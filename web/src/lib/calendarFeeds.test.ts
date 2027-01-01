@@ -150,6 +150,23 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     expect(covers(await cachedWindow(), far)).toBe(true)
   })
 
+  it('Search joining the Calendar’s refresh of a distant day leaves that day in place', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    calendarEvents.mockClear()
+    let land = () => {}
+    const held = new Promise<void>((resolve) => { land = resolve })
+    const plain = calendarEvents.getMockImplementation()!
+    calendarEvents.mockImplementationOnce(async (from, to) => { await held; return plain(from, to) })
+    const far = { from: '2029-06-01', to: '2029-06-01' }
+    const calendar = refreshEvents(far)
+    const search = ensureSearchEvents('2027-01-01')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    land()
+    await calendar
+    await search
+    expect(covers(await cachedWindow(), far)).toBe(true)
+  })
+
   it('checks again after joining a narrower refresh already on its way', async () => {
     const week = { from: '2027-01-01', to: '2027-01-07' }
     await ensureEventsFor(week)

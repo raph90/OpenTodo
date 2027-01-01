@@ -227,7 +227,8 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
     const win = await cachedWindow()
     // Nothing is asked on a device that never fetched events (calendars off or never opened).
     if (!win || (!covers(win, want) && (win.from < want.from || win.to > want.to))) return
-    if (pass > 0 && covers(win, want)) return
-    await ensureEventsFor(want)
+    if (covers(win, want) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
+    // refreshEvents, not ensureEventsFor: its own retry would skip the guard above.
+    await refreshEvents(want)
   }
 }
