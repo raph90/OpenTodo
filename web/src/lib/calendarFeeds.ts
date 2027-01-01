@@ -255,11 +255,13 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
     // nor over a range the Calendar holds beyond Search's; Search's own window moves on with the date.
     if (!win || (!ours && !covers(win, want) && (win.from < want.from || win.to > want.to))) return
     // Moving its own window on, Search keeps a day a calendar view still shows from it.
-    const target = ours ? keepShown(want, win) : want
+    // What one refresh can hold: the bound (MAX_WINDOW_DAYS) may cut the far end.
+    const target = fetchRange(ours ? keepShown(want, win) : want)
     if (covers(win, target) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
     // refreshEvents, not ensureEventsFor: its own retry would skip the guard above.
     await refreshEvents(target)
+    // The window that landed is Search's, with its actual bounds, so it can move on next time.
     const got = await cachedWindow()
-    if (got && covers(got, want)) await setMeta(SEARCH_KEY, { from: got.from, to: got.to } satisfies DayRange)
+    if (got && covers(got, target)) await setMeta(SEARCH_KEY, { from: got.from, to: got.to } satisfies DayRange)
   }
 }

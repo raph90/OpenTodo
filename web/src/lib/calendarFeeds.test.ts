@@ -160,6 +160,20 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     release()
   })
 
+  it('after a held day cut its far end, Search still moves its window on once the day closes (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-01')
+    const release = holdShownRange({ from: '2026-12-03', to: '2026-12-03' })
+    await ensureSearchEvents('2027-01-03')
+    // Capped: the held day kept, the far end short of 3 January 2028.
+    expect(covers(await cachedWindow(), { from: '2026-12-03', to: '2028-01-02' })).toBe(true)
+    release()
+    calendarEvents.mockClear()
+    await ensureSearchEvents('2027-01-04')
+    expect(calendarEvents).toHaveBeenCalled()
+    expect(covers(await cachedWindow(), { from: '2026-12-05', to: '2028-01-04' })).toBe(true)
+  })
+
   it('the Calendar checks again after joining Search’s refresh, and fetches its own day', async () => {
     const week = { from: '2027-01-01', to: '2027-01-07' }
     await ensureEventsFor(week)
