@@ -122,6 +122,10 @@ describe('revealing an event', () => {
     await waitFor(() => !!document.querySelector('[data-revealed-event]'), 'the fallback')
     await act(async () => { navigate({ view: 'week', date: '2030-03-04' }) })
     await waitFor(() => !document.querySelector('[data-revealed-event]'), 'the fallback closed')
+    // Back on the same Day, it stays closed: nothing asked for it again.
+    await act(async () => { navigate({ view: 'day', date: '2030-03-04' }) })
+    await act(async () => { await new Promise((resolve) => requestAnimationFrame(() => resolve(null))) })
+    expect(document.querySelector('[data-revealed-event]')).toBeNull()
     await r.unmount()
   })
 

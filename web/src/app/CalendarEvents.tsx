@@ -186,6 +186,8 @@ export function RevealedEventFallback({ events, subMap, zone }: { events: readon
   // Shown only on the view it opened on: going elsewhere (Go to Calendar (Week)) closes it.
   const at = `${route.view}:${(route as { date?: string }).date ?? ''}`
   const shown = open && open.at === at ? open.ev : null
+  // Cleared, not only hidden: coming back to the same day must not reopen it without a new reveal.
+  useEffect(() => { setShown((s) => (s && s.at !== at ? null : s)) }, [at])
   // Another event revealed closes this one, whichever block or dialog then opens it.
   useEffect(() => { if (reveal) setShown((s) => (s && s.ev.id !== reveal.id ? null : s)) }, [reveal])
   const ev = reveal && claimsReveal(reveal, reveal.id, route, logicalToday()) ? events.find((e) => e.id === reveal.id) : undefined
