@@ -14,7 +14,7 @@ import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKe
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { dragToPlan, goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, itemMove, PeriodCircles, SectorList, StartRow } from './planLinked'
+import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, SectorList, StartRow } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
@@ -120,7 +120,9 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const folds = storedFolds.use()
   const folded = (b: PlanRange) => !(folds[b.from] ?? !(range.from <= today && today <= range.to && b.to < today))
   // While Add to plan is open every week is open, so every day takes a drop; the folds stay as chosen.
-  const isOpen = (b: PlanRange) => planning || !folded(b)
+  // While a circle or sector task drags, the weeks of its period open too.
+  const drag = planDragPeriod.use()
+  const isOpen = (b: PlanRange) => planning || dragOpens(drag, b.from, b.to) || !folded(b)
   const flip = (b: PlanRange) => {
     storedFolds.set(rememberFold(folds, b.from, folded(b)))
   }

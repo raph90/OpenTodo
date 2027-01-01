@@ -12,6 +12,7 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { occurrenceId } from '../../lib/ids'
 import { setPastDay } from '../../lib/habitActions'
 import { createProject, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { act } from 'react'
 import { click, render, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
 import GoalsScreen from './GoalsScreen'
@@ -208,4 +209,28 @@ it('unticks a finished habit\'s last day by reopening the habit', async () => {
   await updateTask(gym, { due: { date: '2026-01-13' }, completed_at: Date.parse('2026-01-13T09:00:00') })
   await setLinkedDay(gym, '2026-01-13', 'clear', today)
   expect((await db.tasks.get(gym))!.completed_at).toBeNull()
+})
+
+it('drags a month\'s sector task onto a day of a folded week, opening the month\'s weeks while it drags', async () => {
+  const g = await goal()
+  const label = 'l-speech'
+  await db.labels.put({ id: label, name: 'Speech', color: null, deleted_at: null } as never)
+  const speech = await createTask({ title: 'Write the speech' })
+  await updateTask(speech, { labels: [label], sector: '2026-01' })
+  await setGoalLink(g, 'label', label)
+  const page = await render(<GoalPage id={g} />)
+  await waitFor(() => !!q(`[data-plan-sector-item="${speech}"]`), 'sector row')
+  expect(q('[data-plan-day="2026-01-28"]')).toBeNull()
+  const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+  await act(async () => { q(`[data-plan-sector-item="${speech}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"]'), 'folded week opens')
+  expect(q('[data-plan-day="2026-02-04"]')).toBeNull()
+  document.elementFromPoint = () => q('[data-plan-day="2026-01-28"]')
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 90 })) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 90 })) })
+  await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-01-28', 'due set')
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"] [data-plan-item]'), 'on its day, its week still open')
+  expect(q('[data-plan-day="2026-01-21"]')).toBeNull()
+  await page.unmount()
 })

@@ -9,7 +9,7 @@ import { readString, writeString } from '../../lib/deviceStorage'
 import { goalPlan, onPlanOf, planMonths, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanWeek } from '../../lib/goalPlan'
 import { unplan, type PlanSource } from '../../lib/goalPlanActions'
 import { linkedPlan, planWindow, type LinkedPlan } from '../../lib/goalPlanLinks'
-import { completeItem, itemMove, PeriodCircles, SectorList, StartRow } from './planLinked'
+import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, SectorList, StartRow } from './planLinked'
 import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays, useTicksWithin } from './planSelection'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -152,6 +152,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const plan = useGoalPlan(goal, tasks, today)
   const current = weekStartOf(today)
   const [open, toggle] = useOpenWeeks(goal.id, current)
+  const drag = planDragPeriod.use()
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
   const links = useGoalLinkRows()
   // Goals and their links are account-wide: a linked project in another workspace keeps its deadlines here (PR 166 review).
@@ -178,7 +179,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
           {showMonths && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} picking={picking} goalId={goal.id} />}
-          <WeekGroup week={w} level={showMonths ? 4 : 3} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current} picking={picking} goalId={goal.id}>
+          <WeekGroup week={w} level={showMonths ? 4 : 3} open={open(w.start) || dragOpens(drag, w.start, w.end)} onToggle={() => toggle(w.start)} future={w.start > current} picking={picking} goalId={goal.id}>
             {w.days.map((d) => (
               <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)} picking={picking}>
                 {deadlines.get(d.date)?.map((x) => <DeadlineRow key={x.id} deadline={x} />)}
@@ -223,8 +224,8 @@ function MonthHeader({ month: m, picking, goalId }: { month: PlanMonth; picking:
       {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · ', { kept: m.kept, counted: m.counted })}<PlanScore score={m.score} /></span>}
     </h3>
     {/* A monthly habit's circles and the month's sector tasks, under its heading (goal-plan-linked-items). */}
-    <PeriodCircles circles={m.circles} goalId={goalId} days={picking.order} today={picking.today} />
-    <SectorList items={m.sector} days={picking.order.filter((d) => m.sector.length && d.startsWith(m.month.slice(0, 4)))} today={picking.today} />
+    <PeriodCircles circles={m.circles} goalId={goalId} days={picking.order.filter((d) => d.startsWith(m.month))} today={picking.today} />
+    <SectorList items={m.sector} days={picking.order} today={picking.today} />
     </>
   )
 }
