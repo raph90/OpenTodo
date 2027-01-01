@@ -16,6 +16,7 @@ import { ComboboxPanel, EmptyState, hueFor, Icon, Input, Popover, match, type Ic
 import { closePanel, openPanel, usePanelOccupantKey } from '../panel'
 import { PanelFrame } from '../PanelFrame'
 import { planSources as calendarSources, planSourceTasks, resolveSource, type PlanSource as ListSource, type PlanSourceKind } from '../calendar/planSource'
+import { emptyTree, PlanProjectTree } from './PlanProjectTree'
 import { dragToPlan, plannableTask, planSourceOn, planSources, PLAN_PANEL_DROP, taskRow, useGoalPlan, type SourceRow } from './GoalPlan'
 
 export const GOAL_PLAN_PANEL = 'goal-plan'
@@ -87,6 +88,18 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
     return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow)
   }, [chosen, tasks, goalId, projects, labels, views, today, ctx, query, goalLinks, allProjects, parents])
   const shown = query.trim() ? rows.filter((s) => match(query, s.title).tier > 0) : rows
+  // A project lists its sub-projects beneath it, each with its own tasks (goal-plan-project-tree).
+  const tree = chosen.kind === 'project' ? chosen.key.slice('project:'.length) : null
+  const rowsOf = useMemo(() => {
+    const cache = new Map<string, SourceRow[]>()
+    const q = query.trim()
+    return (id: string) => {
+      let r = cache.get(id)
+      if (!r) cache.set(id, r = planSourceTasks({ kind: 'project', key: `project:${id}`, label: '' }, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow))
+      return r
+    }
+  }, [projects, labels, views, tasks, today, ctx, goalId, query])
+  const nothing = tree ? emptyTree(tree, projects, rowsOf) : shown.length === 0
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
   const planDays = useMemo(() => plan?.weeks.flatMap((w) => w.days.map((d) => d.date)) ?? [], [plan])
@@ -138,8 +151,12 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
           </div>
         )}
         <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Find in {source}…', { source: chosen.label })} aria-label={t('Find')} className="mb-2" />
-        {shown.length === 0 && <EmptyState compact title={t('Nothing to plan here.')} />}
-        <ul className="space-y-0.5" aria-label={chosen.label}>{goalId && shown.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />)}</ul>
+        {nothing && <EmptyState compact title={t('Nothing to plan here.')} />}
+        <ul className="space-y-0.5" aria-label={chosen.label}>
+          {goalId && (tree
+            ? <PlanProjectTree rootId={tree} projects={projects} rowsOf={rowsOf} searching={!!query.trim()} renderRow={(s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />} />
+            : shown.map((s) => <SourceItem key={s.key} row={s} goalId={goalId} days={days} today={today} />))}
+        </ul>
       </div>
     </PanelFrame>
   )

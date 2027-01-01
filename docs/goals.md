@@ -63,7 +63,7 @@ A goal with an end date has a **Plan** below its breakdown. Each week has a row,
 
 Put the things that get you there on days:
 
-- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, **Undated** (the linked projects' and labels' tasks with no date at all), a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
+- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, **Undated** (the linked projects' and labels' tasks with no date at all), a list, project, label or saved view. A project lists its sub-projects beneath it, each with its tasks; use the arrow beside one to fold it. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
 - To plan the same thing on several days, tick them: tick a week's or a month's heading for its days from today on, or Shift-tick for a run of days. Choose **Plan…** in the bar that appears, or drop a row onto a ticked day. A task goes on the first day with a copy on each of the others.
 
