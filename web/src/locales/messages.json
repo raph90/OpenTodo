@@ -7143,6 +7143,9 @@
   "Each change an AI connector asks for shows here before it is written.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Each change fades in two halves. One loses half its value in about five days; this sets how long the other half takes.": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
   "Each check adds": [
     "web/src/app/habits/HabitForm.tsx"
   ],
@@ -7414,7 +7417,7 @@
   "Effort": [
     "web/src/app/goals/StatForm.tsx"
   ],
-  "Effort adds up points from what you do and fades back to where it rests. Measured turns a reading, such as your weight, a habit’s streak or how often you log an activity, into 0 to 100. Composite mixes other stats by weight.": [
+  "Effort adds up points from what you do and fades back to where it rests. Measured scores a reading, such as your weight, a habit’s streak or how often you log an activity: you choose the readings that score 0 and 100, and a better reading can score above 100. Composite mixes other stats by weight.": [
     "web/src/app/goals/StatForm.tsx"
   ],
   "Effort lasts": [
@@ -10244,9 +10247,6 @@
   ],
   "How heavy task titles are: 400, 500, 600 or 700.": [
     "web/src/app/themes/templateText.ts"
-  ],
-  "How long points take to fade. Half of them fade in about five days; this sets how long the rest take.": [
-    "web/src/app/goals/StatForm.tsx"
   ],
   "How long the audit log keeps events, and whether it records addresses.": [
     "web/src/lib/settingsCopy.ts"

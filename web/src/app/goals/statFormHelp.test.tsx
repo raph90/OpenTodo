@@ -20,10 +20,11 @@ it('a new effort stat explains its kind, resting level, how long effort lasts an
   expect(h).toHaveLength(4)
   expect(h.some((x) => x.startsWith('Effort adds up points'))).toBe(true)
   expect(h.some((x) => x.startsWith('The score with no effort'))).toBe(true)
-  expect(h.some((x) => x.startsWith('How long points take to fade'))).toBe(true)
+  expect(h.some((x) => x.startsWith('Each change fades in two halves'))).toBe(true)
   expect(h.some((x) => x.includes('Very bad'))).toBe(true)
-  // On touch the hint's text takes a full row under the legend, so the legend wraps.
-  expect(document.querySelector('fieldset > legend')!.classList.contains('flex-wrap')).toBe(true)
+  // The bands are named by their label alone, not by the hint's text.
+  const bands = document.querySelector<HTMLElement>('fieldset[aria-labelledby]')!
+  expect(document.getElementById(bands.getAttribute('aria-labelledby')!)!.textContent).toBe('Bands start at')
   await r.unmount()
 })
 
@@ -60,4 +61,29 @@ it('Help opens the Stats guide beside the form, and the draft survives it', asyn
   expect(document.querySelector('[data-stat-form]')).not.toBeNull()
   expect(name().value).toBe('Nutrition')
   await r.unmount()
+})
+
+// On touch a tap on ? shows the text in the label's row, and a second tap hides it.
+async function tapShows(row: Element) {
+  const hint = row.querySelector<HTMLElement>('[data-field-hint]')!
+  await click(hint)
+  expect(row.querySelector('[data-field-hint-text]')?.textContent).toBe(hint.getAttribute('aria-label'))
+  await click(hint)
+  expect(row.querySelector('[data-field-hint-text]')).toBeNull()
+}
+
+it('on touch, tapping a hint shows its text under the label and a second tap hides it', async () => {
+  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }))
+  try {
+    const m = await createMeasure({ title: 'Weight', unit: 'kg', kind: 'read', direction: 'down', format: 'number', places: 1 })
+    const r = await render(<StatForm onClose={() => {}} sources={{ measures: [(await db.table('measures').get(m))!], tasks: [], labels: [], projects: [], stats: [], goals: [] } as never} />)
+    await tapShows(document.querySelector('[data-bands-label]')!)
+    await click([...document.querySelectorAll<HTMLElement>('button, [role="radio"]')].find((b) => b.textContent === 'Measured')!)
+    const select = document.querySelector<HTMLSelectElement>('[data-stat-measure]')!
+    select.value = m
+    await act(async () => { select.dispatchEvent(new Event('change', { bubbles: true })) })
+    await waitFor(() => !!document.querySelector('[data-stat-zero]'), 'the measured fields')
+    await tapShows(document.querySelector('[data-stat-zero]')!.closest('.space-y-1\\.5')!)
+    await r.unmount()
+  } finally { vi.unstubAllGlobals() }
 })
