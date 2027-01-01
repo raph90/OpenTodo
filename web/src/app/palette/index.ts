@@ -9,7 +9,8 @@ import { stripMarkdown } from '../../lib/noteSearch'
 import { originText } from '../../lib/originText'
 import { livePeople, waysOf } from '../../lib/persons'
 import { originOf } from '../../lib/taskOrigin'
-import type { Label, Person, Project, Task, User, View } from '../../lib/types'
+import { revealedEvent } from '../../lib/eventSearch'
+import type { CalendarEvent, Label, Person, Project, Task, User, View } from '../../lib/types'
 import { navigate } from '../router'
 import { SETTINGS_SECTIONS, visibleSections } from '../settingsSections'
 import { openSetting, visibleEntries } from '../settingsIndex'
@@ -28,6 +29,8 @@ export interface IndexSource {
   today?: string
   /** The name of another workspace an entry belongs to, shown as its marker (workspaces "Palette crosses workspaces"); undefined for the current one. */
   elsewhere?: (kind: 'task' | 'project', row: Task | Project) => string | undefined
+  /** Calendar events, each series once, with the day and words Search shows (calendar-event-search). */
+  events?: readonly { ev: CalendarEvent; day: string; secondary: string; calendar?: string }[]
 }
 
 function projectPath(p: Project, byId: Map<string, Project>): string[] {
@@ -99,6 +102,11 @@ export function buildEntries(src: IndexSource): Entry[] {
     ...projects.filter((p) => !p.archived).map(projectEntry),
     ...projects.filter((p) => p.archived).map(projectEntry),
     ...livePeople(src.people ?? []).map(personEntry),
+    ...(src.events ?? []).map(({ ev, day, secondary, calendar }): Entry => ({
+      kind: 'event', key: `event:${ev.id}`, label: ev.summary, secondary, keywords: [ev.location, calendar].filter(Boolean).join(' ') || undefined,
+      // Published once the Day view is on its way: never ahead of a deferred navigation, never when a leave guard stops it.
+      run: () => navigate({ view: 'day', date: day }, { onNavigate: () => revealedEvent.set({ id: ev.id, date: day }) }),
+    })),
     ...src.labels.filter((l) => !l.deleted_at).map((l): Entry => ({ kind: 'label', key: `label:${l.id}`, label: `@${l.name}`, run: () => navigate({ view: 'label', id: l.id }) })),
     ...src.views.filter((v) => !v.deleted_at).map((v): Entry => ({
       kind: 'view', key: `view:${v.id}`, label: v.name, secondary: v.kind === 'dashboard' ? t('Dashboard') : t('Saved view'),

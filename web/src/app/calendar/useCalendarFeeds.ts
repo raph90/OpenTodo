@@ -4,11 +4,15 @@
 // Day, Week, the Plan (planner-view), Month and Year (calendar-events-all-views)
 // read them through this hook.
 import { useEffect, useMemo } from 'react'
-import { ensureEventsFor, eventsStatus } from '../../lib/calendarFeeds'
+import { ensureEventsFor, eventsStatus, holdShownRange } from '../../lib/calendarFeeds'
 import { useCachedEventsWindow, useShowEvents, useVisibleCalendarEvents } from '../../lib/liveData'
 
 export function useCalendarFeeds(from: string, to: string) {
-  useEffect(() => { void ensureEventsFor({ from, to }) }, [from, to])
+  useEffect(() => {
+    const range = { from, to }
+    void ensureEventsFor(range)
+    return holdShownRange(range)
+  }, [from, to])
   const eventsShown = useShowEvents()
   const { subs, subMap, events } = useVisibleCalendarEvents()
   const win = useCachedEventsWindow()
