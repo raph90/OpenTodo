@@ -198,6 +198,38 @@ export interface MemberRef {
 }
 
 /** The folded name an `&name` token asks for (letters, digits and `. _ - '`, a trailing comma dropped), or null. */
+/** A section of a project, as a `/name` token resolves it (quick-add-section). */
+export interface SectionRef {
+  id: string
+  name: string
+  project_id: string
+}
+
+/**
+ * The folded name of a `/name` token (quick-add-section): `/` at a word's start, then
+ * a letter, a trailing comma dropped. Anything else (`/2`, `and/or`) is text.
+ */
+export function sectionQuery(token: string): string | null {
+  if (!token.startsWith('/')) return null
+  const name = token.slice(1).replace(/[,;]+$/, '')
+  return /^\p{L}\S*$/u.test(name) ? foldName(name) : null
+}
+
+/**
+ * Resolve a folded `/name` among the target project's sections: an exact name wins,
+ * else one prefix. Null when there is no target or it has no sections: the token is text.
+ */
+export function matchSection(q: string, projectId: string | null | undefined, sections: readonly SectionRef[] = []): { section: SectionRef } | { reason: 'none' } | { reason: 'ambiguous'; count: number } | null {
+  if (!projectId) return null
+  const own = sections.filter((s) => s.project_id === projectId)
+  if (own.length === 0) return null
+  const exact = own.filter((s) => foldName(s.name) === q)
+  if (exact.length === 1) return { section: exact[0] }
+  const pool = exact.length > 1 ? exact : own.filter((s) => foldName(s.name).startsWith(q))
+  if (pool.length === 1) return { section: pool[0] }
+  return pool.length === 0 ? { reason: 'none' } : { reason: 'ambiguous', count: pool.length }
+}
+
 export function memberQuery(token: string): string | null {
   if (!token.startsWith('&')) return null
   const name = token.slice(1).replace(/[,;]+$/, '')

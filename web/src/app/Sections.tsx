@@ -237,21 +237,23 @@ export function SectionQuickAdd({ project, sectionId, sectionName, projects, lab
     // Top or bottom of the section or column (add-position D3).
     const placement = await preferredPlacement()
     // A reusable list reopens or points at an item it has (reusable-lists D3).
-    const id = await createUnlessReused({ ...rest, placement, project_id: target, section_id: target === (project?.id ?? null) ? sectionId : null })
+    // A `/section` typed in the line wins over this one (quick-add-section).
+    const section = rest.section_id ?? (target === (project?.id ?? null) ? sectionId : null)
+    const id = await createUnlessReused({ ...rest, placement, project_id: target, section_id: section })
     if (!id) return
     // Ctrl/⌘+Enter (#3138): the new task in the side panel.
     if (open) { setPanelTaskId(id); return }
     // Out of sight in a long section or column: say where it went (add-position D5).
     const list = root.current?.closest<HTMLElement>('[data-list-page]')
     // Loaded with the first add: not needed on first load (web/bundle-budget.json).
-    if (target === (project?.id ?? null) && list) void import('./task-list/announceAdded').then((m) => m.announceIfOutOfSight(id, { list: sectionName, placement, root: list, select: (x) => selectTask.request(x) })).catch(() => {}) // offline before it was cached: no announcement
+    if (target === (project?.id ?? null) && section === sectionId && list) void import('./task-list/announceAdded').then((m) => m.announceIfOutOfSight(id, { list: sectionName, placement, root: list, select: (x) => selectTask.request(x) })).catch(() => {}) // offline before it was cached: no announcement
   }
   // A pasted list (paste-to-tasks D3): every line in this section unless it names a #project; one batch, one Undo.
   const onAddMany = async (inputs: QuickAddInput[]) => {
     const placement = await preferredPlacement()
     await addManyToList(inputs.map(({ project_id, ...rest }) => {
       const target = project_id ?? project?.id ?? null
-      return { ...rest, project_id: target, section_id: target === (project?.id ?? null) ? sectionId : null }
+      return { ...rest, project_id: target, section_id: rest.section_id ?? (target === (project?.id ?? null) ? sectionId : null) }
     }), async (fresh) => {
       const added = await addTasksUndoable(fresh, { placement })
       showBulkToast(added.label, added.undoId)

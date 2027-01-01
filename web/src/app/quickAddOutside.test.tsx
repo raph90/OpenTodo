@@ -73,3 +73,13 @@ describe('undated in Today', () => {
     expect(withListDefaults({ title: 'Call Anna', due: { date: '2026-10-23' } }, TODAY, undefined, undefined, true).due).toEqual({ date: '2026-10-23' })
   })
 })
+
+// quick-add-section: a `/section` typed in the sheet opened from a section wins over that section.
+describe('a section typed in a section’s sheet', () => {
+  it('files the task in the typed section; without one, in the sheet’s', () => {
+    const ctx = { projectId: 'p-work', sectionId: 's-doing' }
+    const route = { view: 'project', id: 'p-work' } as const
+    expect(withListDefaults({ title: 'Plan', section_id: 's-later' }, route, undefined, ctx)).toMatchObject({ project_id: 'p-work', section_id: 's-later' })
+    expect(withListDefaults({ title: 'Plan' }, route, undefined, ctx)).toMatchObject({ project_id: 'p-work', section_id: 's-doing' })
+  })
+})

@@ -70,3 +70,40 @@ func TestSectionCommands(t *testing.T) {
 		t.Fatalf("moved = %v %v", got["project_id"], got["section_id"])
 	}
 }
+
+// TestAddNaturalSection (OpenSpec change quick-add-section): `ot add --natural`
+// reads `/name` among the sections of the line's #project or of --project, as the
+// app does; --section wins, and a name no section has stays in the title.
+func TestAddNaturalSection(t *testing.T) {
+	h := newHarness(t)
+	h.login()
+	h.put("project", "prj00001", map[string]any{"name": "Work", "deleted_at": nil})
+	h.put("project", "prj00002", map[string]any{"name": "Home", "deleted_at": nil})
+	h.put("section", "sec00001", map[string]any{"name": "Reviews", "project_id": "prj00001", "position": 1, "deleted_at": nil})
+	h.put("section", "sec00002", map[string]any{"name": "Garden", "project_id": "prj00002", "position": 1, "deleted_at": nil})
+	h.put("section", "sec00003", map[string]any{"name": "Reading", "project_id": "prj00001", "position": 2, "deleted_at": nil})
+
+	id := strings.TrimSpace(h.mustRun("add", "--natural", "Rake leaves /garden #home"))
+	if got := h.task(id); got["title"] != "Rake leaves" || got["section_id"] != "sec00002" || got["project_id"] != "prj00002" {
+		t.Fatalf("task = %v", got)
+	}
+	id = strings.TrimSpace(h.mustRun("add", "--natural", "Read the spec /rev", "--project", "Work"))
+	if got := h.task(id); got["title"] != "Read the spec" || got["section_id"] != "sec00001" {
+		t.Fatalf("--project task = %v", got)
+	}
+	id = strings.TrimSpace(h.mustRun("add", "--natural", "Read the spec /rev", "--project", "Work", "--section", "Reading"))
+	if got := h.task(id); got["section_id"] != "sec00003" {
+		t.Fatalf("--section task = %v", got)
+	}
+	// PR 211 review: --project wins over #home, so Home's Garden is not Work's section.
+	id = strings.TrimSpace(h.mustRun("add", "--natural", "Rake leaves /garden #home", "--project", "Work"))
+	if got := h.task(id); got["project_id"] != "prj00001" || got["section_id"] != nil || !strings.Contains(got["title"].(string), "/garden") {
+		t.Fatalf("--project over #home: task = %v", got)
+	}
+	for _, line := range []string{"Slides /re #work", "Rake /garden #work", "Buy milk /garden"} {
+		id = strings.TrimSpace(h.mustRun("add", "--natural", line))
+		if got := h.task(id); got["section_id"] != nil || !strings.Contains(got["title"].(string), "/") {
+			t.Fatalf("%q: task = %v", line, got)
+		}
+	}
+}

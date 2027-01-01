@@ -5,18 +5,19 @@
 // space lists the four priority levels (priority-names D4): the names teach the
 // tokens, and only the numeric token is ever inserted or parsed. A whole `p1` is
 // already a chip, so Enter saves the task instead of picking a suggestion.
-import { foldName, matchEnergy, matchMember, matchPerson, matchProject, memberQuery, type MemberRef, type PersonRef, type ProjectRef } from './attributes'
+import { foldName, matchEnergy, matchMember, matchPerson, matchProject, matchSection, memberQuery, sectionQuery, type MemberRef, type PersonRef, type ProjectRef, type SectionRef } from './attributes'
 import { findLabel, type LabelRef } from './quickadd'
 
-/** The `#`, `@`, `~`, `&` or `p` token the caret is in, with the text typed after the symbol. */
-export interface TokenAtCaret { kind: 'project' | 'label' | 'energy' | 'priority' | 'member'; start: number; end: number; query: string }
+/** The `#`, `@`, `~`, `&`, `/` or `p` token the caret is in, with the text typed after the symbol. */
+export interface TokenAtCaret { kind: 'project' | 'label' | 'energy' | 'priority' | 'member' | 'section'; start: number; end: number; query: string }
 
 /**
  * The token at the caret, or null (no symbol at the word's start, or inside double
  * quotes). A `~` token counts only with `energy` (task-energy D3, D4), an `&` token
- * only with `members`: someone to assign (quick-add-assignee D5).
+ * only with `members`: someone to assign (quick-add-assignee D5), a `/` token only with
+ * `sections`: the target project's (quick-add-section).
  */
-export function tokenAtCaret(value: string, caret: number, opts: { energy?: boolean; members?: boolean } = {}): TokenAtCaret | null {
+export function tokenAtCaret(value: string, caret: number, opts: { energy?: boolean; members?: boolean; sections?: boolean } = {}): TokenAtCaret | null {
   if (caret < 1 || caret > value.length) return null
   let start = caret
   while (start > 0 && !/\s/.test(value[start - 1])) start--
@@ -24,11 +25,11 @@ export function tokenAtCaret(value: string, caret: number, opts: { energy?: bool
   let end = caret
   while (end < value.length && !/\s/.test(value[end])) end++
   const priority = start > 0 && /^p$/i.test(value.slice(start, end))
-  if (sym !== '#' && sym !== '@' && !(sym === '~' && opts.energy) && !(sym === '&' && opts.members) && !priority) return null
+  if (sym !== '#' && sym !== '@' && !(sym === '~' && opts.energy) && !(sym === '&' && opts.members) && !(sym === '/' && opts.sections) && !priority) return null
   // An odd number of quotes before the token: it is quoted text.
   if ((value.slice(0, start).match(/"/g)?.length ?? 0) % 2 === 1) return null
   if (priority) return { kind: 'priority', start, end, query: value.slice(start + 1, caret) }
-  return { kind: sym === '#' ? 'project' : sym === '@' ? 'label' : sym === '&' ? 'member' : 'energy', start, end, query: value.slice(start + 1, caret) }
+  return { kind: sym === '#' ? 'project' : sym === '@' ? 'label' : sym === '&' ? 'member' : sym === '/' ? 'section' : 'energy', start, end, query: value.slice(start + 1, caret) }
 }
 
 /**
@@ -130,6 +131,25 @@ export function memberToken(m: MemberRef, members: readonly MemberRef[]): string
     if (hit && 'member' in hit && hit.member.id === m.id) return token
   }
   return null
+}
+
+/** The token naming exactly this section among its project's, or null when none can (a name not starting with a letter, or shared). */
+export function sectionToken(sec: SectionRef, sections: readonly SectionRef[]): string | null {
+  const token = `/${sec.name.replace(/\s+/g, '')}`
+  const q = sectionQuery(token)
+  const hit = q === null ? null : matchSection(q, sec.project_id, sections)
+  return hit && 'section' in hit && hit.section.id === sec.id ? token : null
+}
+
+/** One project's sections matching `query`, best first, each with the token picking it inserts; a section no token names is left out. */
+export function sectionSuggestions(query: string, sections: readonly SectionRef[]): { section: SectionRef; token: string }[] {
+  const q = foldName(query)
+  return sections
+    .map((sec) => ({ sec, r: rank(sec.name, [], q), token: sectionToken(sec, sections) }))
+    .filter((x): x is { sec: SectionRef; r: number; token: string } => x.r >= 0 && x.token !== null)
+    .sort((a, b) => a.r - b.r || a.sec.name.localeCompare(b.sec.name))
+    .slice(0, MAX)
+    .map(({ sec, token }) => ({ section: sec, token }))
 }
 
 /** One project's members matching `query`, best first, each with the token picking them inserts. */

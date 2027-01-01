@@ -6,7 +6,7 @@ import { describeDue, formatDate, hhmmOf, logicalToday, todayISO } from '../lib/
 import { sectorLabel } from '../lib/sectorNames'
 import { type Chip, describeOffset, findLabel, formatMinutes, type LabelRef, type ProjectRef, type ReminderPhrase, resolveReminder } from '../lib/nlp'
 import type { Unmatched } from '../lib/nlp/parse'
-import type { ActivityRef, MemberRef, PersonRef } from '../lib/nlp/attributes'
+import type { ActivityRef, MemberRef, PersonRef, SectionRef } from '../lib/nlp/attributes'
 import type { Due } from '../lib/types'
 import { hueFor, Icon, Tooltip, type HueName } from '../ui'
 import { msg, t, translatedMap } from '../lib/i18n'
@@ -36,6 +36,7 @@ export const CHIP_HUE: Record<Chip['kind'], HueName> = {
   assignee: 'blue',
   activity: 'green',
   person: 'blue',
+  section: 'slate',
 }
 
 function dueInWords(due: Due): string {
@@ -106,16 +107,19 @@ export function chipText(chip: Chip, projects: readonly ProjectRef[], labels: re
     }
     case 'person':
       return t('With {names}', { names: (chip.value as PersonRef).name })
+    case 'section':
+      return `/${(chip.value as SectionRef).name}`
   }
 }
 
-const KIND_NAME = translatedMap<Chip['kind']>({ due: msg('Due'), deadline: msg('Deadline'), start: msg('Start'), someday: msg('Someday'), sector: msg('Time sector'), evening: msg('Evening'), daypart: msg('Part of the day'), project: msg('Project'), label: msg('Label'), priority: msg('Priority'), estimate: msg('Estimate'), spent: msg('Time spent'), recurrence: msg('Repeats'), reminder: msg('Reminder'), energy: msg('Energy'), link: msg('Link'), assignee: msg('Assignee'), person: msg('Person'), activity: msg('Activity') })
+const KIND_NAME = translatedMap<Chip['kind']>({ due: msg('Due'), deadline: msg('Deadline'), start: msg('Start'), someday: msg('Someday'), sector: msg('Time sector'), evening: msg('Evening'), daypart: msg('Part of the day'), project: msg('Project'), label: msg('Label'), priority: msg('Priority'), estimate: msg('Estimate'), spent: msg('Time spent'), recurrence: msg('Repeats'), reminder: msg('Reminder'), energy: msg('Energy'), link: msg('Link'), assignee: msg('Assignee'), person: msg('Person'), activity: msg('Activity'), section: msg('Section') })
 
 
 /** Why a token stays in the title; it never names anyone (quick-add-assignee D4). */
 export function missText(m: Unmatched): string {
   const name = m.span.text.slice(1).replace(/[,;]+$/, '')
   if (m.of === 'person') return t('{count} people match “{name}”', { count: m.reason === 'ambiguous' ? m.count : 0, name })
+  if (m.of === 'section') return m.reason === 'ambiguous' ? t('{count} sections match “{name}”', { count: m.count, name }) : t('No section “{name}” · stays in the title', { name })
   if (m.of === 'member') return m.reason === 'ambiguous' ? t('{count} members match “{name}”', { count: m.count, name }) : t('No member “{name}” · stays in the title', { name })
   return m.reason === 'ambiguous' ? t('{count} projects match “{name}”', { count: m.count, name: m.span.text.slice(1) }) : t('No project “{name}” · stays in the title', { name: m.span.text.slice(1) })
 }

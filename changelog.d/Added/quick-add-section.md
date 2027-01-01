@@ -1,0 +1,1 @@
+Quick add reads `/name` as a section of the project the task goes to: `Read the spec /reviews` files it in Reviews. Typing `/` lists that project's sections, and `ot add --natural` reads the token too.
