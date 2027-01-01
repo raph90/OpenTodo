@@ -184,7 +184,8 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
   const card = (
       <div className="surface-card p-2 sm:p-3" {...(heading ? {} : { role: 'group', 'aria-label': t('Breakdown of {name}', { name: view.stat.title }), 'data-member-breakdown': view.stat.id })}>
         {view.stat.activity_id ? <>
-          <ActivityReadingRows view={view} end={end} today={today} />
+          <ActivityReadingRows view={view} end={end} today={today} logs={logs}
+            name={sourceName({ source_kind: 'activity', source_id: view.stat.activity_id }, sources)} />
           {moved(b) && <ul><ChangeRow b={b} /></ul>}
         </> : unit === 'day' ? <Parts b={b} name={name} date={range.start} logs={logs} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
           <>
@@ -259,24 +260,7 @@ function PartRow({ row: r, date, logs }: { row: Row; date?: string; logs?: Logs 
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="shrink-0 text-muted" />
         {label}{points}
       </button>
-      {open && (
-        <ul className="pb-1 ps-7" data-period-logs>
-          {entries.map((e) => (
-            <li key={e.id}>
-              <button type="button" onClick={() => logs.edit(e)} data-period-log={e.id}
-                className="flex min-h-10 w-full items-center gap-3 rounded-control px-2 py-1 text-start text-meta hover:bg-hover">
-                <span className="w-16 shrink-0 tabular-nums text-muted">{e.device.includes(':log:') && e.created_at ? formatInstant(e.created_at, 'time') : t('Earlier log')}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="tabular-nums text-default">{amountText(e.count, logs.unit(r.id), currentLocale())}</span>
-                  {e.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{e.note}</span>}
-                </span>
-                <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
-              </button>
-            </li>
-          ))}
-          {go && <li><Button variant="ghost" size="sm" onClick={go} data-period-open-source>{t('Open {name}', { name: r.source })}</Button></li>}
-        </ul>
-      )}
+      {open && <LogList entries={entries} logs={logs} activity={r.id} go={go} name={r.source} />}
     </li>
   )
   if (go) return (
@@ -287,7 +271,56 @@ function PartRow({ row: r, date, logs }: { row: Row; date?: string; logs?: Logs 
   return <li className="flex min-h-10 items-center gap-3 px-2" data-period-part={r.key}>{label}{points}</li>
 }
 
-function ActivityReadingRows({ view, end, today }: { view: StatView; end: string; today: string }) {
+/** A day's logs of one activity, each opening to edit it, then the activity's page. */
+function LogList({ entries, logs, activity, go, name }: { entries: readonly HabitTally[]; logs: Logs; activity: string; go: (() => void) | null; name: string }) {
+  return (
+    <ul className="pb-1 ps-7" data-period-logs>
+      {entries.map((e) => {
+        // A linked share reads its time and note from the log it comes from; its amount is its own.
+        const from = linkedSource(e) ?? e
+        return (
+          <li key={e.id}>
+            <button type="button" onClick={() => logs.edit(e)} data-period-log={e.id}
+              className="flex min-h-10 w-full items-center gap-3 rounded-control px-2 py-1 text-start text-meta hover:bg-hover">
+              <span className="w-16 shrink-0 tabular-nums text-muted">{from.device.includes(':log:') && from.created_at ? formatInstant(from.created_at, 'time') : t('Earlier log')}</span>
+              <span className="min-w-0 flex-1">
+                <span className="tabular-nums text-default">{amountText(e.count, logs.unit(activity), currentLocale())}</span>
+                {from.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{from.note}</span>}
+              </span>
+              <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
+            </button>
+          </li>
+        )
+      })}
+      {go && <li><Button variant="ghost" size="sm" onClick={go} data-period-open-source>{t('Open {name}', { name })}</Button></li>}
+    </ul>
+  )
+}
+
+/** A measured activity stat's day: it unfolds to that day's logs, as a source's row does. */
+function ReadingDay({ date, today, included, amount, logs, activity, name }: { date: string; today: string; included: boolean; amount: string; logs: Logs; activity: string; name: string }) {
+  const [open, setOpen] = useState(false)
+  const entries = logs.on(activity, date)
+  const content = <>
+    <time dateTime={date} className="me-auto">{date === today ? t('Today') : formatShort(date)}</time>
+    {!included && <span className="text-meta text-muted">{t('Not counted')}</span>}
+    <span className="tabular-nums">{amount}</span>
+  </>
+  if (!entries.length) return <li data-reading-date={date} className="flex flex-wrap items-center gap-2 px-2 py-2">{content}</li>
+  const go = logs.listed(activity) ? sourceAction('activity', activity) : null
+  return (
+    <li data-reading-date={date}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-period-part-toggle
+        className="flex w-full flex-wrap items-center gap-2 rounded-control px-2 py-2 text-start hover:bg-hover">
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="shrink-0 text-muted" />
+        {content}
+      </button>
+      {open && <LogList entries={entries} logs={logs} activity={activity} go={go} name={name} />}
+    </li>
+  )
+}
+
+function ActivityReadingRows({ view, end, today, logs, name }: { view: StatView; end: string; today: string; logs: Logs; name: string }) {
   const data = activityBreakdown(view, end, today)
   if (!data) return <p>{t('No reading')}</p>
   const { rows, unit, span, count, sum, weekly, rate, score } = data
@@ -302,11 +335,7 @@ function ActivityReadingRows({ view, end, today }: { view: StatView; end: string
     </p>}
     <ul className="divide-y divide-soft text-body">
       {rows.map(({ date, included, amount: value }) => (
-        <li key={date} data-reading-date={date} className="flex flex-wrap items-center gap-2 px-2 py-2">
-          <time dateTime={date} className="me-auto">{date === today ? t('Today') : formatShort(date)}</time>
-          {!included && <span className="text-meta text-muted">{t('Not counted')}</span>}
-          <span className="tabular-nums">{amount(value)}</span>
-        </li>
+        <ReadingDay key={date} date={date} today={today} included={included} amount={amount(value)} logs={logs} activity={view.stat.activity_id!} name={name} />
       ))}
     </ul>
   </>
