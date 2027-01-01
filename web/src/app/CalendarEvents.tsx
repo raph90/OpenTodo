@@ -182,19 +182,22 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
 export function RevealedEventFallback({ events, subMap, zone }: { events: readonly CalendarEvent[]; subMap: Map<string, CalendarSubscription>; zone?: string }) {
   const reveal = revealedEvent.use()
   const route = useRoute()
-  const [shown, setShown] = useState<CalendarEvent | null>(null)
+  const [open, setShown] = useState<{ ev: CalendarEvent; at: string } | null>(null)
+  // Shown only on the view it opened on: going elsewhere (Go to Calendar (Week)) closes it.
+  const at = `${route.view}:${(route as { date?: string }).date ?? ''}`
+  const shown = open && open.at === at ? open.ev : null
   // Another event revealed closes this one, whichever block or dialog then opens it.
-  useEffect(() => { if (reveal) setShown((s) => (s && s.id !== reveal.id ? null : s)) }, [reveal])
+  useEffect(() => { if (reveal) setShown((s) => (s && s.ev.id !== reveal.id ? null : s)) }, [reveal])
   const ev = reveal && claimsReveal(reveal, reveal.id, route, logicalToday()) ? events.find((e) => e.id === reveal.id) : undefined
   useEffect(() => {
     if (!ev) return
     const frame = requestAnimationFrame(() => {
       if (revealedEvent.get() !== reveal) return
       revealedEvent.set(null)
-      setShown(ev)
+      setShown({ ev, at })
     })
     return () => cancelAnimationFrame(frame)
-  }, [ev, reveal])
+  }, [ev, reveal, at])
   if (!shown) return null
   return (
     <Dialog title={shown.summary || t('Event')} onClose={() => setShown(null)} data-revealed-event>

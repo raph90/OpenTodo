@@ -114,6 +114,17 @@ describe('revealing an event', () => {
     await r.unmount()
   })
 
+  it('closes the fallback dialog when the view changes without a new reveal (PR 207 review)', async () => {
+    const { RevealedEventFallback } = await import('./CalendarEvents')
+    const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
+    const r = await render(<RevealedEventFallback events={[hidden]} subMap={new Map()} />)
+    await act(async () => { revealedEvent.set(onDay('e3')) })
+    await waitFor(() => !!document.querySelector('[data-revealed-event]'), 'the fallback')
+    await act(async () => { navigate({ view: 'week', date: '2030-03-04' }) })
+    await waitFor(() => !document.querySelector('[data-revealed-event]'), 'the fallback closed')
+    await r.unmount()
+  })
+
   it('closes the fallback dialog when Search then opens an event drawn on the day', async () => {
     const { RevealedEventFallback } = await import('./CalendarEvents')
     const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
