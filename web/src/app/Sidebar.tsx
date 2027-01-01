@@ -38,7 +38,6 @@ import { type GroupId, useSidebarGroups } from './useSidebarGroups'
 /** Back and Forward (installed-app-history D1): their own chunk, loaded in the installed app only. */
 const HistoryButtons = lazy(() => import('./HistoryButtons').then((m) => ({ default: m.HistoryButtons })))
 const PeopleSidebar = lazy(() => import('./people/PeopleSidebar'))
-const GoalsSidebar = lazy(() => import('./goals/GoalsSidebar'))
 /** Keeps the two buttons' room while their chunk loads, so the header row does not shift. */
 const HISTORY_SLOT = <><span aria-hidden="true" className="ui-btn ui-btn--icon ui-btn--ghost ui-btn--sm invisible" /><span aria-hidden="true" className="ui-btn ui-btn--icon ui-btn--ghost ui-btn--sm invisible" /></>
 
@@ -155,7 +154,6 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           {primaryRows}
         </SidebarGroup>
         {route.view === 'people' && primary.some((d) => d.id === 'people') && <Suspense fallback={null}><PeopleSidebar route={route} collapsed={collapsed} /></Suspense>}
-        {route.view === 'goals' && !collapsed && primary.some((d) => d.id === 'goals') && <Suspense fallback={null}><GoalsSidebar route={route} onClose={onCloseDrawer} /></Suspense>}
         {/* Where More is a menu it stays the row after the destinations (sidebar-reorder D3). */}
         {!all && moreAsMenu && (
           <MoreMenu entries={rest} collapsed={collapsed} hints={hints}

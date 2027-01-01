@@ -1,5 +1,5 @@
 // The Habits screen (OpenSpec change habits-home, design D9): every open habit by
-// part of the day (Morning, Afternoon, This Evening, then Any time), ordered by time
+// part of the day (Any time, then Morning, Afternoon, This Evening), ordered by time
 // and title, then a folded Graduated group; /habits/<id> is a habit's page (habits-polish D3). One title row of chrome; rendered from
 // the device's rows only, offline too. While Habits is not on, the address says so.
 import { useState } from 'react'

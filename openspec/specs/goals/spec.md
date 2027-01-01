@@ -92,17 +92,6 @@ While Goals is on, any open goal with `pinned_to_today` enabled SHALL appear as 
 - **WHEN** a user enables Pin to Today on a goal
 - **THEN** a compact tracker for that goal appears on Today and disappears when unpinned or when Goals is turned off
 
-### Requirement: Sub-goals in the sidebar
-The Goals space's sidebar SHALL list each open sub-goal under its open parent goal, indented one level per depth like sub-projects, siblings in goal order; a sub-goal whose parent is completed, deleted or missing SHALL be listed at the top level. A goal with open sub-goals SHALL carry a chevron that folds and unfolds them, also with Left and Right on its row. Which goals are folded SHALL be stored on the device only, never written to the op log, and SHALL default to unfolded. While a goal's page is open, its folded ancestors SHALL be shown unfolded without changing what is stored.
-
-#### Scenario: Folding a goal on one device
-- **WHEN** a user folds "Fitness", which has the open sub-goal "Run", and reloads
-- **THEN** "Run" stays hidden on this device, and another device still lists "Run" under "Fitness"
-
-#### Scenario: Opening a folded sub-goal
-- **WHEN** "Fitness" is folded and the user opens "Run" from the Goals screen
-- **THEN** the sidebar shows "Run" under "Fitness", and "Fitness" is folded again once another goal is opened
-
 ### Requirement: Goals HTTP API
 The server SHALL expose authenticated routes under `/api/v1/goals` (`GET /api/v1/goals`, `POST /api/v1/goals`, `PATCH /api/v1/goals/{id}`, `DELETE /api/v1/goals/{id}`, and metric entry endpoints) registered with the `signedIn` policy. All writes SHALL go through the op log (`ApplyStrict` + `NotifyApplied`).
 
@@ -113,3 +102,25 @@ The server SHALL expose authenticated routes under `/api/v1/goals` (`GET /api/v1
 #### Scenario: Invalid date range is rejected
 - **WHEN** an authenticated client submits `POST /api/v1/goals` with `target_date` before `start_date`
 - **THEN** the server responds with `400 Bad Request` and writes no operation
+
+### Requirement: Sub-goals on the Goals screen
+The Goals screen SHALL list each open sub-goal under its open parent goal, indented one level per depth like sub-projects; a sub-goal whose parent is completed, deleted or missing SHALL be listed at the top level. A goal with open sub-goals SHALL fold and unfold them (goal-editing "Fold subgoals on the Goals screen"), also with Left and Right on its row. The sidebar SHALL NOT list goals.
+
+#### Scenario: A shared sub-goal
+- **WHEN** "Run" counts towards both "Fitness" and "Race"
+- **THEN** the Goals screen lists "Run" under each, and Right on "Race" then moves focus to the "Run" under "Race"
+
+#### Scenario: No goals in the sidebar
+- **WHEN** the user opens a goal's page
+- **THEN** the sidebar shows the Stats, Goals and Measures links and no list of goals
+
+### Requirement: Goal order
+The Goals screen SHALL list goals and each goal's sub-goals in the manual order, or by date when **Sort by date** is checked in the page's menu: soonest target date first, then soonest start date, goals without dates last, then the manual order. The choice SHALL be stored on the device only. In the manual order each row SHALL carry a grip that drags it before or after one of its siblings, and Alt+Up and Alt+Down SHALL move it one place among its siblings; each move SHALL write the goals' positions as operations, and a goal under several parents SHALL keep one position. By date there SHALL be no grip and no move.
+
+#### Scenario: Moving a goal by hand
+- **WHEN** the user drags "Open" above "Soon", or focuses "Late" and presses Alt+Down
+- **THEN** the goal moves there among its siblings, on every device
+
+#### Scenario: By date
+- **WHEN** the user checks Sort by date
+- **THEN** "Soon" (due in February) lists before "Late" (due in September), and "Open", with no date, last

@@ -56,7 +56,7 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     await r.unmount()
   })
 
-  it('keeps the same groups and shows open goals only on the Goals tab', async () => {
+  it('keeps the same groups and lists no goals on any screen', async () => {
     await setHabitsOn(true)
     await setGoalsOn(true)
     const home = await createProject({ name: 'Home' })
@@ -71,9 +71,7 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
       await r.rerender(<Sidebar route={route as never} user={user} onAddTask={() => {}} />)
       await waitFor(() => !!project(), `the Projects group on ${JSON.stringify(route)}`)
       expect(groups(r.container)).toEqual(onToday)
-      if (route.view === 'goals' && 'entryTab' in route) {
-        await waitFor(() => !!r.container.textContent?.includes('Get fit'), 'open goal on Goals')
-      } else expect(r.container.textContent).not.toContain('Get fit')
+      expect(r.container.textContent).not.toContain('Get fit')
       expect(r.container.querySelector(`[data-space-habit="${read}"]`)).toBeNull()
       expect(r.container.querySelector('button[aria-label="Add task"]')).not.toBeNull()
     }

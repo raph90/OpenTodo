@@ -119,6 +119,9 @@
    { "file": "web/src/app/menus/objectMenu.tsx", "item": "up" },
    { "file": "web/src/app/menus/objectMenu.tsx", "item": "down" }
   ] },
+  { "id": "goal", "what": "A goal's grip on the Goals screen: reorder among its siblings.", "alternatives": [
+   { "file": "web/src/app/goals/GoalTreeList.tsx", "contains": "act(stepGoal(g.id, siblings" }
+  ] },
   { "id": "label", "what": "A label's handle in the sidebar and on Labels: reorder.", "alternatives": [
    { "file": "web/src/app/menus/objectMenu.tsx", "item": "up" },
    { "file": "web/src/app/menus/objectMenu.tsx", "item": "down" }

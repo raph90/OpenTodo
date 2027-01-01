@@ -9,7 +9,7 @@ import { resetDeviceId } from '../../lib/ops'
 import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 import type { Goal, GoalLink } from '../../lib/types'
-import { GoalTreeList } from './GoalsSidebar'
+import { GoalTreeList } from './GoalTreeList'
 
 beforeEach(async () => {
   await db.delete()
@@ -177,5 +177,38 @@ describe('goals tree on the Goals screen', () => {
     await click(document.querySelector<HTMLButtonElement>(`[data-fold-goal="${a}"]`)!)
     await waitFor(() => !!document.querySelector(`[data-goal-row="${b}"]`), 'unfolded')
     await again.unmount()
+  })
+
+  it('orders goals by hand with Alt+Up and Alt+Down and by dragging the grip, or by date from the menu (goal-manual-order)', async () => {
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const { default: GoalsScreen } = await import('./GoalsScreen')
+    const { act } = await import('react')
+    await setGoalsOn(true)
+    const late = await createGoal({ title: 'Late', start_date: null, target_date: '2027-09-01' })
+    const soon = await createGoal({ title: 'Soon', start_date: null, target_date: '2027-02-01' })
+    const open = await createGoal({ title: 'Open', start_date: null, target_date: null })
+    const r = await render(<GoalsScreen entryTab="goals" />)
+    const order = () => [...r.container.querySelectorAll<HTMLElement>('[data-goals-list] > li[data-goal-row]')].map((li) => li.dataset.goalRow)
+    await waitFor(() => order().length === 3, 'goals')
+    expect(order()).toEqual([late, soon, open])
+    await key(r.container.querySelector<HTMLElement>(`li[data-goal-row="${late}"] > div > button[data-goal-open]`)!, 'ArrowDown', { altKey: true })
+    await waitFor(() => order()[0] === soon, 'moved down')
+    expect(order()).toEqual([soon, late, open])
+    // Drag Open's grip above Soon.
+    const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+    const target = r.container.querySelector<HTMLElement>(`li[data-goal-row="${soon}"] > div`)!
+    target.getBoundingClientRect = () => ({ top: 100, bottom: 140, height: 40, left: 0, right: 400, width: 400, x: 0, y: 100, toJSON() {} }) as DOMRect
+    document.elementFromPoint = () => target
+    await act(async () => { r.container.querySelector(`[data-goal-grip="${open}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 105 })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 105 })) })
+    await waitFor(() => order()[0] === open, 'dragged to the top')
+    expect(order()).toEqual([open, soon, late])
+    await click(r.container.querySelector<HTMLElement>('button[aria-label="More actions"]')!)
+    await click([...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find((el) => el.textContent?.includes('Sort by date'))!)
+    await waitFor(() => r.container.querySelector('[data-goals-order="date"]') !== null, 'by date')
+    expect(order()).toEqual([soon, late, open])
+    expect(r.container.querySelector('[data-goal-grip]')).toBeNull()
+    await r.unmount()
   })
 })

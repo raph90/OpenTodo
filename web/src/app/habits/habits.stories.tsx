@@ -58,7 +58,7 @@ async function seedHabits(): Promise<void> {
   await habit('Floss', 'every day', '2026-09-01', { habit_graduated_at: 1 })
 }
 
-/** The screen: Morning, Afternoon, This Evening, Any time, and the folded Graduated group. */
+/** The screen: Any time, Morning, Afternoon, This Evening, and the folded Graduated group. */
 export const Screen: StoryObj = {
   ...withSeed(seedHabits),
   render: () => <div className="-m-4 bg-canvas"><HabitsScreen /></div>,

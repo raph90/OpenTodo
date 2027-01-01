@@ -97,7 +97,7 @@ The line at the top counts an item on several goals' plans once.
 
 ## Goals and stats space and trackers
 
-- **Goals tab**: choose **Goals** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
+- **Goals tab**: choose **Goals** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded. Drag a goal by its grip, or press **Alt+Up** and **Alt+Down**, to put goals in your own order among their siblings, or check **Sort by date** in the page's **…** menu to list the soonest target date first.
 - **Today trackers**: choose **Pin to Today** in a goal's menu (or enable **Pin tracker to Today** in its form) to show a compact progress tracker in Today's **Pinned** strip. Stats, measures, activities and habits have **Pin to Today** in their page menus too.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
@@ -116,7 +116,7 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 - **Habits**: share of due days kept, or of periods for a habit with a target. A check-in counts at once; a skipped day counts as missed, except during your away period; today waits until you check in or skip. A target's current period counts once the target is met.
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or average ([Track an average](#track-an-average)).
-- **Sub-goals**: choose **Goal** under **Breakdown** to link the same goal to several parents. It appears under each in the sidebar and Goals list. Each parent has its own **Weight** (default 1) and **Counts towards parent** setting. A weight of 2 gives twice the influence of 1. Removing a link keeps the goal and its history.
+- **Sub-goals**: choose **Goal** under **Breakdown** to link the same goal to several parents. It appears under each in the Goals list. Each parent has its own **Weight** (default 1) and **Counts towards parent** setting. A weight of 2 gives twice the influence of 1. Removing a link keeps the goal and its history.
 
 For example, link "Run twice a week" to both "Fitness" and "Train for a 10K". Log each run once. Each parent uses its own scoring period. Moving the race deadline leaves the shared goal's dates alone. For an existing goal with just its original parent, narrowing the parent's dates still shortens the child's dates to fit.
 

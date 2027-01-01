@@ -147,3 +147,13 @@ describe('own order of habits', () => {
     await r.unmount()
   })
 })
+
+it('lists Any time first on the Habits screen', async () => {
+  await habit('Walk', '14:00', { day_part: 'afternoon' })
+  await habit('Water', null)
+  await habit('Run', '07:00', { day_part: 'morning' })
+  const page = await render(<HabitsScreen />)
+  await waitFor(() => document.querySelectorAll('[data-habit-group]').length === 3, 'groups')
+  expect([...document.querySelectorAll<HTMLElement>('[data-habit-group]')].map((s) => s.dataset.habitGroup)).toEqual(['any', 'morning', 'afternoon'])
+  await page.unmount()
+})
