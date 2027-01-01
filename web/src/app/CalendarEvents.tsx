@@ -75,10 +75,12 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
   const reveal = revealedEvent.use()
   const route = useRoute()
   useEffect(() => {
-    // Another event revealed closes this one's details, so dismissing the new ones does not uncover them.
-    if (reveal && reveal.id !== ev.id) { setOpen(false); return }
+    if (!reveal) return
+    // A block that cannot take the request closes its details (another event, or this one on
+    // another day), so dismissing the ones that open does not uncover them.
+    if (!claimsReveal(reveal, ev.id, route, logicalToday(), day)) { setOpen(false); return }
     // Claimed once, on the chosen day: every mounted block of a multi-day event sees the request, the first there takes it.
-    if (!claimsReveal(reveal, ev.id, route, logicalToday(), day) || revealedEvent.get() !== reveal) return
+    if (revealedEvent.get() !== reveal) return
     revealedEvent.set(null)
     ref.current?.scrollIntoView?.({ block: 'center' })
     setOpen(true)

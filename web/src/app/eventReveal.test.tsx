@@ -89,6 +89,19 @@ describe('revealing an event', () => {
     await r.unmount()
   })
 
+  it('closes a multi-day event’s details on one day when Search opens it on another (PR 207 review)', async () => {
+    const long = { ...ev, end: { date: '2030-03-06' } }
+    await act(async () => { navigate({ view: 'day', date: '2030-03-05' }) })
+    const r = await render(<><EventChip ev={long} day="2030-03-04" /><EventChip ev={long} day="2030-03-05" /></>)
+    await act(async () => { revealedEvent.set(onDay('e1', '2030-03-05')) })
+    await waitFor(() => document.querySelectorAll('[role="dialog"]').length === 1, 'the 5 March details')
+    await act(async () => { navigate({ view: 'day', date: '2030-03-04' }) })
+    await act(async () => { revealedEvent.set(onDay('e1')) })
+    await waitFor(() => revealedEvent.get() === null, 'the 4 March block to take it')
+    await waitFor(() => document.querySelectorAll('[role="dialog"]').length === 1, 'only the 4 March details')
+    await r.unmount()
+  })
+
   it('closes a drawn event’s details when Search opens one only the fallback shows (PR 207 review)', async () => {
     const { RevealedEventFallback } = await import('./CalendarEvents')
     const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
