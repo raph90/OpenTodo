@@ -75,6 +75,21 @@ func TestInstanceReminderQuiet(t *testing.T) {
 	}
 }
 
+func TestZonedHabitReminderDay(t *testing.T) {
+	e := newTestEnv(t)
+	s := e.service()
+	s.SetUserZone(func(context.Context, string) *time.Location { return time.FixedZone("west", -4*3600) })
+	*e.clock = time.UnixMilli(utc("2026-10-15 02:00"))
+	e.apply(t, "u1", map[string]map[string]any{
+		"task:h": {"title": "Read", "habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-10-16", "time": "01:00", "tz": "UTC"}},
+		"task:" + ids.NameID("occurrence", "h:2026-10-15"): {"series_id": "h", "completed_at": 1},
+		"reminder:once": {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+	})
+	if got, err := s.dueReminders(context.Background(), e.clock.UnixMilli()); err != nil || len(got) != 0 {
+		t.Fatalf("completed zoned day still fires: %v, %v", got, err)
+	}
+}
+
 func TestHabitDayQuietsRepeatsAndOneOffs(t *testing.T) {
 	for _, c := range []struct {
 		name string

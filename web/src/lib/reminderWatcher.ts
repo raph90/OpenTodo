@@ -5,9 +5,9 @@
 // for the same firing time is skipped (the shared "shown" set below).
 import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
-import { logicalDay } from './dates'
+import { currentDayStart, localDueOf, logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
-import { occurrenceId } from './ids'
+import { reminderOccurrence } from './habitReminders'
 import { instanceQuiet, recordsBySeries } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
@@ -122,7 +122,7 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const due = dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
   const days = due.filter(({ task }) => task.habit)
   if (!days.length) return due
-  const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => occurrenceId(task.id, logicalDay(reminder.fire_at!))))
+  const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => reminderOccurrence(task, logicalDay(reminder.fire_at!), currentDayStart(), localDueOf)))
   const quiet = new Set(days.filter((_, i) => settledHabitDay(records[i])))
   return due.filter((item) => !quiet.has(item))
 }

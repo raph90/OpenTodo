@@ -12,6 +12,7 @@ import { setUserPref, type DateTimePrefs } from './userPrefs'
 import { setReminderSound } from './reminderSoundPref'
 import { applyReminderAction, handleShellUrl } from './shellActions'
 import { occurrenceId } from './ids'
+import { reminderOccurrence } from './habitReminders'
 import source from '../push-sw.js?raw'
 import { MAINTAINED } from '../locales'
 
@@ -33,7 +34,7 @@ function loadWorker(opts: { windows?: { focused: boolean }[]; maxActions?: numbe
     postMessage: (m: unknown) => scope.messages.push(m), focus: async () => undefined,
   }))
   const self = {
-    __opentodoOccurrenceId: occurrenceId,
+    __opentodoReminderOccurrence: reminderOccurrence,
     crypto: globalThis.crypto,
     location: { origin: 'https://todo.example.com' },
     Notification: opts.maxActions === undefined ? undefined : { maxActions: opts.maxActions },
@@ -85,6 +86,19 @@ async function setup() {
 }
 
 describe('service worker reminder handlers', () => {
+  it('matches a zoned habit to its stored date before showing an offline push', async () => {
+    const { taskId, reminderId } = await setup()
+    const task = (await db.tasks.get(taskId))!
+    await db.tasks.update(taskId, { habit: true, due: { date: '2026-11-13', time: '01:00', tz: 'Asia/Tokyo' } })
+    await db.tasks.add({ ...task, id: occurrenceId(taskId, '2026-11-12'), series_id: taskId, occurrence_date: '2026-11-12', completed_at: 1 })
+    const sw = loadWorker()
+    const push = (day: number) => dispatch(sw, 'push', pushEvent({ type: 'reminder', reminderId, taskId, fireAt: Date.UTC(2026, 10, day, 18) }))
+    await push(11)
+    expect(sw.shown).toHaveLength(0)
+    await push(12)
+    expect(sw.shown).toHaveLength(1)
+  })
+
   it('ignores a stale push after an offline habit check-in until the next logical day', async () => {
     const { taskId, reminderId } = await setup()
     await setUserPref('day_start', '02:00')

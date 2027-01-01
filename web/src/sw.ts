@@ -10,7 +10,7 @@ import { checkForUpdate, cachedFile, fetchLazy, pruneCaches, type CheckOutcome, 
 import { loadTrust, rememberedMode, trustReader, updateTrust, trustsOwnKey, type TrustRecord, type TrustState } from './lib/appTrust'
 import { taskPageId, withAppBanner } from './lib/appBanner'
 import { pagePolicy, sandboxed } from './lib/pagePolicy'
-import { occurrenceId } from './lib/ids'
+import { reminderOccurrence } from './lib/habitReminders'
 import { entryFromForm, entrySize, putInboxEntry, SHARE_MAX_BYTES, shareRequestVerdict } from './lib/shareInbox'
 // Reminder push, notification actions and the shown set (OpenSpec `reminders`).
 import './push-sw.js'
@@ -20,7 +20,7 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url:
 declare const __APP_KEYS__: string[]
 
 // The push handlers also run as a standalone script in the catalog tools.
-Object.assign(self, { __opentodoOccurrenceId: occurrenceId })
+Object.assign(self, { __opentodoReminderOccurrence: reminderOccurrence })
 
 // The file list in Workbox's format, kept as data only: the Android app
 // versions already installed read it from sw.js for their offline copy

@@ -24,6 +24,19 @@ async function settle(rounds = 20) {
 }
 
 describe('reminder watcher', () => {
+  it('checks zoned habits by their stored date and amount habits by their local day', async () => {
+    const fire = Date.UTC(2026, 10, 11, 18)
+    const h = await createTask({ title: 'Read', due: { date: '2026-11-13', time: '01:00', tz: 'Asia/Tokyo' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true })
+    await addReminder(h, { kind: 'absolute', fire_at: fire })
+    await mutateMany([{ entity: 'task', entityId: occurrenceId(h, '2026-11-12'), patch: {
+      series_id: h, occurrence_date: '2026-11-12', completed_at: fire - 1000,
+    } }])
+    expect(await checkReminders(fire)).toEqual([])
+    await updateTask(h, { habit_amount: 2 })
+    expect(await checkReminders(fire)).toHaveLength(1)
+  })
+
   it('fires a due reminder with fake timers and skips a completed task', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     const start = new Date(2026, 9, 10, 9, 0).getTime()

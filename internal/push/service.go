@@ -29,6 +29,7 @@ import (
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"github.com/OpenTodoApp/opentodo/internal/textutil"
 	"github.com/OpenTodoApp/opentodo/internal/webhook"
+	"github.com/OpenTodoApp/opentodo/internal/zoned"
 )
 
 // Defaults of the scheduler and the sender.
@@ -564,6 +565,26 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 	return true, false, nil
 }
 
+// A zoned occurrence can fall on a different logical day in the viewer's zone.
+// Match reminderOccurrence on the device, without assuming the due has not advanced.
+func reminderDay(task opsync.Entity, date string, loc *time.Location, dayStart int) string {
+	due := zoned.DecodeDue(task["due"])
+	if due == nil || due.TZ == nil || due.Time == nil || habits.Goal(task) > 0 {
+		return date
+	}
+	day, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return date
+	}
+	for _, offset := range []int{0, 1, -1, 2, -2} {
+		due.Date = day.AddDate(0, 0, offset).Format(time.DateOnly)
+		if at, ok := zoned.DueInstantMs(due, loc); ok && habits.LogicalToday(time.UnixMilli(at), loc, dayStart) == date {
+			return due.Date
+		}
+	}
+	return date
+}
+
 // instanceQuiet reports a habit time's reminder whose instance is done, skipped or moved that
 // day (habit-times D5). The first time's reminder has id NameID("habit-reminder", task), the
 // n-th (from 1) NameID("habit-reminder", task:n); the instance record is
@@ -588,7 +609,7 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 	}
 	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
 	// Done, failed and skipped days close the occurrence, including for one-offs.
-	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
+	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, reminderDay(t, date, loc, dayStart)))
 	if err != nil {
 		return false, err
 	}
