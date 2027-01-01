@@ -47,9 +47,10 @@ func init() {
 				"name":      map[string]any{"type": "string", "description": "The activity's name or the start of a word in it (\"choc\"); refused when it matches more than one, and on an end-to-end encrypted account."},
 				"amount":    map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "Added to the day. Default: the usual serving."},
 				"set_total": map[string]any{"type": "number", "minimum": 0, "description": "The day's total, instead of adding."},
+				"note":      map[string]any{"type": "string", "maxLength": 2000, "description": "A note on the log (what it was: \"salmon at the salad bar\")."},
 				"date":      map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
 				"timezone":  timezoneProp,
-			}), false, false, nil, false)
+			}), false, false, []string{"note"}, false)
 	}, plan: (*Registry).planLogActivity})
 }
 
@@ -259,9 +260,14 @@ func (d *activityData) resolveActivity(c Caller, id, name string) (opsync.Entity
 }
 
 func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "amount", "set_total", "date", "timezone"); err != nil {
+	if err := a.only("", "id", "name", "amount", "set_total", "date", "note", "timezone"); err != nil {
 		return Plan{}, err
 	}
+	note, _, err := a.contentText(c, "note", false, 2000)
+	if err != nil {
+		return Plan{}, err
+	}
+	note = strings.TrimSpace(note)
 	id, err := a.str("id")
 	if err != nil {
 		return Plan{}, err
@@ -296,6 +302,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	}
 	if hasAmount && hasTotal {
 		return Plan{}, argErr("amount: give amount or set_total, not both")
+	}
+	if hasTotal && note != "" {
+		return Plan{}, argErr("note: a note goes on a log; give it with amount, not set_total")
 	}
 	today, _, err := r.habitToday(ctx, c.UserID, a)
 	if err != nil {
@@ -345,6 +354,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	}
 	var cs ChangeSet
 	for _, w := range writes {
+		if note != "" && w.Entity == "habit_tally" && w.Create {
+			w.Patch["note"] = raw(note)
+		}
 		ch := Change{Entity: w.Entity, EntityID: w.ID, Create: w.Create, Patch: w.Patch}
 		if cur := byID[w.ID]; cur != nil && !w.Create {
 			ch.Base = base(cur, w.Patch)
@@ -373,6 +385,9 @@ func (r *Registry) PlanActivityLog(ctx context.Context, userID, tokenID string, 
 	}
 	if id != "" {
 		a["id"] = raw(id)
+	}
+	if encrypted && a.plainContent("note") {
+		return Plan{}, encryptionErr()
 	}
 	direct := *r
 	direct.exclusions = nil

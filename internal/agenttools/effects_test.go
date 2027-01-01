@@ -1,0 +1,126 @@
+package agenttools
+
+import (
+	"context"
+	"testing"
+
+	"github.com/OpenTodoApp/opentodo/internal/ids"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// Connections for assistants (OpenSpec change mcp-tracking-writes).
+func effectFixture(t *testing.T) *fixture {
+	f := activityFixture(t)
+	f.task("u1", "salad", "Salad bar", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.task("u1", "call", "Call the GP", nil)
+	f.put("u1", "label", "veg", map[string]any{"name": "veg"})
+	f.put("u1", "stat", "nutrition", map[string]any{"title": "Nutrition", "kind": "effort", "baseline": 50, "lasts": "weeks", "created_at": 1})
+	f.put("u1", "stat", "lean", map[string]any{"title": "Lean", "kind": "measured", "measure_id": "weight", "zero": 90, "hundred": 75, "created_at": 1})
+	f.put("u1", "stat", "health", map[string]any{"title": "Health", "kind": "composite", "created_at": 1})
+	f.put("u1", "goal", "g1", map[string]any{"title": "Eat well", "start_date": "2026-10-01", "target_date": "2026-12-31", "created_at": 1})
+	return f
+}
+
+func (f *fixture) effect(uid, id string) opsync.Entity {
+	f.t.Helper()
+	e, err := f.sync.Get(context.Background(), uid, "effect", id)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return e
+}
+
+func TestAddEffectPairs(t *testing.T) {
+	f := effectFixture(t)
+	add := func(a map[string]any) (string, error) {
+		out, err := f.call(agent("u1"), "add_effect", a)
+		if err != nil {
+			return "", err
+		}
+		return out["results"].([]map[string]any)[0]["id"].(string), nil
+	}
+	ok := []map[string]any{
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nutrition", "amount": -10},
+		{"source_kind": "activity", "source_id": "choc", "target_kind": "goal", "target_id": "g1", "amount": 1},
+		{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 5, "cap": 10},
+		{"source_kind": "task", "source_id": "call", "target_kind": "stat", "target_id": "nutrition", "amount": 3},
+		{"source_kind": "label", "source_id": "veg", "target_kind": "stat", "target_id": "nutrition", "trigger": "overdue", "amount": -2},
+		{"source_kind": "measure", "source_id": "weight", "target_kind": "stat", "target_id": "nutrition", "trigger": "over", "threshold": 85, "amount": -4},
+		{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": "lean", "holds": true},
+	}
+	for _, a := range ok {
+		id, err := add(a)
+		if err != nil {
+			t.Fatalf("%v: %v", a, err)
+		}
+		if e := f.effect("u1", id); e.String("source_id") != a["source_id"] || e.Deleted() {
+			t.Fatalf("stored %v for %v", e, a)
+		}
+	}
+	// A habit asks for a reading, with the app's own id for the link, once.
+	id, err := add(map[string]any{"source_kind": "habit", "source_id": "salad", "target_kind": "measure", "target_id": "weight", "preset": 80})
+	if err != nil || id != ids.NameID("habit-measure-link", "salad:weight") || f.effect("u1", id).Number("preset") != 80 {
+		t.Fatalf("habit link %q %v", id, err)
+	}
+	if _, err := add(map[string]any{"source_kind": "habit", "source_id": "salad", "target_kind": "measure", "target_id": "weight"}); toolCode(err) != "conflict" {
+		t.Fatalf("second link: %v", err)
+	}
+	bad := []map[string]any{
+		{"source_kind": "habit", "source_id": "salad", "target_kind": "goal", "target_id": "g1", "amount": 1},
+		{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": "nutrition", "trigger": "overdue", "amount": 1},
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nutrition", "amount": 0},
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "health", "amount": 1},
+		{"source_kind": "task", "source_id": "call", "target_kind": "stat", "target_id": "nutrition", "holds": true},
+		{"source_kind": "activity", "source_id": "salad", "target_kind": "measure", "target_id": "spend", "amount": 1},
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nope", "amount": 1},
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nutrition", "amount": 1, "cap": -1},
+	}
+	for _, a := range bad {
+		if _, err := add(a); !isArgErr(err) {
+			t.Fatalf("%v: want invalid input, got %v", a, err)
+		}
+	}
+	if _, err := f.call(agent("u2"), "add_effect", ok[0]); !isArgErr(err) {
+		t.Fatalf("u2 reached u1's things: %v", err)
+	}
+}
+
+func TestListUpdateRemoveEffects(t *testing.T) {
+	f := effectFixture(t)
+	out := f.mustCall(agent("u1"), "add_effect", map[string]any{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nutrition", "amount": -10})
+	id := out["results"].([]map[string]any)[0]["id"].(string)
+	list := f.mustCall(agent("u1"), "list_effects", map[string]any{"source_id": "takeaway"})["effects"].([]map[string]any)
+	if len(list) != 2 {
+		t.Fatalf("effects of takeaway = %v", list)
+	}
+	var row map[string]any
+	for _, e := range list {
+		if e["id"] == id {
+			row = e
+		}
+	}
+	if row == nil || row["amount"] != -10.0 || untrusted(row)["target"] != "Nutrition" || untrusted(row)["source"] != "Takeaway" {
+		t.Fatalf("row = %v", row)
+	}
+	f.mustCall(agent("u1"), "update_effect", map[string]any{"id": id, "amount": -12, "cap": 20})
+	if e := f.effect("u1", id); e.Number("amount") != -12 || e.Number("cap") != 20 {
+		t.Fatalf("updated = %v", e)
+	}
+	for _, a := range []map[string]any{{"id": id, "amount": 0}, {"id": id, "trigger": "done"}, {"id": id, "preset": 3}} {
+		if _, err := f.call(agent("u1"), "update_effect", a); !isArgErr(err) {
+			t.Fatalf("%v: want invalid input, got %v", a, err)
+		}
+	}
+	f.mustCall(agent("u1"), "remove_effects", map[string]any{"ids": []string{id}})
+	if !f.effect("u1", id).Deleted() {
+		t.Fatal("not removed")
+	}
+	if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{id}}); toolCode(err) != "not_found" {
+		t.Fatalf("removed twice: %v", err)
+	}
+	// A stat's member stays with update_stat.
+	f.put("u1", "effect", "m1", map[string]any{"source_kind": "stat", "source_id": "nutrition", "target_kind": "stat", "target_id": "health", "weight": 1, "created_at": 1})
+	if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{"m1"}}); !isArgErr(err) {
+		t.Fatalf("member removed: %v", err)
+	}
+}
