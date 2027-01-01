@@ -69,17 +69,17 @@ export function ProjectRowMenu({ project, within, edges, movable = false, appear
   appearance?: boolean
   /** The Projects tree edits the row directly. Favourites opens the name dialog. */
   onRename?: () => void
-  /** The Projects tree adds a sub-project under the row (sidebar-add-subproject). */
+  /** Adds a sub-project under the row: the sidebar's Projects tree (sidebar-add-subproject) and All projects (projects-add-subproject). */
   onAddSub?: () => void
   className?: string
 }) {
   if (appearance) return <SidebarProjectMenu project={project} within={within} edges={edges} movable={movable} onRename={onRename} onAddSub={onAddSub} className={className} />
-  return <PageProjectMenu project={project} within={within} edges={edges} movable={movable} className={className} />
+  return <PageProjectMenu project={project} within={within} edges={edges} movable={movable} onAddSub={onAddSub} className={className} />
 }
 
 /** The All projects page's menu: Pin to sidebar, the moves, the flow and maintenance. */
-function PageProjectMenu({ project, within, edges, movable, className }: {
-  project: Project; within?: 'favourites'; edges?: { first: boolean; last: boolean }; movable: boolean; className: string
+function PageProjectMenu({ project, within, edges, movable, onAddSub, className }: {
+  project: Project; within?: 'favourites'; edges?: { first: boolean; last: boolean }; movable: boolean; onAddSub?: () => void; className: string
 }) {
   const pinned = useIsFavourite('project', project.id)
   const moves = useRowMoves(project, within, edges, movable)
@@ -91,7 +91,9 @@ function PageProjectMenu({ project, within, edges, movable, className }: {
   // "Put in maintenance" / "End maintenance" (project-review-cadence D6), under the same rule.
   const maintenance = maintenanceItem(project, { mode, canEdit })
   const extra = [flow, maintenance].filter((i) => i !== null)
-  const groups = objectMenu({ head: [pinItem(pinned, () => setFavourite('project', project.id, !pinned))], moves, groups: [{ items: extra }].filter((g) => g.items.length > 0) })
+  // Add sub-project first, as in the sidebar: the row's + on touch and from the keyboard (projects-add-subproject).
+  const addSub = onAddSub ? [{ kind: 'action' as const, id: 'add-sub', label: t('Add sub-project'), icon: 'plus' as const, onSelect: onAddSub }] : []
+  const groups = objectMenu({ head: [...addSub, pinItem(pinned, () => setFavourite('project', project.id, !pinned))], moves, groups: [{ items: extra }].filter((g) => g.items.length > 0) })
   return (
     <ActionMenu label={t('Menu for project {name}', { name: project.name })} title={project.name} groups={groups}
       triggerClassName={`touch-target rounded-control px-1.5 py-0.5 text-faint hover:bg-sunken dark:hover:bg-raised ${className}`} />
