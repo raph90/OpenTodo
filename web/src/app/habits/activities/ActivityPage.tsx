@@ -99,7 +99,25 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         <section aria-label={t('History')}>
           <ListGroupHeader title={t('History')} />
           <ul className="space-y-1" data-activity-history>
-            {history.map(([date, total]) => (
+            {history.map(([date, total]) => {
+              const logs = entries.get(date) ?? []
+              const only = logs.length === 1 && !linkedSource(logs[0]) && logs[0].count === total ? logs[0] : null
+              // A day with one log is that log: one row, which edits it.
+              if (only) return (
+                <li key={date}>
+                  <button type="button" data-activity-entry={only.id} data-activity-history-day={date} onClick={() => setAsking({ kind: 'entry', entry: only })}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
+                    <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="tabular-nums text-strong">{amountText(total, unit)}</span>
+                      {only.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{only.note}</span>}
+                    </span>
+                    {only.device.includes(':log:') && only.created_at ? <span className="shrink-0 tabular-nums text-muted">{formatInstant(only.created_at, 'time')}</span> : null}
+                    <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
+                  </button>
+                </li>
+              )
+              return (
               <li key={date}>
                 <button type="button" onClick={() => setAsking({ kind: 'total', date, total })} data-activity-history-day={date}
                   className="flex min-h-8 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
@@ -129,7 +147,8 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                   )
                 })}
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
       )}

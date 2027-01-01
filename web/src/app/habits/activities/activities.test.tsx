@@ -540,6 +540,25 @@ it('keeps a note attached to its own addition in the activity history', async ()
   await r.unmount()
 })
 
+it('shows a day with one log as one row, which edits that log', async () => {
+  const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
+  await logActivity(run)
+  const r = await render(<HabitsScreen activity={run} />)
+  const rows = () => [...document.querySelectorAll('[data-activity-history] > li > *')]
+  await waitFor(() => rows().length === 1, 'one row for the day')
+  expect(rows()[0].textContent).toContain('5 km')
+  expect(rows()[0].hasAttribute('data-activity-entry')).toBe(true)
+  await click(rows()[0] as HTMLElement)
+  await waitFor(() => !!q('[data-activity-remove]'), 'the log editor')
+  await key(q('[data-activity-amount]')!, 'Escape')
+  await waitFor(() => !q('[data-activity-remove]'), 'closed')
+  await logActivity(run, { add: 3 })
+  // Two logs: the day's total, then each log.
+  await waitFor(() => rows().length === 3, 'the total and both logs')
+  expect(rows()[0].textContent).toContain('8 km')
+  await r.unmount()
+})
+
 it('keeps an oversized note open for correction', async () => {
   const run = await createActivity({ title: 'Run', unit: 'km', serving: 5 })
   const r = await render(<HabitsScreen activity={run} />)

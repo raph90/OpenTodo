@@ -21,6 +21,7 @@ import { currentRoute, navigate } from '../router'
 import { useToday } from '../useViews'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { setTaskSplit } from '../panel'
+import { breakdownAction } from './breakdownLinks'
 import { GoalPlan } from './GoalPlan'
 import { useGoalPlanPanel } from './GoalPlanPanel'
 import { GoalCalculation } from './GoalCalculation'
@@ -195,7 +196,7 @@ export function GoalPage({ id }: { id: string }) {
             {ev.items.map((item) => (
               <li key={item.id} className="surface-card flex items-center justify-between gap-3 px-3 py-2">
                 <div className="min-w-0">
-                  <span className="block truncate text-body text-default">{item.kind === 'metric' && metricName ? metricName : item.label}</span>
+                  <BreakdownName name={item.kind === 'metric' && metricName ? metricName : item.label} open={breakdownAction(item, goal, average, (id) => model.measures.some((m) => m.id === id && !m.deleted_at))} />
                   {item.kind === 'subgoal' ? (
                     <SubgoalWeight key={`${goal.id}:${item.weight}`} parentId={goal.id} item={item} legacy={!!children?.get(item.id)?.legacy} />
                   ) : (
@@ -308,5 +309,16 @@ function SubgoalWeight({ parentId, item, legacy }: { parentId: string; item: Goa
       </label>
       {changed && <Button type="submit" variant="secondary" size="sm">{t('Save weight')}</Button>}
     </form>
+  )
+}
+
+/** A Breakdown item's name: it opens what the item is, when there is a page for it. */
+function BreakdownName({ name, open }: { name: string; open: (() => void) | null }) {
+  if (!open) return <span className="block truncate text-body text-default">{name}</span>
+  return (
+    <button type="button" onClick={open} data-goal-breakdown-open
+      className="block max-w-full truncate rounded-control text-start text-body text-default hover:underline pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+      {name}
+    </button>
   )
 }
