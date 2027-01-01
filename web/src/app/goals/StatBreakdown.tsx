@@ -6,7 +6,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useHabitTallies } from '../../lib/localData'
 import { addDaysISO } from '../../lib/dateParts'
 import { activityBreakdown } from '../../lib/activityBreakdown'
-import { amountText } from '../../lib/activities'
+import { amountText, isListedActivity } from '../../lib/activities'
+import { effectiveTallies, linkedSource } from '../../lib/linkedActivities'
 import { formatDate, formatInstant, formatShort, monthName } from '../../lib/dates'
 import { currentLocale, t } from '../../lib/i18n'
 import { periodOf, rangeBreakdown, stepPeriod, type PeriodBreakdown, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
@@ -51,7 +52,7 @@ type Part = PeriodBreakdown['parts'][number]
 type Namer = (p: Part) => { source: string; outcome: string; member?: string }
 
 /** An activity's logs on a day, newest first, and opening one to edit it (stat-breakdown-logs). */
-interface Logs { on: (activity: string, date: string) => HabitTally[]; unit: (activity: string) => string; edit: (entry: HabitTally) => void }
+interface Logs { on: (activity: string, date: string) => HabitTally[]; unit: (activity: string) => string; edit: (entry: HabitTally) => void; listed: (activity: string) => boolean }
 
 /** Whether a period had an action to list, however small (stat-no-other). */
 function acted(b: PeriodBreakdown): boolean {
@@ -135,7 +136,8 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
   const [editing, setEditing] = useState<{ activity: Task; entry: HabitTally } | null>(null)
   const logs: Logs = useMemo(() => {
     const byKey = new Map<string, HabitTally[]>()
-    for (const row of tallies) {
+    // The entries the stat counts: linked activities' shares included, superseded revisions left out.
+    for (const row of effectiveTallies(sources.tasks, effects, tallies)) {
       if (!row.date || row.deleted_at || !(row.count > 0)) continue
       const key = `${row.series_id}|${row.date}`
       const list = byKey.get(key)
@@ -147,9 +149,12 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
     return {
       on: (id, date) => byKey.get(`${id}|${date}`) ?? [],
       unit: (id) => activity(id)?.habit_unit ?? '',
-      edit: (entry) => { const a = activity(entry.series_id); if (a) setEditing({ activity: a, entry }) },
+      // A linked share is edited as the log it comes from, on that log's activity.
+      edit: (row) => { const entry = linkedSource(row) ?? row; const a = activity(entry.series_id); if (a) setEditing({ activity: a, entry }) },
+      // A one-off has no page of its own (the Activities list leaves it out).
+      listed: (id) => { const a = activity(id); return !!a && isListedActivity(a) },
     }
-  }, [tallies, sources.tasks])
+  }, [tallies, sources.tasks, effects])
   const name: Namer = (p) => ({
     source: p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources),
     // A habit's, label's or project's points say what earned them: done, tiny, failed, late.
@@ -239,7 +244,7 @@ interface Row { key: string; kind: string; id: string; count: number; points: nu
 function PartRow({ row: r, date, logs }: { row: Row; date?: string; logs?: Logs }) {
   const [open, setOpen] = useState(false)
   const entries = r.kind === 'activity' && date && logs ? logs.on(r.id, date) : []
-  const go = sourceAction(r.kind, r.id)
+  const go = r.kind === 'activity' && logs && !logs.listed(r.id) ? null : sourceAction(r.kind, r.id)
   const label = (
     <span className="min-w-0 flex-1 truncate text-default">
       {r.source}{r.outcome && <span className="text-muted" data-period-outcome> {r.outcome}</span>}{r.count > 1 && <span className="text-muted"> ×{r.count}</span>}

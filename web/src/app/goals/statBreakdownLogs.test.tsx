@@ -3,6 +3,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createActivity, logActivity } from '../../lib/activityActions'
+import { previewLink, saveLink } from '../../lib/activityLinkActions'
 import { db } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { setGoalsOn } from '../../lib/goalPrefs'
@@ -79,5 +80,37 @@ it('a habit\'s row opens the habit', async () => {
   expect(q('[data-period-source]')!.textContent).toBe('Walk done+4')
   await click(q('[data-period-source]')!)
   await waitFor(() => location.pathname === '/habits/walk', 'the habit\'s page')
+  await r.unmount()
+})
+
+it('a linked activity\'s share is listed under it and opens the log it comes from', async () => {
+  const cake = await createActivity({ title: 'Cake', unit: 'g', serving: 1 })
+  const sugar = await createActivity({ title: 'Sugar', unit: 'g', serving: 1 })
+  await saveLink((await previewLink({ source: cake, target: sugar, amount: 1 }))!, {})
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: sugar }, { trigger: '', amount: -1 })
+  await logActivity(cake, { add: 30 }, { date: '2026-01-30', note: 'Birthday' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  const row = '[data-period-day="2026-01-30"] [data-period-part-toggle]'
+  await waitFor(() => !!q(row), 'Sugar\'s row')
+  await click(q(row)!)
+  expect(document.querySelectorAll('[data-period-log]')).toHaveLength(1)
+  await click(q('[data-period-log]')!)
+  await waitFor(() => !!q('[data-activity-log-form]'), 'the log opened')
+  expect(q<HTMLTextAreaElement>('[data-activity-note]')!.value).toBe('Birthday')
+  await r.unmount()
+})
+
+it('a one-off activity\'s row lists its logs but has no page to open', async () => {
+  const snack = await createActivity({ title: 'Street food', unit: '', serving: 1 })
+  await mutate('task', snack, { habit_one_off: true })
+  const nutrition = await createStat({ title: 'Nutrition' }, jan(20))
+  await addStatEffect(nutrition, { kind: 'activity', id: snack }, { trigger: '', amount: -2 })
+  await logActivity(snack, undefined, { date: '2026-01-30' })
+  const r = await render(<GoalsScreen tab="stats" stat={nutrition} />)
+  await waitFor(() => !!q('[data-period-part-toggle]'), 'the row')
+  await click(q('[data-period-part-toggle]')!)
+  expect(document.querySelectorAll('[data-period-log]')).toHaveLength(1)
+  expect(q('[data-period-open-source]')).toBeNull()
   await r.unmount()
 })
