@@ -7,11 +7,12 @@ import { Dialog, hueFor, Icon, Popover } from '../ui'
 import { Suspense, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { lazy } from '../lib/lazy'
 import { formatTime as toHHMM } from '../lib/calendar'
-import { formatShort, formatTime as formatWallTime, localDueOf } from '../lib/dates'
+import { formatShort, formatTime as formatWallTime, localDueOf, logicalToday } from '../lib/dates'
+import { useRoute } from './router'
 import type { CalendarEvent, CalendarSubscription, CalendarWhen } from '../lib/types'
 import { t } from '../lib/i18n'
 import { formatMinutes } from '../lib/duration'
-import { revealedEvent } from '../lib/eventSearch'
+import { claimsReveal, revealedEvent } from '../lib/eventSearch'
 
 /** Wall time of a timed point in the viewer's zone ("10:00"), or the date for all-day points. */
 function whenText(p: CalendarWhen, zone?: string): string {
@@ -67,18 +68,19 @@ const EventPeople = lazy(() => import('./calendar/EventPeople'))
 const EventTasks = lazy(() => import('./calendar/EventTasks'))
 
 /** An event's details popover, anchored to the button that toggles it. */
-export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, zone?: string, actions?: (close: () => void) => ReactNode) {
+export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, zone?: string, actions?: (close: () => void) => ReactNode, day?: string) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const reveal = revealedEvent.use()
+  const route = useRoute()
   useEffect(() => {
-    // Claimed once: every mounted block of a multi-day event sees the request, the first takes it.
-    if (reveal !== ev.id || revealedEvent.get() !== ev.id) return
+    // Claimed once, on the chosen day: every mounted block of a multi-day event sees the request, the first there takes it.
+    if (!claimsReveal(reveal, ev.id, route, logicalToday(), day) || revealedEvent.get() !== reveal) return
     revealedEvent.set(null)
     ref.current?.scrollIntoView?.({ block: 'center' })
     setOpen(true)
-  }, [reveal, ev.id])
+  }, [reveal, ev.id, route, day])
   const popover = (
     <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-80" className="p-3 max-sm:px-4" align="start">
       <EventDetails ev={ev} sub={sub} zone={zone} onDone={close} actions={open && actions?.(close)} />
@@ -110,8 +112,8 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
 }
 
 /** One all-day or multi-day event in a day's all-day strip. */
-export function EventChip({ ev, sub, zone }: { ev: CalendarEvent; sub?: CalendarSubscription; zone?: string }) {
-  const details = useEventDetails(ev, sub, zone)
+export function EventChip({ ev, sub, zone, day }: { ev: CalendarEvent; sub?: CalendarSubscription; zone?: string; day?: string }) {
+  const details = useEventDetails(ev, sub, zone, undefined, day)
   return (
     <>
       <button
@@ -175,21 +177,23 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
  */
 export function RevealedEventFallback({ events, subMap, zone }: { events: readonly CalendarEvent[]; subMap: Map<string, CalendarSubscription>; zone?: string }) {
   const reveal = revealedEvent.use()
+  const route = useRoute()
   const [shown, setShown] = useState<CalendarEvent | null>(null)
-  const ev = reveal ? events.find((e) => e.id === reveal) : undefined
+  const ev = reveal && claimsReveal(reveal, reveal.id, route, logicalToday()) ? events.find((e) => e.id === reveal.id) : undefined
   useEffect(() => {
     if (!ev) return
     const frame = requestAnimationFrame(() => {
-      if (revealedEvent.get() !== ev.id) return
+      if (revealedEvent.get() !== reveal) return
       revealedEvent.set(null)
       setShown(ev)
     })
     return () => cancelAnimationFrame(frame)
-  }, [ev])
+  }, [ev, reveal])
   if (!shown) return null
   return (
     <Dialog title={shown.summary || t('Event')} onClose={() => setShown(null)} data-revealed-event>
-      <EventDetails ev={shown} sub={subMap.get(shown.subscriptionId)} zone={zone} onDone={() => setShown(null)} />
+      {/* Keyed by the event: choosing another one remounts the editor, whose fields start from the event. */}
+      <EventDetails key={shown.id} ev={shown} sub={subMap.get(shown.subscriptionId)} zone={zone} onDone={() => setShown(null)} />
     </Dialog>
   )
 }

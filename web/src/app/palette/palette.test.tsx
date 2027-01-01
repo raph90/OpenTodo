@@ -130,7 +130,7 @@ describe('calendar events (calendar-event-search)', () => {
     await waitFor(() => found().length === 1, 'by its location')
     await click(found()[0])
     await waitFor(() => location.pathname === routePath({ view: 'day', date: day }), 'its day')
-    expect(revealedEvent.get()).toBe('e1')
+    expect(revealedEvent.get()).toEqual({ id: 'e1', date: day })
     await r.unmount()
   })
 })

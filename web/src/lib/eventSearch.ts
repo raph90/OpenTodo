@@ -7,8 +7,19 @@ import { seriesKey } from './hiddenEvents'
 import { createStore } from './store'
 import type { CalendarEvent } from './types'
 
-/** The event Search opened: the first of its blocks to mount opens its details. */
-export const revealedEvent = createStore<string | null>('revealedEvent', null)
+/** The event Search opened and the day it opened the Day view on: the first of its blocks drawn there opens its details. */
+export type EventReveal = { id: string; date: string }
+export const revealedEvent = createStore<EventReveal | null>('revealedEvent', null)
+
+/**
+ * Whether a block of event `id` drawn on `day` (unknown for a row outside a day) may claim the
+ * reveal: only on the Day view of the chosen day, so a block on the screen being left, or a
+ * neighbouring day's block of a multi-day event, leaves it for the chosen day.
+ */
+export function claimsReveal(reveal: EventReveal | null, id: string, route: { view: string; date?: string }, today: string, day?: string): boolean {
+  if (!reveal || reveal.id !== id || route.view !== 'day' || (route.date ?? today) !== reveal.date) return false
+  return day === undefined || day === reveal.date
+}
 
 /** An occurrence's local day and time, as the viewer sees it ('' for an all-day one, which sorts first). */
 const localStart = (ev: CalendarEvent, zone?: string) => {
