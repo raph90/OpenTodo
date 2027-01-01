@@ -4,7 +4,7 @@
 // down, and Alt+Up and Alt+Down move it.
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useMemo, useState } from 'react'
 import { inlineKey } from '../../lib/direction'
-import { beginDrag } from '../../lib/dnd'
+import { beginDrag, dropTargetAt } from '../../lib/dnd'
 import { moveGoalTo, stepGoal } from '../../lib/goalActions'
 import { buildGoalTree, compareGoalDates, toggleCollapsedGoal, useCollapsedGoals, type GoalNode } from '../../lib/goalTree'
 import { t } from '../../lib/i18n'
@@ -47,12 +47,15 @@ export function GoalTreeList({ goals, links, renderGoal, byDate = false }: {
     }
     beginDrag(e.nativeEvent, {
       label: g.title,
+      // A handle never scrolls: a finger that moves drags at once, a tap opens Move up and down.
+      grip: true,
       onMove: (target, _x, y) => {
         const next = resolve(target, y)
         if (next?.key !== current?.key || next?.zone !== current?.zone) { current = next; setDrop(next) }
       },
-      onDrop: (target, _x, y) => {
-        const at = resolve(target, y)
+      // Only the row under the release: beginDrag falls back to the last hovered one.
+      onDrop: (_target, x, y) => {
+        const at = resolve(dropTargetAt(x, y), y)
         const place = at && places.get(at.key)
         if (at && place) act(moveGoalTo(g.id, siblings, at.zone === 'before' ? { before: place.id } : { after: place.id }))
       },

@@ -210,6 +210,21 @@ describe('goals tree on the Goals screen', () => {
     await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 105 })) })
     await waitFor(() => order()[0] === open, 'dragged to the top')
     expect(order()).toEqual([open, soon, late])
+    // Hovering Late and releasing outside the list moves nothing.
+    document.elementFromPoint = () => lateRow
+    await act(async () => { r.container.querySelector(`[data-goal-grip="${open}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 165 })) })
+    document.elementFromPoint = () => document.body
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 400 })) })
+    expect(order()).toEqual([open, soon, late])
+    // A finger drags the handle at once, with no hold: Late above Soon.
+    const touch = { ...init, pointerType: 'touch', pointerId: 2 }
+    document.elementFromPoint = () => soonRow
+    await act(async () => { r.container.querySelector(`[data-goal-grip="${late}"]`)!.dispatchEvent(new PointerEvent('pointerdown', touch)) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientY: 105 })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...touch, clientY: 105 })) })
+    await waitFor(() => order()[1] === late, 'touch drag')
+    expect(order()).toEqual([open, late, soon])
     // A click on the handle, without dragging, offers Move down.
     const grip = r.container.querySelector<HTMLElement>(`[data-goal-grip="${open}"]`)!
     await act(async () => { grip.dispatchEvent(new PointerEvent('pointerdown', { ...init, button: 2 })); window.dispatchEvent(new PointerEvent('pointerup', init)) })
@@ -217,8 +232,8 @@ describe('goals tree on the Goals screen', () => {
     const moveDown = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes('Move down'))
     await waitFor(() => !!moveDown(), 'the Move menu')
     await click(moveDown()!)
-    await waitFor(() => order()[0] === soon, 'moved down from the menu')
-    expect(order()).toEqual([soon, open, late])
+    await waitFor(() => order()[0] === late, 'moved down from the menu')
+    expect(order()).toEqual([late, open, soon])
     await click(r.container.querySelector<HTMLElement>('button[aria-label="More actions"]')!)
     await click([...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find((el) => el.textContent?.includes('Sort by date'))!)
     await waitFor(() => r.container.querySelector('[data-goals-order="date"]') !== null, 'by date')
