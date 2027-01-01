@@ -206,6 +206,31 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     release()
   })
 
+  it('a Calendar refresh landing while Search reads its window is not replaced (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-01')
+    let land = () => {}
+    const gate = new Promise<void>((resolve) => { land = resolve })
+    let reading = () => {}
+    const read = new Promise<void>((resolve) => { reading = resolve })
+    let once = true
+    const real = db.meta.get.bind(db.meta)
+    const spy = vi.spyOn(db.meta, 'get').mockImplementation((async (key: string) => {
+      if (key === 'calendar.events.searchWindow' && once) { once = false; reading(); await gate }
+      return real(key)
+    }) as typeof db.meta.get)
+    const search = ensureSearchEvents('2027-01-02')
+    await read
+    const far = { from: '2029-06-01', to: '2029-06-01' }
+    const release = holdShownRange(far)
+    await ensureEventsFor(far)
+    land()
+    await search
+    spy.mockRestore()
+    expect(covers(await cachedWindow(), far)).toBe(true)
+    release()
+  })
+
   it('the Calendar checks again after joining Search’s refresh, and fetches its own day', async () => {
     const week = { from: '2027-01-01', to: '2027-01-07' }
     await ensureEventsFor(week)

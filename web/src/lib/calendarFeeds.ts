@@ -114,11 +114,13 @@ export function holdShownRange(range: DayRange): () => void {
  * resolve false. While calendars are off nothing is asked, the cache is emptied (no window
  * is kept, so turning them on is picked up by the next call) and it resolves false.
  */
-export async function refreshEvents(range?: DayRange): Promise<boolean> {
+export async function refreshEvents(range?: DayRange, still?: (win: EventsWindow | null) => boolean): Promise<boolean> {
   if (inflight) return inflight
   inflight = (async () => {
     try {
       const win = await cachedWindow()
+      // Checked under the lock: the window the caller decided from may have been replaced since.
+      if (still && !still(win)) return false
       const target = range ? fetchRange(range) : win ? { from: win.from, to: win.to } : null
       if (!target) return false
       // Nothing is asked while calendars are off: the cache is emptied and no window kept, so
@@ -268,7 +270,10 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
     if (ours && [...shown].some(r => covers(win, r) && !(target.from <= r.from && target.to >= r.to))) return
     if (covers(win, target) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
     // refreshEvents, not ensureEventsFor: its own retry would skip the guard above.
-    await refreshEvents(target)
+    // Only over the window decided from: a Calendar refresh landing meanwhile (during the reads
+    // above) holds a day Search must not replace, so the loop looks again.
+    const same = (now: EventsWindow | null) => !!now && now.from === win.from && now.to === win.to && now.fetchedAt === win.fetchedAt
+    await refreshEvents(target, same)
     // The window that landed is Search's, with its actual bounds, so it can move on next time.
     const got = await cachedWindow()
     if (got && covers(got, target)) await setMeta(SEARCH_KEY, { from: got.from, to: got.to } satisfies DayRange)
