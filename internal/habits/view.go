@@ -240,6 +240,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		amounts = AmountsOf(ids, opts.Tallies)
 	}
 	out := []DayOut{}
+	activities := CheckInIndex(id, row, tasks, opts.Tallies, text)
 	for _, d := range slices.Backward(days) {
 		if d.State == Blank {
 			continue
@@ -248,9 +249,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		if n, ok := notes[d.Date]; ok {
 			o.Untrusted = &DayText{Note: n}
 		}
-		if len(opts.Tallies) > 0 {
-			o.Activities = CheckInActivities(DayRecords(id, row, tasks, d.Date), opts.Tallies, tasks, text)
-		}
+		o.Activities = activities(d.Date)
 		out = append(out, o)
 	}
 	return out

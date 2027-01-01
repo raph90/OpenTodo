@@ -5,6 +5,7 @@
 // instead, prefilled with the step, as Add N does, so two devices offline add up.
 import { logicalToday } from '../../lib/dates'
 import { useState, type FormEvent } from 'react'
+import { checkInWithActivities } from '../../lib/checkInActivities'
 import { changeAmount } from '../../lib/habitActions'
 import { settledHere } from '../../lib/habitTouched'
 import { useHabitReadingFields } from '../../lib/habitReadingActions'
@@ -16,9 +17,9 @@ import { currentLocale, t } from '../../lib/i18n'
 import { useLiveTasks } from '../../lib/liveTasks'
 import { Button, Dialog, DialogFooter, ErrorText, Field, Input } from '../../ui'
 import { actionErrorMessage } from '../actionError'
-import { showUndoToast } from '../bulk/toastStore'
 import { useToday } from '../useViews'
 import { amountTarget } from './amountStore'
+import { amountChangeToast } from './habitUndo'
 import { useSoleHost } from './soleHost'
 
 export function AmountHost() {
@@ -59,8 +60,9 @@ export function AmountDialog({ seriesId, date, add = false, onClose }: { seriesI
     try {
       const write = () => changeAmount(seriesId, add ? { add: n } : { exact: n }, { date, readings: { submission, values } })
       // Only today's amount decides where the habit is listed.
+      const tied = await checkInWithActivities(seriesId, date)
       const r = date === logicalToday() ? await settledHere(seriesId, write) : await write()
-      if (r?.entry) showUndoToast(r.label, r.entry.id)
+      if (r?.entry) await amountChangeToast(r.label, r.entry.id, tied)
       onClose()
     } catch (err) {
       setError(actionErrorMessage(err))

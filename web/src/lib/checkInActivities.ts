@@ -51,11 +51,13 @@ export async function checkInWithActivities(seriesId: string, date?: string): Pr
   const rows = await lineageRows(seriesId)
   const day = date ?? habitCheckDay(series, logicalToday(), rows)
   if (!day) return null
-  // The series' own record first, as the day's choices read it (dayChoiceExtras).
-  const ids = [occurrenceId(series.id, day), occurrenceId(pieceFor(series, rows, day).id, day)]
-  for (const recordId of ids) {
-    const n = await countCheckInActivities(recordId)
-    if (n) return { recordId, n }
-  }
-  return null
+  // Only the record the change writes (setPastDay, uncheckToday): after "This and following" the
+  // original piece may hold a check-in of the same day with its own activities (PR 218 review).
+  return recordWithActivities(occurrenceId(pieceFor(series, rows, day).id, day))
+}
+
+/** Whether the check-in `recordId` is still done or tiny, after a change that may have cleared it. */
+export async function isKeptCheckIn(recordId: string): Promise<boolean> {
+  const r = await db.tasks.get(recordId)
+  return !!r && !r.deleted_at && r.completed_at != null && !r.skipped && !r.failed && !r.slipped
 }

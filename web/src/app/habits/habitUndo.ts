@@ -45,6 +45,15 @@ export async function undoKeepingActivities(label: string, undoId: string | null
   } } })
 }
 
+/**
+ * The Undo toast of an amount change: when lowering the amount took away a check-in that held
+ * activities, it offers to remove them (PR 218 review); otherwise the plain toast.
+ */
+export async function amountChangeToast(label: string, undoId: string, tied: { recordId: string; n: number } | null): Promise<void> {
+  const cleared = !!tied && !(await (await import('../../lib/checkInActivities')).isKeptCheckIn(tied.recordId))
+  return undoKeepingActivities(label, undoId, cleared ? tied : null)
+}
+
 /** Set a past day (or an avoidance habit's day) with the Undo toast. */
 export async function pickDay(seriesId: string, date: string, choice: DayChoice): Promise<void> {
   const { setPastDay } = await import('../../lib/habitActions')
@@ -66,8 +75,9 @@ export async function stepAmount(seriesId: string, step: number): Promise<void> 
   const { asksAmount, changeAmount } = await import('../../lib/habitActions')
   const today = logicalToday()
   if (step > 0 && await asksAmount(seriesId)) return openAddAmount(seriesId, today)
+  const tied = step < 0 ? await (await import('../../lib/checkInActivities')).checkInWithActivities(seriesId, today) : null
   const r = await settledHere(seriesId, () => changeAmount(seriesId, { add: step }, { today }))
-  if (r?.entry) showUndoToast(r.label, r.entry.id)
+  if (r?.entry) await amountChangeToast(r.label, r.entry.id, tied)
   if (r?.entry && step > 0) await offerReadings(seriesId, r.entry.id, today)
 }
 

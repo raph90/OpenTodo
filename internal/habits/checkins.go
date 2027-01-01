@@ -22,22 +22,6 @@ func KeptRecord(id string, row opsync.Entity, tasks []opsync.Entity, date string
 	return ""
 }
 
-// DayRecords is every check-in record id habit id can have on date across its
-// lineage, whatever the check-in's state and whether it was taken back: a log
-// keeps its checkin_id when its check-in is skipped, failed or cleared.
-func DayRecords(id string, row opsync.Entity, tasks []opsync.Entity, date string) map[string]bool {
-	out := map[string]bool{}
-	for _, p := range opsync.HabitLineage(id, row, tasks) {
-		out[opsync.OccurrenceID(p.ID, date)] = true
-		for _, t := range tasks {
-			if opsync.IsRecordOf(p.ID, t) && opsync.RecordDate(t) == date {
-				out[t.String("id")] = true
-			}
-		}
-	}
-	return out
-}
-
 // DayActivity is one activity log inside a day's check-in.
 type DayActivity struct {
 	ID        string        `json:"id"`
@@ -53,19 +37,60 @@ type ActivityText struct {
 	Note  string `json:"note,omitempty"`
 }
 
-// CheckInActivities is the live logs inside the check-in records records, oldest first.
-func CheckInActivities(records map[string]bool, tallies, tasks []opsync.Entity, text TextOf) []DayActivity {
-	if len(records) == 0 {
-		return nil
+// CheckInIndex reads a habit's check-in activities for DaysView (PR 218 review:
+// built once, not per day). Its func gives the live logs inside any check-in
+// record date can have across the lineage, oldest first, whatever the
+// check-in's state and whether it was taken back: a log keeps its checkin_id
+// when its check-in is skipped, failed or cleared. A log of an activity not in
+// tasks (kept away from the caller) is left out.
+func CheckInIndex(id string, row opsync.Entity, tasks, tallies []opsync.Entity, text TextOf) func(date string) []DayActivity {
+	tied := map[string][]opsync.Entity{}
+	for _, x := range tallies {
+		if c := x.String("checkin_id"); c != "" && !x.Deleted() && x.String("date") != "" && x.Number("count") > 0 {
+			tied[c] = append(tied[c], x)
+		}
+	}
+	if len(tied) == 0 {
+		return func(string) []DayActivity { return nil }
 	}
 	if text == nil {
 		text = display
 	}
-	var rows []opsync.Entity
-	for _, x := range tallies {
-		if c := x.String("checkin_id"); c != "" && !x.Deleted() && records[c] && x.String("date") != "" && x.Number("count") > 0 {
-			rows = append(rows, x)
+	pieces := opsync.HabitLineage(id, row, tasks)
+	byDate := map[string][]string{}
+	byID := make(map[string]opsync.Entity, len(tasks))
+	for _, t := range tasks {
+		byID[t.String("id")] = t
+		for _, p := range pieces {
+			if opsync.IsRecordOf(p.ID, t) {
+				d := opsync.RecordDate(t)
+				byDate[d] = append(byDate[d], t.String("id"))
+				break
+			}
 		}
+	}
+	return func(date string) []DayActivity {
+		seen := map[string]bool{}
+		var rows []opsync.Entity
+		add := func(record string) {
+			if !seen[record] {
+				seen[record] = true
+				rows = append(rows, tied[record]...)
+			}
+		}
+		for _, p := range pieces {
+			add(opsync.OccurrenceID(p.ID, date))
+		}
+		for _, r := range byDate[date] {
+			add(r)
+		}
+		return dayActivities(rows, byID, text)
+	}
+}
+
+func dayActivities(rows []opsync.Entity, byID map[string]opsync.Entity, text TextOf) []DayActivity {
+	if len(rows) == 0 {
+		return nil
 	}
 	slices.SortStableFunc(rows, func(a, b opsync.Entity) int {
 		if d := a.Number("created_at") - b.Number("created_at"); d != 0 {
@@ -79,15 +104,12 @@ func CheckInActivities(records map[string]bool, tallies, tasks []opsync.Entity, 
 	out := make([]DayActivity, 0, len(rows))
 	for _, x := range rows {
 		aid := x.String("series_id")
-		o := DayActivity{ID: aid, LogID: x.String("id"), Amount: x.Number("count")}
-		// Only logs of an activity the caller can see (PR 218 review): one kept away from assistants is left out.
-		i := slices.IndexFunc(tasks, func(t opsync.Entity) bool { return t.String("id") == aid })
-		if i < 0 {
+		t, ok := byID[aid]
+		if !ok {
 			continue
 		}
-		var at ActivityText
-		at.Title, at.Unit = text(tasks[i], "title"), text(tasks[i], "habit_unit")
-		at.Note = text(x, "note")
+		at := ActivityText{Title: text(t, "title"), Unit: text(t, "habit_unit"), Note: text(x, "note")}
+		o := DayActivity{ID: aid, LogID: x.String("id"), Amount: x.Number("count")}
 		if at != (ActivityText{}) {
 			o.Untrusted = &at
 		}
