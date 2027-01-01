@@ -8,7 +8,7 @@ import { readString, writeString } from '../../lib/deviceStorage'
 import { useGoalLinkRows, useGoalRows, useLabels, useProjectsOfEveryWorkspace } from '../../lib/localData'
 import { goalRelationships } from '../../lib/goalRelationships'
 import { undatedTasks } from '../../lib/goalPlanLinks'
-import type { Goal } from '../../lib/types'
+import type { Goal, Task } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { useViewData } from '../useViews'
@@ -90,15 +90,21 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
   const shown = query.trim() ? rows.filter((s) => match(query, s.title).tier > 0) : rows
   // A project lists its sub-projects beneath it, each with its own tasks (goal-plan-project-tree).
   const tree = chosen.kind === 'project' ? chosen.key.slice('project:'.length) : null
+  // Each project's tasks once per data change, so a keystroke reads only that project's (PR 206 review).
+  const byProject = useMemo(() => {
+    const out = new Map<string, Task[]>()
+    if (tree) for (const x of tasks) if (x.project_id) out.set(x.project_id, [...(out.get(x.project_id) ?? []), x])
+    return out
+  }, [tasks, tree])
   const rowsOf = useMemo(() => {
     const cache = new Map<string, SourceRow[]>()
     const q = query.trim()
     return (id: string) => {
       let r = cache.get(id)
-      if (!r) cache.set(id, r = planSourceTasks({ kind: 'project', key: `project:${id}`, label: '' }, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow))
+      if (!r) cache.set(id, r = planSourceTasks({ kind: 'project', key: `project:${id}`, label: '' }, { projects, labels, views, tasks: byProject.get(id) ?? [], today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow))
       return r
     }
-  }, [projects, labels, views, tasks, today, ctx, goalId, query])
+  }, [projects, labels, views, byProject, today, ctx, goalId, query])
   const nothing = tree ? emptyTree(tree, projects, rowsOf) : shown.length === 0
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)

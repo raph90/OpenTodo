@@ -4,7 +4,8 @@
 // unfolded.
 import type { ReactNode } from 'react'
 import { createPersistedStore } from '../../lib/deviceStorage'
-import { compareByPosition } from '../../lib/ordering'
+import { buildProjectTree } from '../../lib/projects'
+import type { TreeNode } from '../../lib/tree'
 import type { Project } from '../../lib/types'
 import { Icon } from '../../ui'
 import type { SourceRow } from './GoalPlan'
@@ -24,54 +25,41 @@ export function PlanProjectTree({ rootId, projects, rowsOf, searching, renderRow
   renderRow: (row: SourceRow) => ReactNode
 }) {
   const folded = new Set(folds.use())
-  const kids = new Map<string, Project[]>()
-  for (const p of projects) if (p.parent_id && !p.deleted_at && !p.archived) kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p])
-  for (const list of kids.values()) list.sort(compareByPosition)
+  // The sidebar's hierarchy: it drops deleted and archived projects and breaks a cycle the same way.
+  const root = buildProjectTree(projects).nodes.get(rootId)
   // Whether a branch holds any row, so an empty one is left out while searching.
   const held = new Map<string, boolean>()
-  const holds = (id: string, seen = new Set<string>()): boolean => {
-    if (held.has(id)) return held.get(id)!
-    if (seen.has(id)) return false
-    seen.add(id)
-    const v = rowsOf(id).length > 0 || (kids.get(id) ?? []).some((c) => holds(c.id, seen))
-    held.set(id, v)
+  const holds = (n: TreeNode<Project>): boolean => {
+    let v = held.get(n.id)
+    if (v === undefined) held.set(n.id, v = rowsOf(n.id).length > 0 || n.children.some(holds))
     return v
   }
   const toggle = (id: string, open: boolean) => folds.set(open ? [...folded, id] : [...folded].filter((x) => x !== id))
-  const branch = (id: string, seen: Set<string>): ReactNode[] => {
-    if (seen.has(id)) return []
-    const inner = new Set(seen).add(id)
-    const out: ReactNode[] = rowsOf(id).map(renderRow)
-    for (const c of kids.get(id) ?? []) {
-      if (searching && !holds(c.id)) continue
+  const branch = (n: TreeNode<Project>): ReactNode[] => {
+    const out: ReactNode[] = rowsOf(n.id).map(renderRow)
+    for (const c of n.children) {
+      if (searching && !holds(c)) continue
       const open = searching || !folded.has(c.id)
       out.push(
         <li key={`project:${c.id}`} data-plan-subproject={c.id}>
           <button type="button" aria-expanded={open} onClick={() => toggle(c.id, open)} disabled={searching}
             className="flex min-h-8 w-full items-center gap-1 rounded-control px-1 text-start text-meta font-medium text-muted hover:bg-hover">
             <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" />
-            <span className="min-w-0 flex-1 truncate">{c.name}</span>
+            <span className="min-w-0 flex-1 truncate">{c.item.name}</span>
           </button>
-          {open && <ul className="ms-4 space-y-0.5" aria-label={c.name}>{branch(c.id, inner)}</ul>}
+          {open && <ul className="ms-4 space-y-0.5" aria-label={c.item.name}>{branch(c)}</ul>}
         </li>,
       )
     }
     return out
   }
-  const items = branch(rootId, new Set())
+  const items = root ? branch(root) : []
   return items.length ? <>{items}</> : null
 }
 
 /** True when the project tree lists nothing (the panel's empty state). */
 export const emptyTree = (rootId: string, projects: readonly Project[], rowsOf: (id: string) => SourceRow[]): boolean => {
-  const stack = [rootId]
-  const seen = new Set<string>()
-  while (stack.length) {
-    const id = stack.pop()!
-    if (seen.has(id)) continue
-    seen.add(id)
-    if (rowsOf(id).length) return false
-    for (const p of projects) if (p.parent_id === id && !p.deleted_at && !p.archived) stack.push(p.id)
-  }
-  return true
+  const none = (n: TreeNode<Project>): boolean => !rowsOf(n.id).length && n.children.every(none)
+  const root = buildProjectTree(projects).nodes.get(rootId)
+  return !root || none(root)
 }
