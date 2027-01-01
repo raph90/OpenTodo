@@ -235,3 +235,24 @@ func TestLinkActivitiesMovedCandidate(t *testing.T) {
 		}
 	}
 }
+
+// PR 217 review: a proportional link saves per, scales each log, and list_effects shows per.
+func TestLinkActivitiesPer(t *testing.T) {
+	f := linkFixture(t)
+	f.put("u1", "habit_tally", "p3", map[string]any{"series_id": "pie", "date": "2026-10-09", "device": "phone:log:p3", "count": 3, "created_at": 1})
+	id := ids.NameID("activity-activity", "pie:sugar")
+	f.mustCall(agent("u1"), "link_activities", map[string]any{"source_id": "pie", "target_id": "sugar", "amount": 2, "per": 4, "rest": "skip"})
+	var cfg map[string]any
+	_ = json.Unmarshal([]byte(f.effect("u1", id).String("activity_link")), &cfg)
+	if cfg["per"] != 4.0 {
+		t.Fatalf("per = %v", cfg["per"])
+	}
+	// s2 (1) + p1 (1 ÷ 4 × 2 = 0.5) + p3 (3 ÷ 4 × 2 = 1.5); p2 skipped.
+	if got := sugarTotal(t, f); got != 3 {
+		t.Fatalf("sugar = %v", got)
+	}
+	listed := f.mustCall(agent("u1"), "list_effects", map[string]any{"target_id": "sugar"})["effects"].([]map[string]any)
+	if len(listed) != 1 || listed[0]["per"] != 4.0 {
+		t.Fatalf("listed = %v", listed)
+	}
+}
