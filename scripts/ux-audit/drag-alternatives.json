@@ -184,6 +184,12 @@
    { "file": "web/src/app/goals/GoalPlan.tsx", "item": "move" },
    { "file": "web/src/app/goals/GoalPlan.tsx", "item": "remove" }
   ] },
+  { "id": "goal-plan-circle", "what": "An empty circle of a linked habit done n times a week or a month: drag it onto a day of its period to plan that day's check-in (goal-plan-linked-items).", "alternatives": [
+   { "file": "web/src/app/goals/planLinked.tsx", "contains": "onClick={() => setOpen(true)}" }
+  ] },
+  { "id": "goal-plan-sector", "what": "A linked task from a time sector on a goal's plan: drag it onto a day to give it that do date (goal-plan-linked-items).", "alternatives": [
+   { "file": "web/src/app/goals/planLinked.tsx", "item": "move" }
+  ] },
   { "id": "plan-tab-item", "what": "A planned item on the Plan tab: drag it to another day of the period to move it (goal-plan-tab).", "alternatives": [
    { "file": "web/src/app/goals/PlanTab.tsx", "item": "move" }
   ] },

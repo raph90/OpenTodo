@@ -293,3 +293,24 @@ export async function movePlanned(taskId: string, date: string, opts: { now?: nu
   return { id: taskId, entry: await commit([{ entity: 'task', entityId: taskId, patch: { due: dueOn(date, task.due) } }], label), label }
 }
 
+
+/**
+ * Put a linked task, or a task from a time sector, on a day (goal-plan-linked-items D5, D7):
+ * its due date changes and nothing else, so its sector stays and it joins no plan.
+ */
+export async function setTaskDay(taskId: string, date: string): Promise<PlanResult | null> {
+  const task = await db.tasks.get(taskId)
+  if (!task || task.deleted_at || task.due?.date === date) return null
+  const label = t('Moved {title}', { title: task.title })
+  return { id: taskId, entry: await commit([{ entity: 'task', entityId: taskId, patch: { due: dueOn(date, task.due) } }], label), label }
+}
+
+/**
+ * Set the day of a linked habit that has no record for it yet (goal-plan-linked-items D4), as
+ * Habits writes a day: the record is written then.
+ */
+export async function setLinkedDay(seriesId: string, date: string, choice: DayChoice, today = logicalToday()): Promise<{ entry: AssistantUndo | null; label: string } | null> {
+  const { setPastDay } = await import('./habitActions')
+  const r = await setPastDay(seriesId, date, choice, Date.now(), today)
+  return r ? { entry: r.entry ?? null, label: r.label ?? '' } : null
+}

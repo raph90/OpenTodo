@@ -134,6 +134,28 @@ describe('goals scoring & actions', () => {
     expect(clamps).toEqual([{ entity: 'goal', entityId: 'c', patch: { start_date: '2026-02-01', target_date: '2026-05-01' } }])
   })
 
+  // goal-plan-linked-items: a linked project counts its sub-projects' tasks, at every depth.
+  it('counts the tasks of a linked project\'s sub-projects', () => {
+    const goal = mkGoal({ id: 'g', start_date: '2026-01-01', target_date: '2026-06-30' })
+    const projects = [
+      { id: 'w', name: 'Wedding', deleted_at: null },
+      { id: 'v', name: 'Venue', parent_id: 'w', deleted_at: null },
+      { id: 'f', name: 'Flowers', parent_id: 'v', deleted_at: null },
+      { id: 'x', name: 'Old', parent_id: 'w', deleted_at: 5 },
+      { id: 'o', name: 'Other', deleted_at: null },
+    ] as Project[]
+    const links: GoalLink[] = [{ id: 'l', goal_id: 'g', target_kind: 'project', target_id: 'w', weight: 1, position: 0, created_at: 1, deleted_at: null, _clock: {} }]
+    const tasks = [
+      mkTask({ id: 'a', project_id: 'w', completed_at: 100 }),
+      mkTask({ id: 'b', project_id: 'v', completed_at: null }),
+      mkTask({ id: 'c', project_id: 'f', completed_at: 100 }),
+      mkTask({ id: 'd', project_id: 'x', completed_at: null }),
+      mkTask({ id: 'e', project_id: 'o', completed_at: null }),
+    ]
+    const ev = evaluateGoal(goal, { goals: [goal], links, entries: [], tasks, projects, labels: [] }, 'whole', '2026-04-01')
+    expect(ev.items[0].detail).toBe('2/3')
+  })
+
   it('gives a reparented goal weight one without a link to the new parent', () => {
     const parent = mkGoal({ id: 'p' })
     const done = mkGoal({ id: 'a', parent_id: 'p', counts_towards_parent: true, done_at: 100, weight: 3 })

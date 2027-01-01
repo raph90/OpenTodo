@@ -53,11 +53,15 @@ For a goal configured with a manual metric (`total`, `latest`, or `running_avera
 - **THEN** the goal's progress recomputes from the corrected entries
 
 ### Requirement: Derived progress calculation
-Each linked item SHALL score 0–100% locally on the device: habits by share of completed periods kept (no carry-over, current period excluded); projects and labels by `completed / (completed + open)`; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and sub-goals by child progress when `counts_towards_parent` is on. Goal progress SHALL be the weighted average capped at 100%, or 0%/100% by `done_at` when unlinked.
+Each linked item SHALL score 0–100% locally on the device: habits by share of completed periods kept (no carry-over, current period excluded); projects by `completed / (completed + open)` over the tasks of the project and of each of its live sub-projects, at every depth; labels by `completed / (completed + open)`; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and sub-goals by child progress when `counts_towards_parent` is on. Goal progress SHALL be the weighted average capped at 100%, or 0%/100% by `done_at` when unlinked.
 
 #### Scenario: Habit progress does not reward bunching
 - **WHEN** a "3 times a week" habit has 3 check-ins in week 1 and 1 check-in in week 2
 - **THEN** its score over those two completed weeks is 50%, not 66%
+
+#### Scenario: A project with sub-projects
+- **WHEN** the goal is linked to Wedding, which holds 10 tasks (8 done) and whose sub-projects hold 190 more (40 done)
+- **THEN** the project scores 48 of 200, 24%
 
 ### Requirement: Pace, progress chart and period switcher
 A goal SHALL display its progress, dates, on-pace status (progress compared with elapsed time), a progress-over-time chart against the on-pace line, an item breakdown with scores and weights, and a period switcher (`week`, `month`, `quarter`, `year`, `whole goal`) that scopes every linked item locally and offline. Each period is the calendar week (from the week start setting), month, quarter or year containing today, inside the goal's dates, and the chart's x axis spans that whole period. A goal with no target date SHALL show "Ongoing" in place of the target date.

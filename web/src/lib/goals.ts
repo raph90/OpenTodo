@@ -3,6 +3,7 @@
 import { addDaysISO, weekStartOf } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
+import { projectSubtree } from './projectSubtree'
 import { plainTask } from './recurring'
 import { goalRelationships } from './goalRelationships'
 import { dayStateOf } from './habitDay'
@@ -356,7 +357,10 @@ export function evaluateGoal(
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
       if (!proj) continue
-      const r = scoreTasksForGoal(ctx.tasks, (t) => t.project_id === proj.id)
+      // With its sub-projects, at every depth (goal-plan-linked-items).
+      const tree = projectSubtree(proj.id, ctx.projects)
+      tree.add(proj.id)
+      const r = scoreTasksForGoal(ctx.tasks, (t) => !!t.project_id && tree.has(t.project_id))
       items.push({ id: link.id, kind: 'project', label: proj.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
     } else if (link.target_kind === 'label') {
       const lbl = ctx.labels.find((l) => l.id === link.target_id && !l.deleted_at)
