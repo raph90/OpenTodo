@@ -154,7 +154,7 @@ export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanC
  * where those circles, of its habit, cover its day (PR 202 review).
  */
 /** A circle's identity across goals: its lineage's root, not the piece a goal's window starts in (PR 203 review). */
-export const circleKey = (c: PlanCircle) => `${c.lineage[0]?.id ?? c.series.id}|${c.from}|${c.index}`
+export const circleKey = (c: PlanCircle) => `${c.lineage[0]?.id ?? c.series.id}|${c.period}|${c.from}|${c.index}`
 
 function coveredBy(circles: readonly PlanCircle[]): (task: Task, day: string | null) => boolean {
   if (!circles.length) return () => false

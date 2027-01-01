@@ -226,4 +226,13 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     const view = planPeriod({ from: '2027-01-04', to: '2027-01-10' }, ['g', 'h'], [], ctx, { byGoal: new Map([['g', a], ['h', b]]), weekStartOf: monday })
     expect([view.pending, view.total]).toEqual([2, 2])
   })
+
+  it('keeps a week\'s and a month\'s circles apart when a split changes the period on a shared day', () => {
+    const swim = task('swim', { habit: true, habit_target: 1, habit_period: 'week', recurrence: 'every day until 2027-02-04', due: { date: '2027-01-04' } } as Partial<Task>)
+    const next = task('swim2', { habit: true, habit_target: 1, habit_period: 'month', recurrence: 'every day', due: { date: '2027-02-05' }, split_from: { series: 'swim', date: '2027-02-05' } } as Partial<Task>)
+    const l = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim, next], window: { from: '2027-02-01', to: '2027-02-28' } }), ctx)
+    const view = planPeriod({ from: '2027-02-01', to: '2027-02-28' }, ['g'], [], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
+    expect(l.circles.map((c) => [c.period, c.from])).toEqual(expect.arrayContaining([['week', '2027-02-01'], ['month', '2027-02-01']]))
+    expect(view.total).toBe(l.circles.length)
+  })
 })
