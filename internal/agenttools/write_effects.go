@@ -176,6 +176,9 @@ func effectRow(e opsync.Entity, name func(kind, id string) string) map[string]an
 	if sk == "measure" {
 		row["threshold"] = e.Number("threshold")
 	}
+	if cfg, ok := habits.ParseActivityLink(e.String("activity_link")); ok && sk == "activity" && tk == "activity" && cfg.Per != nil {
+		row["per"] = *cfg.Per
+	}
 	if !opsync.IsNull(e["cap"]) && e["cap"] != nil {
 		row["cap"] = e.Number("cap")
 	}
@@ -479,6 +482,9 @@ func (r *Registry) planUpdateEffect(ctx context.Context, c Caller, a args, _ Cha
 	sk, tk := cur.String("source_kind"), cur.String("target_kind")
 	if sk == "stat" {
 		return Plan{}, argErr("id: a stat's member changes with update_stat")
+	}
+	if sk == "activity" && tk == "activity" {
+		return Plan{}, argErr("id: an activity link changes with link_activities")
 	}
 	target, err := r.effectEnds(ctx, c, d, sk, cur.String("source_id"), tk, cur.String("target_id"), false)
 	if err != nil {

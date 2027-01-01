@@ -40,6 +40,7 @@ var notAStep = map[string]string{
 	"add_effect":             "as create_stat",
 	"update_effect":          "as create_stat",
 	"remove_effects":         "as create_stat",
+	"link_activities":        "as create_stat",
 	"update_measure":         "as create_stat",
 	"trash_measure":          "as create_stat",
 	"trash_activity":         "as create_stat",
