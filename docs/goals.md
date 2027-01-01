@@ -16,7 +16,7 @@ Choose **Progress** when creating a goal. To **Reach a target**, choose a [measu
 
 To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.
 
-For **Linked items**, open **Breakdown** and choose **Link…**. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed, its sub-projects' tasks included. Choose **Breakdown** to fold the linked items away; the page remembers it.
+For **Linked items**, open **Breakdown** and choose **Link…**. Choose an item's name to open it: a sub-goal, habit, project, label or task, or the measure, stat, habit or activities the goal's number reads. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed, its sub-projects' tasks included. Choose **Breakdown** to fold the linked items away; the page remembers it.
 
 Select **Choose icon** beside the title when you create or edit a goal. To replace or remove it, select the icon and choose another one or **No icon**. Save the goal to keep your choice.
 
