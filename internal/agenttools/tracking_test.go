@@ -187,3 +187,12 @@ func TestLogActivityChosenID(t *testing.T) {
 		t.Fatalf("bad id: %v", err)
 	}
 }
+
+// PR 209 review: correcting and removing a log read its revision and write the next one, so they plan under the tally lock.
+func TestActivityLogEditsHoldTheTallyLock(t *testing.T) {
+	for _, name := range []string{"update_activity_log", "remove_activity_log", "log_activity"} {
+		if !tallyTools[name] {
+			t.Errorf("%s does not hold the tally lock", name)
+		}
+	}
+}
