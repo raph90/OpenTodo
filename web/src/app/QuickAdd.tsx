@@ -8,7 +8,7 @@ import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { dayPartsOn } from '../lib/dayParts'
 import { timeSectorsOn } from '../lib/sectorNames'
 import { energyLevelsOn, ownEnergy } from '../lib/energy'
-import { activityRefs, useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
+import { activityRefs, useActivityRefs, useLiveSections, useMembershipMap, useUserPrefsRow } from '../lib/localData'
 import { createLabel, LabelExistsError } from '../lib/labels'
 import {
   chipAtCaret, type Chip, dismissChip, type ActivityRef, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
@@ -33,7 +33,7 @@ import { usePasteOffer } from './quickadd/PasteOffer'
 import { addOpenKey, NotesLine, useNotesField } from './quickadd/NotesLine'
 import { VoiceButton, VoiceNotice } from './quickadd/VoiceParts'
 import type { NextChoice } from '../lib/method/rules'
-import type { Due } from '../lib/types'
+import type { Due, Section } from '../lib/types'
 import { usePastedFiles } from './quickadd/PendingFiles'
 import { useInitialQuickAddDraft, useSyncQuickAddDraft } from './quickadd/draft'
 
@@ -163,6 +163,8 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
   const signedIn = !!useMe()
   // An `&name` no member answers to may name someone in People (people-in-quick-add D1).
   const persons = usePersonRefs()
+  // A `/name` names a section of the target project (quick-add-section).
+  const sections = useLiveSections()
   return useCallback(() => {
     if (!settings.enabled) return null
     const langs = preferredLanguages()
@@ -182,6 +184,7 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
       // `&name` assigns a member of the line's project, else of the field's (quick-add-assignee).
       projectId,
       members,
+      sections,
       // An `&name` no member answers to may name an activity (fork: plan-activities).
       activities,
       persons,
@@ -190,7 +193,7 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
       // "Keep dates in the title" (#3432): the due date's words stay in the title.
       ...(settings.keepDates ? { keepDates: true } : {}),
     }
-  }, [settings, projects, labels, dtPrefs, resolved, dayParts, energy, energyOwn, sectors, signedIn, projectId, members, persons, day, activities])
+  }, [settings, projects, labels, dtPrefs, resolved, dayParts, energy, energyOwn, sectors, signedIn, projectId, members, sections, persons, day, activities])
 }
 
 /**
@@ -205,6 +208,13 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
  * (chips under the field), `palette` (the command bar's field rows and footer) and
  * `sheet` (the phone's neutral chips and tool row).
  */
+/** The live sections of the line's target project, suggested after `/` (quick-add-section). */
+function useTargetSections(target: string | null): Section[] {
+  const all = useLiveSections()
+  return useMemo(() => (target ? all.filter((s) => s.project_id === target) : NO_SECTIONS), [all, target])
+}
+const NO_SECTIONS: Section[] = []
+
 export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   placeholder: string
   projects?: readonly QuickAddProject[]
@@ -303,7 +313,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   const persons = usePersonRefs() // then the user's people (people-in-quick-add D3)
   const target = parsed?.projectId ?? projectId, people = useMemo(() => members.filter((m) => m.projectId === target), [members, target]) // `&` suggests the line's project's members, else the field's (quick-add-assignee D5)
   const templates = useTemplateQuery(value, change)
-  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, persons, quiet: activitySpans(chips), enabled: settings.enabled && !templates.active, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
+  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, persons, sections: useTargetSections(target), quiet: activitySpans(chips), enabled: settings.enabled && !templates.active, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
     choices: choices && { items: choices.items, onPick: (choice) => { change(''); setDismissed([]); choices.onPick(choice) } } })
   // Unmatched #tokens are explained once the caret has left them (natural-language-capture "Unmatched tokens are explained").
   const misses = (parsed?.unmatched ?? []).filter((m) => !suggest.open || caretOutside(inputRef.current, m.span))
@@ -336,7 +346,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
       return
     }
     const next = token.start(r.kind)
-    if (r.kind === 'project' || r.kind === 'label' || r.kind === 'energy' || r.kind === 'priority' || r.kind === 'assignee') suggest.openAt(next.caret, from)
+    if (r.kind === 'project' || r.kind === 'label' || r.kind === 'energy' || r.kind === 'priority' || r.kind === 'assignee' || r.kind === 'section') suggest.openAt(next.caret, from)
     else caretTo(next.caret)
   }
 
