@@ -7,6 +7,7 @@ import { deleteActivity } from '../../../lib/activityActions'
 import { linkedSource } from '../../../lib/linkedActivities'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { useFeature } from '../../../lib/features'
+import { useCheckInSeries } from '../../../lib/liveData'
 import { TimeTab } from '../../task-detail/TimeTab'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
@@ -40,6 +41,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState<LogMode | null>(null)
   const activity: Task | undefined = model.activities.find((a) => a.id === id)
+  const checkInSeries = useCheckInSeries(model.tallies.flatMap((r) => r.series_id === id && r.checkin_id ? [r.checkin_id] : []))
   const back = { label: t('Activities'), onClick: () => navigate({ view: 'habits', tab: 'activities' }) }
   if (!activity) {
     return (
@@ -66,8 +68,9 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   // A log inside a habit's check-in names the habit (checkin-activities).
   const habitOf = (row: HabitTally) => {
     if (!row.checkin_id) return null
-    const record = model.tasks.find((x) => x.id === row.checkin_id)
-    const series = record?.series_id ? model.tasks.find((x) => x.id === record.series_id) : undefined
+    // The record may be taken back; the habit it names must still be visible.
+    const seriesId = checkInSeries.get(row.checkin_id)
+    const series = seriesId ? model.tasks.find((x) => x.id === seriesId) : undefined
     return series?.title || null
   }
   const fromHabit = (row: HabitTally) => {

@@ -249,7 +249,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 			o.Untrusted = &DayText{Note: n}
 		}
 		if len(opts.Tallies) > 0 {
-			o.Activities = CheckInActivities(KeptRecord(id, row, tasks, d.Date), opts.Tallies, tasks, text)
+			o.Activities = CheckInActivities(DayRecords(id, row, tasks, d.Date), opts.Tallies, tasks, text)
 		}
 		out = append(out, o)
 	}

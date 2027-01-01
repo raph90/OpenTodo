@@ -44,3 +44,22 @@ func TestLogActivityInsideACheckIn(t *testing.T) {
 		t.Fatalf("skipped day = %v", err)
 	}
 }
+
+// PR 218 review: an ended habit's last check-in still takes activities, and a day
+// whose check-in became skipped still lists the ones it holds.
+func TestCheckInActivitiesOfEndedAndChangedDays(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "salad", "Salad bar", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.task("u1", "fish", "Fish", map[string]any{"habit": true, "habit_activity": true, "habit_unit": "g", "habit_step": 100, "position": 4})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "salad", "date": "2026-10-12", "state": "done"})
+	f.put("u1", "task", "salad", map[string]any{"completed_at": 5})
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "fish", "amount": 150, "habit": "salad"}); err != nil {
+		t.Fatalf("ended habit's check-in: %v", err)
+	}
+	f.put("u1", "task", "salad", map[string]any{"completed_at": nil})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "salad", "date": "2026-10-12", "state": "failed"})
+	days := f.mustCall(agent("u1"), "get_habit", map[string]any{"id": "salad"})["days"].([]habits.DayOut)
+	if len(days) == 0 || days[0].Date != "2026-10-12" || days[0].State != habits.Failed || len(days[0].Activities) != 1 || days[0].Activities[0].ID != "fish" {
+		t.Fatalf("skipped day = %+v", days)
+	}
+}

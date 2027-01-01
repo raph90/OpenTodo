@@ -35,8 +35,8 @@ async function isTodayOf(seriesId: string, date: string): Promise<boolean> {
  * The Undo toast of a check-in taken back, cleared, skipped or failed: when the check-in held
  * activities (checkin-activities), they stay, and the toast offers to remove them too.
  */
-async function undoKeepingActivities(label: string, undoId: string, tied: { recordId: string; n: number } | null): Promise<void> {
-  if (!tied) return showUndoToast(label, undoId)
+export async function undoKeepingActivities(label: string, undoId: string | null, tied: { recordId: string; n: number } | null): Promise<void> {
+  if (!tied || !undoId) return showUndoToast(label, undoId)
   const { t } = await import('../../lib/i18n')
   showBulkToast(label, undoId, { ttl: ACTION_TOAST_MS * 2, action: { label: t('{n, plural, one {Remove its activity} other {Remove its # activities}}', { n: tied.n }), run: () => {
     void import('../../lib/checkInActivities').then(({ removeCheckInActivities }) => removeCheckInActivities(tied.recordId)).then((x) => {

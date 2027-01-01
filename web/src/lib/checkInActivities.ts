@@ -33,6 +33,12 @@ export function removeCheckInActivities(recordId: string, now = Date.now()) {
   })
 }
 
+/** The check-in `recordId` with how many logs it holds, read before it changes; null when it holds none. */
+export async function recordWithActivities(recordId: string): Promise<{ recordId: string; n: number } | null> {
+  const n = await countCheckInActivities(recordId)
+  return n ? { recordId, n } : null
+}
+
 /**
  * The record id of `seriesId`'s check-in on `date` (today's check-in day when absent), read before
  * it is taken back or cleared, with how many logs it holds; null when it holds none.

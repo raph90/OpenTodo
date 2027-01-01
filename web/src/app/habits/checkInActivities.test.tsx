@@ -126,6 +126,12 @@ describe('activities inside a check-in', () => {
     const toast = bulkToast()!
     expect(toast.label).toBe('Check-in taken back')
     expect(toast.action?.label).toBe('Remove its activity')
+    // History still names the habit once the check-in record is gone (PR 218 review).
+    function Page() { return <ActivityPage id={fish} model={useActivitiesModel(today)} /> }
+    const page = await render(<Page />)
+    await waitFor(() => !!q('[data-entry-from-habit]'), 'the habit in History')
+    expect(q('[data-entry-from-habit]')!.textContent).toContain('from Salad bar')
+    await page.unmount()
     toast.action!.run()
     await waitFor(async () => (await live(record)).length === 0, 'removed')
   })

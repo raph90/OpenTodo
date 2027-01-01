@@ -448,9 +448,13 @@ func (d *activityData) checkinOf(habitID, date string) (string, error) {
 	if habitID == "" {
 		return "", nil
 	}
-	row, err := d.snap.habitOf(habitID)
-	if err != nil {
-		return "", err
+	// An ended habit still holds its last check-ins (PR 218 review); KeptRecord asks for one that day.
+	row := d.snap.task(habitID)
+	if row == nil || !d.snap.visible(row, true) {
+		return "", notFound("task", []string{habitID})
+	}
+	if _, ok := habits.Rule(row); !ok || habits.IsActivity(row) {
+		return "", toolErr("not_a_habit", "habit: the task is not a habit; nothing was changed")
 	}
 	checkin := habits.KeptRecord(habitID, row, d.snap.tasks, date)
 	if checkin == "" {

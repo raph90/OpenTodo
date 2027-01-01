@@ -22,6 +22,22 @@ func KeptRecord(id string, row opsync.Entity, tasks []opsync.Entity, date string
 	return ""
 }
 
+// DayRecords is every check-in record id habit id can have on date across its
+// lineage, whatever the check-in's state and whether it was taken back: a log
+// keeps its checkin_id when its check-in is skipped, failed or cleared.
+func DayRecords(id string, row opsync.Entity, tasks []opsync.Entity, date string) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range opsync.HabitLineage(id, row, tasks) {
+		out[opsync.OccurrenceID(p.ID, date)] = true
+		for _, t := range tasks {
+			if opsync.IsRecordOf(p.ID, t) && opsync.RecordDate(t) == date {
+				out[t.String("id")] = true
+			}
+		}
+	}
+	return out
+}
+
 // DayActivity is one activity log inside a day's check-in.
 type DayActivity struct {
 	ID        string        `json:"id"`
@@ -37,9 +53,9 @@ type ActivityText struct {
 	Note  string `json:"note,omitempty"`
 }
 
-// CheckInActivities is the live logs inside the check-in record recordID, oldest first.
-func CheckInActivities(recordID string, tallies, tasks []opsync.Entity, text TextOf) []DayActivity {
-	if recordID == "" {
+// CheckInActivities is the live logs inside the check-in records records, oldest first.
+func CheckInActivities(records map[string]bool, tallies, tasks []opsync.Entity, text TextOf) []DayActivity {
+	if len(records) == 0 {
 		return nil
 	}
 	if text == nil {
@@ -47,7 +63,7 @@ func CheckInActivities(recordID string, tallies, tasks []opsync.Entity, text Tex
 	}
 	var rows []opsync.Entity
 	for _, x := range tallies {
-		if !x.Deleted() && x.String("checkin_id") == recordID && x.String("date") != "" && x.Number("count") > 0 {
+		if c := x.String("checkin_id"); c != "" && !x.Deleted() && records[c] && x.String("date") != "" && x.Number("count") > 0 {
 			rows = append(rows, x)
 		}
 	}
