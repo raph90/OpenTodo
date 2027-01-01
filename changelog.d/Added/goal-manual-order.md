@@ -1,1 +1,1 @@
-Goals can be put in your own order on the Goals screen (drag a goal's grip, or Alt+Up and Alt+Down) or sorted by target date from the page's menu. The sidebar no longer lists goals, and the Habits screen shows Any time habits first.
+Goals can be put in your own order on the Goals screen (drag a goal's handle, click it for Move up and Move down, or Alt+Up and Alt+Down) or sorted by target date from the page's menu. The sidebar no longer lists goals, and the Habits screen shows Any time habits first.

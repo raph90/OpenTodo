@@ -1,6 +1,7 @@
 // The Goals screen's list of open goals, sub-goals nested under their parents (fork:
 // goals-sidebar-tree), in the manual order or by date (goal-manual-order). In the manual
-// order a row's grip drags it among its siblings, and Alt+Up and Alt+Down move it.
+// order a row's handle drags it among its siblings, a click on it offers Move up and Move
+// down, and Alt+Up and Alt+Down move it.
 import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, useMemo, useState } from 'react'
 import { inlineKey } from '../../lib/direction'
 import { beginDrag } from '../../lib/dnd'
@@ -9,7 +10,7 @@ import { buildGoalTree, compareGoalDates, toggleCollapsedGoal, useCollapsedGoals
 import { t } from '../../lib/i18n'
 import { compareByPosition } from '../../lib/ordering'
 import type { Goal, GoalLink } from '../../lib/types'
-import { Button, Icon, Tooltip } from '../../ui'
+import { Button, Icon, MoveHandle } from '../../ui'
 import { act } from '../actionError'
 import { MAX_INDENT } from '../TaskRow'
 
@@ -35,22 +36,25 @@ export function GoalTreeList({ goals, links, renderGoal, byDate = false }: {
   const places = new Map<string, { id: string; parent: string; siblings: string[] }>()
   const startDrag = (e: ReactPointerEvent, g: Goal, parent: string, siblings: string[]) => {
     let current: Drop = null
+    // The sibling row under the pointer and which half of it: hover and release read the same.
+    const resolve = (target: string | null, y: number): Drop => {
+      const key = target?.startsWith(DROP) ? target.slice(DROP.length) : null
+      const place = key ? places.get(key) : null
+      const el = key ? document.querySelector(`[data-drop-target="${CSS.escape(DROP + key)}"]`) : null
+      if (!key || !place || !el || place.parent !== parent || place.id === g.id) return null
+      const r = el.getBoundingClientRect()
+      return { key, zone: y - r.top < r.height / 2 ? 'before' : 'after' }
+    }
     beginDrag(e.nativeEvent, {
       label: g.title,
       onMove: (target, _x, y) => {
-        const key = target?.startsWith(DROP) ? target.slice(DROP.length) : null
-        const place = key ? places.get(key) : null
-        const el = key ? document.querySelector(`[data-drop-target="${CSS.escape(DROP + key)}"]`) : null
-        let next: Drop = null
-        if (key && place && el && place.parent === parent && place.id !== g.id) {
-          const r = el.getBoundingClientRect()
-          next = { key, zone: y - r.top < r.height / 2 ? 'before' : 'after' }
-        }
+        const next = resolve(target, y)
         if (next?.key !== current?.key || next?.zone !== current?.zone) { current = next; setDrop(next) }
       },
-      onDrop: () => {
-        const place = current && places.get(current.key)
-        if (place) act(moveGoalTo(g.id, siblings, current!.zone === 'before' ? { before: place.id } : { after: place.id }))
+      onDrop: (target, _x, y) => {
+        const at = resolve(target, y)
+        const place = at && places.get(at.key)
+        if (at && place) act(moveGoalTo(g.id, siblings, at.zone === 'before' ? { before: place.id } : { after: place.id }))
       },
       onEnd: () => { current = null; setDrop(null) },
     })
@@ -95,7 +99,7 @@ export function GoalTreeList({ goals, links, renderGoal, byDate = false }: {
       // Navigate within this occurrence, not the first matching goal in the document.
       const li = e.currentTarget.parentElement!
       const target = left ? li.parentElement?.closest('li[data-goal-row]') : li.querySelector('li[data-goal-row]')
-      target?.querySelector<HTMLButtonElement>(':scope > div > button:not([data-fold-goal])')?.focus()
+      target?.querySelector<HTMLButtonElement>(':scope > div > button:not([data-fold-goal]):not([data-move-handle])')?.focus()
     }
     const key = `${path}/${encodeURIComponent(g.id)}`
     places.set(key, { id: g.id, parent: path, siblings })
@@ -105,12 +109,9 @@ export function GoalTreeList({ goals, links, renderGoal, byDate = false }: {
         <div className="group relative flex items-stretch rounded-control hover:bg-hover" onKeyDown={onKeyDown} data-drop-target={byDate ? undefined : DROP + key}>
           {mark && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-control bg-accent ${mark === 'before' ? '-top-px' : '-bottom-px'}`} />}
           {!byDate && (
-            <Tooltip label={t('Move {name}', { name: g.title })} shortcut="Alt+Up / Alt+Down">
-              <span data-drag-id="goal" data-goal-grip={g.id} aria-hidden="true" className="hover-reveal flex w-4 shrink-0 cursor-grab touch-none items-center justify-center text-faint pointer-coarse:hidden"
-                onPointerDown={(e) => { if (e.button === 0) startDrag(e, g, path, siblings) }}>
-                <Icon name="grip-vertical" size="xs" />
-              </span>
-            </Tooltip>
+            <MoveHandle label={t('Move {name}', { name: g.title })} first={siblings[0] === g.id} last={siblings[siblings.length - 1] === g.id}
+              onMove={(by) => act(stepGoal(g.id, siblings, by))} onPointerDown={(e) => { if (e.button === 0) startDrag(e, g, path, siblings) }}
+              className="hover-reveal self-center text-faint" data-drag-id="goal" data-goal-grip={g.id} />
           )}
           {has
             ? (

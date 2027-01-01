@@ -115,10 +115,10 @@ The Goals screen SHALL list each open sub-goal under its open parent goal, inden
 - **THEN** the sidebar shows the Stats, Goals and Measures links and no list of goals
 
 ### Requirement: Goal order
-The Goals screen SHALL list goals and each goal's sub-goals in the manual order, or by date when **Sort by date** is checked in the page's menu: soonest target date first, then soonest start date, goals without dates last, then the manual order. The choice SHALL be stored on the device only. In the manual order each row SHALL carry a grip that drags it before or after one of its siblings, and Alt+Up and Alt+Down SHALL move it one place among its siblings; each move SHALL write the goals' positions as operations, and a goal under several parents SHALL keep one position. By date there SHALL be no grip and no move.
+The Goals screen SHALL list goals and each goal's sub-goals in the manual order, or by date when **Sort by date** is checked in the page's menu: soonest target date first, then soonest start date, goals without dates last, then the manual order. The choice SHALL be stored on the device only. In the manual order each row SHALL carry a handle that drags it before or after one of its siblings, where it is released; a click on the handle SHALL offer Move up and Move down, and Alt+Up and Alt+Down SHALL move it one place among its siblings; each move SHALL write the goals' positions as operations, and a goal under several parents SHALL keep one position. By date there SHALL be no grip and no move.
 
 #### Scenario: Moving a goal by hand
-- **WHEN** the user drags "Open" above "Soon", or focuses "Late" and presses Alt+Down
+- **WHEN** the user drags "Open" above "Soon", chooses Move down from "Late"'s handle, or focuses "Late" and presses Alt+Down
 - **THEN** the goal moves there among its siblings, on every device
 
 #### Scenario: By date
