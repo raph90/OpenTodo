@@ -3,7 +3,7 @@
 // the dismissed spans. No network, no clock reads, no randomness.
 import type { Due, Priority } from '../types'
 import { addDaysISO } from '../dateParts'
-import { foldName, matchActivityRef, matchDuration, matchEnergy, matchLabel, matchMember, matchPerson, matchPriority, matchProject, matchSpent, memberQuery, projectMiss, type ActivityRef, type MemberRef, type PersonRef, type ProjectRef } from './attributes'
+import { foldName, matchActivityRef, matchDuration, matchEnergy, matchLabel, matchMember, matchPerson, matchPriority, matchProject, matchSection, matchSpent, memberQuery, projectMiss, sectionQuery, type ActivityRef, type MemberRef, type PersonRef, type ProjectRef, type SectionRef } from './attributes'
 import { compatibleRule, firstOccurrence } from '../recurrence'
 import { matchByTimeAt, matchDateAt, matchDeadlineAt, matchStartAt, matchTimeAt, ordinalOutOfRangeAt, partWordAt, sectorPhraseAt, wordsAt, type DateContext, type DateMatch, type TimeMatch } from './dates'
 import { resolvePhrase, type SectorWord } from '../sectors'
@@ -14,7 +14,7 @@ import { stripSpans, tokenize, type Span, type Token } from './tokenize'
 import { activeLanguages, vocabulariesFor, type DayMonthOrder } from './vocab'
 import { segmenterFor } from './segment'
 
-export type AttributeKind = 'due' | 'deadline' | 'start' | 'someday' | 'sector' | 'evening' | 'daypart' | 'project' | 'label' | 'priority' | 'estimate' | 'spent' | 'recurrence' | 'reminder' | 'energy' | 'link' | 'assignee' | 'activity' | 'person'
+export type AttributeKind = 'due' | 'deadline' | 'start' | 'someday' | 'sector' | 'evening' | 'daypart' | 'project' | 'label' | 'priority' | 'estimate' | 'spent' | 'recurrence' | 'reminder' | 'energy' | 'link' | 'assignee' | 'activity' | 'person' | 'section'
 
 /** One recognised attribute; drives a preview chip. `spans` are removed from the title. */
 export interface Chip {
@@ -23,7 +23,7 @@ export interface Chip {
   key: string
   spans: Span[]
   /** Resolved value: Due, deadline date, project id, label name, priority, minutes, true (evening), the part (daypart), the canonical rule, a reminder, the energy, the URL (link), the member (assignee), the person or the activity. */
-  value: Due | string | number | boolean | ReminderPhrase | MemberRef | ActivityRef | PersonRef
+  value: Due | string | number | boolean | ReminderPhrase | MemberRef | ActivityRef | PersonRef | SectionRef
 }
 
 export interface ParseContext {
@@ -63,6 +63,8 @@ export interface ParseContext {
   links?: boolean
   /** The project the field adds to when the line names none (the list's project): an `&name` resolves among its members then (quick-add-assignee D2). */
   projectId?: string | null
+  /** The sections of the projects the field offers: a `/name` names one of the target project's (quick-add-section). */
+  sections?: readonly SectionRef[]
   /** The people the field may assign, per project, only for the projects it offers (quick-add-assignee D2). */
   members?: readonly MemberRef[]
   /** The activities an `&name` no member answers to may schedule (fork: plan-activities). */
@@ -112,6 +114,8 @@ export interface ParseResult {
   activityId: string | null
   /** The person of People an `&name` named, the new task linked to them (people-in-quick-add), or null. */
   personId: string | null
+  /** The section a `/name` named in the line's target project (quick-add-section), or null. */
+  sectionId: string | null
   /** One chip per attribute in line order (one per label and per reminder). */
   chips: Chip[]
   /** `#tokens` that name no project, or several, in line order; they stay in the title. */
@@ -119,7 +123,7 @@ export interface ParseResult {
 }
 
 /** A `#token` that resolved to no project (smart-title-tokens D4), or an `&name` to no member of a shared target (`of: 'member'`, quick-add-assignee D4). */
-export type Unmatched = ({ span: Span; reason: 'none' } | { span: Span; reason: 'ambiguous'; count: number }) & { of?: 'member' | 'person' }
+export type Unmatched = ({ span: Span; reason: 'none' } | { span: Span; reason: 'ambiguous'; count: number }) & { of?: 'member' | 'person' | 'section' }
 
 /** The line's tokens; Chinese is written without spaces, so its segmenter splits the words it knows (#3288). */
 function lineTokens(line: string, ctx: ParseContext): { tokens: Token[]; quoteSpans: Span[]; segmented: boolean } {
@@ -247,6 +251,19 @@ function resolveAssignee(people: readonly { q: string; span: Span }[], target: s
   }
   unmatched.sort((a, b) => a.span.start - b.span.start)
   return { assignee, activity, person }
+}
+
+/** The first `/name` that names a section of the target project (quick-add-section); one naming none or several stays text and is explained. */
+function resolveSection(slashes: readonly { q: string; span: Span }[], target: string | null | undefined, sections: readonly SectionRef[] | undefined, unmatched: Unmatched[]) {
+  let found: { ref: SectionRef; span: Span } | null = null
+  for (const s of slashes) {
+    const m = matchSection(s.q, target, sections)
+    if (!m) continue
+    if ('section' in m) { found ??= { ref: m.section, span: s.span }; continue }
+    unmatched.push({ span: s.span, ...m, of: 'section' })
+  }
+  unmatched.sort((a, b) => a.span.start - b.span.start)
+  return found
 }
 
 /** What a line recognised, for its chips: `someday` and `sector` only when they count. */
@@ -403,6 +420,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   const energies: { value: 'deep' | 'medium' | 'low' | 'minimal'; span: Span }[] = []
   const unmatched: Unmatched[] = []
   const people: { q: string; span: Span }[] = [] // `&name` tokens, resolved once the line's #project is known (quick-add-assignee D3)
+  const slashes: { q: string; span: Span }[] = [] // `/name` tokens, resolved the same way (quick-add-section)
   // A now word counts only as the last word of the title (quick-add-now): `titleEnd` is the last token left as text.
   let nowHit: { span: Span; from: number } | null = null, titleEnd = -1
   // Spoken "project Home" / "label urgent" (quick-add-spoken-tokens): read like a now word, only after the last title word.
@@ -430,6 +448,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
       }
       const q = memberQuery(tok.text)
       if (q !== null) { people.push({ q, span: one }); i++; continue }
+      const sq = sectionQuery(tok.text); if (sq !== null) { slashes.push({ q: sq, span: one }); i++; continue }
       const label = matchLabel(tok.text)
       if (label !== null) { labels.push({ value: label, span: one }); i++; continue }
       const energy = ctx.energy ? matchEnergy(tok.text, ctx.energyOwn) : null
@@ -575,6 +594,8 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   const chip = (kind: AttributeKind, spans: Span[], value: Chip['value']) => chips.push({ kind, key: `${kind}:${spans[0].start}`, spans, value })
   attributeChips(chip, { due, dueSpans: [date?.span, time?.span], recurrence, reminders, evening, dayPart, someday: parked ? someday : null, sector: sectored ? sector : null, deadline, start, project, labels, priority, energies, estimate, spent, assignee, person })
   if (activity) chip('activity', [activity.span], activity.ref)
+  const section = resolveSection(slashes, project?.id ?? ctx.projectId, ctx.sections, unmatched)
+  if (section) chip('section', [section.span], section.ref)
   const kept = keptLinks(line, chips.flatMap((c) => c.spans), quoteSpans, links)
   for (const l of kept) chip('link', [l.span], l.url)
   chips.sort((a, b) => a.spans[0].start - b.spans[0].start)
@@ -587,8 +608,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
     dueTimeOnly: !!due && !date && !!time && !time.date && !recurrence && deadline?.value !== ctx.today,
     deadline: deadline?.value ?? null,
     start: parked ? 'someday' : null,
-    startDate: start?.value.date ?? null,
-    startTime: start?.value.time ?? null,
+    startDate: start?.value.date ?? null, startTime: start?.value.time ?? null,
     sector: sectored && sector ? sector.value : null,
     evening: !!evening,
     dayPart: dayPart?.value ?? null,
@@ -601,11 +621,8 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
     recurrence: recurrence?.value ?? null,
     reminders: reminders.map((r) => r.value),
     links: kept.map((l) => l.url),
-    assigneeId: assignee?.member.id ?? null,
-    activityId: activity?.ref.id ?? null,
-    personId: person?.person.id ?? null,
-    chips,
-    unmatched,
+    assigneeId: assignee?.member.id ?? null, activityId: activity?.ref.id ?? null, personId: person?.person.id ?? null, sectionId: section?.ref.id ?? null,
+    chips, unmatched,
   }
 }
 

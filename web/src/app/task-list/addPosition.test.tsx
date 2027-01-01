@@ -113,6 +113,22 @@ describe('entry points follow the preference (2.2)', () => {
     await r.unmount()
   })
 
+  it('a `/section` typed in a section\'s add row files the task there (quick-add-section)', async () => {
+    const p = await createProject({ name: 'Work' })
+    const doing = await createSection(p, 'Doing')
+    const later = await createSection(p, 'Later')
+    const project = (await db.projects.get(p)) as Project
+    const r = await render(<SectionQuickAdd project={project} sectionId={doing} sectionName="Doing" projects={[project]} labels={[]} onClose={() => undefined} />)
+    const input = r.container.querySelector<HTMLTextAreaElement>('form textarea')!
+    await type(input, 'Plan the offsite /later')
+    // The chip shows once the project's sections have loaded.
+    await waitFor(() => !!r.container.querySelector('[data-chip="section"]'), 'the section chip')
+    await act(async () => { input.closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    await waitFor(async () => (await db.tasks.count()) === 1)
+    expect((await db.tasks.toArray())[0]).toMatchObject({ title: 'Plan the offsite', section_id: later })
+    await r.unmount()
+  })
+
   it('the command bar follows it too', async () => {
     await createTask({ title: 'Old' })
     await setAddPosition('top')

@@ -28,6 +28,8 @@ export async function parseContext(at: number = Date.now()): Promise<Omit<ParseC
     energy: energyLevelsOn(prefs), energyOwn: ownEnergy(),
     sectors: timeSectorsOn(prefs),
     keepDates: settings.keepDates,
+    // A `/name` names a section of the line's #project (quick-add-section).
+    sections: (await db.sections.toArray()).filter((x) => !x.deleted_at),
   }
 }
 

@@ -46,6 +46,9 @@ type Context struct {
 	// Members are the people the caller may assign in each project it lists,
 	// only the projects the field offers (quick-add-assignee D2).
 	Members []Member `json:"members,omitempty"`
+	// Sections are the sections of the projects the field offers: a `/name`
+	// names one of the target project's (quick-add-section).
+	Sections []Section `json:"sections,omitempty"`
 }
 
 // Due is a floating due date with an optional time.
@@ -88,6 +91,9 @@ type Result struct {
 	// AssigneeID is the member an `&name` token named in the line's target
 	// project (quick-add-assignee); "" when none.
 	AssigneeID string `json:"assigneeId,omitempty"`
+	// SectionID is the section a `/name` token named in the line's target
+	// project (quick-add-section).
+	SectionID string `json:"sectionId,omitempty"`
 }
 
 func spanOf(line string, tokens []token, from, to int) Span {
@@ -187,6 +193,7 @@ func (p *parser) marks(r Result) []Mark {
 		add("link", l.span, true)
 	}
 	add("assignee", p.assignee.span, p.assignee.set)
+	add("section", p.section.span, p.section.set)
 	sort.SliceStable(out, func(a, b int) bool { return out[a].Span.Start < out[b].Span.Start })
 	return out
 }
@@ -247,6 +254,10 @@ type parser struct {
 	// first that names a member of the target project (quick-add-assignee D3).
 	people   []found
 	assignee found
+	// slashes are the `/name` tokens, folded, in line order; section is the
+	// first that names a section of the target project (quick-add-section).
+	slashes []found
+	section found
 	// nowWord is the first now word and nowFrom its token; titleEnd is the
 	// last token left as text, so a now word counts only as the last title
 	// word (quick-add-now).
@@ -306,6 +317,10 @@ func (p *parser) attribute(i int) (int, bool) {
 	}
 	if q := memberQuery(t.text); q != "" {
 		p.people = append(p.people, found{q, one, true})
+		return i + 1, true
+	}
+	if q := sectionQuery(t.text); q != "" {
+		p.slashes = append(p.slashes, found{q, one, true})
 		return i + 1, true
 	}
 	if l, ok := matchLabel(t.text); ok {
@@ -603,6 +618,8 @@ func (p *parser) result(quotes []Span) Result {
 	add(p.estimate.span, p.estimate.value > 0)
 	p.resolveAssignee()
 	add(p.assignee.span, p.assignee.set)
+	p.resolveSection()
+	add(p.section.span, p.section.set)
 	due := p.due()
 	rule := p.rec.value
 	if due != nil && rule != "" {
@@ -611,7 +628,7 @@ func (p *parser) result(quotes []Span) Result {
 	}
 	out := Result{Due: due, Deadline: p.deadline.value, StartDate: p.start.value, StartTime: p.startTime, Someday: parked, Sector: map[bool]string{true: p.sector.value}[sectored], Evening: p.evening != nil, DayPart: p.dayPart.value, ProjectID: p.project.value,
 		Priority: p.priority.value, EstimateMinutes: p.estimate.value, SpentMinutes: p.spent, Recurrence: rule, Labels: []string{}, Reminders: []Reminder{},
-		AssigneeID: p.assignee.value}
+		AssigneeID: p.assignee.value, SectionID: p.section.value}
 	for _, e := range p.energies {
 		remove = append(remove, e.span)
 		out.Energy = e.value

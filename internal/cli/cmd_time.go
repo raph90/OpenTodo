@@ -464,7 +464,8 @@ func formatMinutes(m int) string {
 func (a *App) applyNatural(ctx context.Context, c *client, title string, langs []string, body map[string]any, set map[string]bool, f *taskFlags, phrases []quickadd.Reminder) ([]string, []quickadd.Reminder, int, error) {
 	labelRefs := []string(f.labels)
 	var projects []project
-	if strings.ContainsAny(title, "#&") {
+	// A `/name` needs the projects only to resolve --project (quick-add-section).
+	if strings.ContainsAny(title, "#&") || (strings.Contains(title, "/") && f.project != "") {
 		var err error
 		if projects, err = c.projects(ctx); err != nil {
 			return nil, nil, 0, err
@@ -495,6 +496,21 @@ func (a *App) applyNatural(ctx context.Context, c *client, title string, langs [
 			qctx.ProjectID = target
 			for _, m := range members {
 				qctx.Members = append(qctx.Members, quickadd.Member{ProjectID: target, ID: m.UserID, Name: m.Name, Email: m.Email})
+			}
+			r = quickadd.Parse(title, qctx)
+		}
+	}
+	// `/name` sets a section of the same project (quick-add-section); --section wins,
+	// as placeNew applies it afterwards.
+	if target := naturalTarget(r, projects, f.project); target != "" && strings.Contains(title, "/") {
+		all, err := c.sectionEntries(ctx)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		if ss := projectSections(all, target); len(ss) > 0 {
+			qctx.ProjectID = target
+			for _, s := range ss {
+				qctx.Sections = append(qctx.Sections, quickadd.Section{ID: s.ID, Name: s.Name, ProjectID: s.ProjectID})
 			}
 			r = quickadd.Parse(title, qctx)
 		}
@@ -546,6 +562,9 @@ func (a *App) applyNatural(ctx context.Context, c *client, title string, langs [
 	}
 	if r.Sector != "" && !set["sector"] {
 		body["sector"] = r.Sector
+	}
+	if r.SectionID != "" {
+		body["section_id"] = r.SectionID
 	}
 	if r.AssigneeID != "" {
 		body["assignee_id"] = r.AssigneeID

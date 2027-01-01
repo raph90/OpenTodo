@@ -14591,6 +14591,9 @@
   "No section named \"{name}\"": [
     "web/src/lib/filter/evaluate.ts"
   ],
+  "No section “{name}” · stays in the title": [
+    "web/src/app/ParseChips.tsx"
+  ],
   "No sections in this project.": [
     "web/src/app/routines/words.tsx"
   ],
@@ -20010,12 +20013,14 @@
     "web/src/app/CalendarSyncPanel.tsx"
   ],
   "Section": [
+    "web/src/app/ParseChips.tsx",
     "web/src/app/RuleEditor.tsx",
     "web/src/app/TaskFieldsSettings.tsx",
     "web/src/app/TrackerSections.tsx",
     "web/src/app/assistant/blocks/BeforeAfter.tsx",
     "web/src/app/desk/FormBuilder.tsx",
     "web/src/app/filter/ConditionEditor.tsx",
+    "web/src/app/quickadd/FieldRows.tsx",
     "web/src/app/routines/words.tsx",
     "web/src/app/rules/RuleFields.tsx",
     "web/src/app/task-detail/Facets.tsx",
@@ -20061,6 +20066,7 @@
   ],
   "Sections": [
     "web/src/app/ImportScreen.tsx",
+    "web/src/app/TokenSuggest.tsx",
     "web/src/app/routines/wordPicker.tsx",
     "web/src/app/task-list/listExtras.tsx"
   ],
@@ -30962,6 +30968,9 @@
   ],
   "{count} reminder(s)": [
     "web/src/app/TriageView.tsx"
+  ],
+  "{count} sections match “{name}”": [
+    "web/src/app/ParseChips.tsx"
   ],
   "{count} selected": [
     "web/src/app/bulk/BulkActions.tsx",

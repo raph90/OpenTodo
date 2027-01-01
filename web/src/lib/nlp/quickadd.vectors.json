@@ -21908,6 +21908,259 @@
     "recurrence": null,
     "reminders": []
    }
+  },
+  {
+   "name": "Section of the field's project",
+   "line": "Read the spec /rev",
+   "ctx": {
+    "today": "2026-10-09",
+    "now": "10:00",
+    "languages": [
+     "en"
+    ],
+    "projects": [
+     {
+      "id": "p-work",
+      "name": "Work"
+     },
+     {
+      "id": "p-home",
+      "name": "Home"
+     }
+    ],
+    "sections": [
+     {
+      "id": "s-rev",
+      "name": "Reviews",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-read",
+      "name": "Reading",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-garden",
+      "name": "Garden",
+      "project_id": "p-home"
+     }
+    ],
+    "projectId": "p-work"
+   },
+   "expect": {
+    "title": "Read the spec",
+    "due": null,
+    "projectId": null,
+    "labels": [],
+    "priority": null,
+    "estimateMinutes": null,
+    "spentMinutes": null,
+    "recurrence": null,
+    "reminders": [],
+    "sectionId": "s-rev"
+   }
+  },
+  {
+   "name": "Section after the line's project",
+   "line": "#home Rake leaves /garden",
+   "ctx": {
+    "today": "2026-10-09",
+    "now": "10:00",
+    "languages": [
+     "en"
+    ],
+    "projects": [
+     {
+      "id": "p-work",
+      "name": "Work"
+     },
+     {
+      "id": "p-home",
+      "name": "Home"
+     }
+    ],
+    "sections": [
+     {
+      "id": "s-rev",
+      "name": "Reviews",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-read",
+      "name": "Reading",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-garden",
+      "name": "Garden",
+      "project_id": "p-home"
+     }
+    ]
+   },
+   "expect": {
+    "title": "Rake leaves",
+    "due": null,
+    "projectId": "p-home",
+    "labels": [],
+    "priority": null,
+    "estimateMinutes": null,
+    "spentMinutes": null,
+    "recurrence": null,
+    "reminders": [],
+    "sectionId": "s-garden"
+   }
+  },
+  {
+   "name": "Section before the line's project",
+   "line": "/garden #home Rake leaves",
+   "ctx": {
+    "today": "2026-10-09",
+    "now": "10:00",
+    "languages": [
+     "en"
+    ],
+    "projects": [
+     {
+      "id": "p-work",
+      "name": "Work"
+     },
+     {
+      "id": "p-home",
+      "name": "Home"
+     }
+    ],
+    "sections": [
+     {
+      "id": "s-rev",
+      "name": "Reviews",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-read",
+      "name": "Reading",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-garden",
+      "name": "Garden",
+      "project_id": "p-home"
+     }
+    ]
+   },
+   "expect": {
+    "title": "Rake leaves",
+    "due": null,
+    "projectId": "p-home",
+    "labels": [],
+    "priority": null,
+    "estimateMinutes": null,
+    "spentMinutes": null,
+    "recurrence": null,
+    "reminders": [],
+    "sectionId": "s-garden"
+   }
+  },
+  {
+   "name": "Section naming two stays text",
+   "line": "Slides /re",
+   "ctx": {
+    "today": "2026-10-09",
+    "now": "10:00",
+    "languages": [
+     "en"
+    ],
+    "projects": [
+     {
+      "id": "p-work",
+      "name": "Work"
+     },
+     {
+      "id": "p-home",
+      "name": "Home"
+     }
+    ],
+    "sections": [
+     {
+      "id": "s-rev",
+      "name": "Reviews",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-read",
+      "name": "Reading",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-garden",
+      "name": "Garden",
+      "project_id": "p-home"
+     }
+    ],
+    "projectId": "p-work"
+   },
+   "expect": {
+    "title": "Slides /re",
+    "due": null,
+    "projectId": null,
+    "labels": [],
+    "priority": null,
+    "estimateMinutes": null,
+    "spentMinutes": null,
+    "recurrence": null,
+    "reminders": [],
+    "sectionId": ""
+   }
+  },
+  {
+   "name": "Slash words and a section elsewhere stay text",
+   "line": "Decide and/or /2 /garden",
+   "ctx": {
+    "today": "2026-10-09",
+    "now": "10:00",
+    "languages": [
+     "en"
+    ],
+    "projects": [
+     {
+      "id": "p-work",
+      "name": "Work"
+     },
+     {
+      "id": "p-home",
+      "name": "Home"
+     }
+    ],
+    "sections": [
+     {
+      "id": "s-rev",
+      "name": "Reviews",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-read",
+      "name": "Reading",
+      "project_id": "p-work"
+     },
+     {
+      "id": "s-garden",
+      "name": "Garden",
+      "project_id": "p-home"
+     }
+    ],
+    "projectId": "p-work"
+   },
+   "expect": {
+    "title": "Decide and/or /2 /garden",
+    "due": null,
+    "projectId": null,
+    "labels": [],
+    "priority": null,
+    "estimateMinutes": null,
+    "spentMinutes": null,
+    "recurrence": null,
+    "reminders": [],
+    "sectionId": ""
+   }
   }
  ]
 }
