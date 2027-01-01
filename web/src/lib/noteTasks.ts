@@ -56,6 +56,8 @@ export async function lineInputs(lines: readonly string[]): Promise<Omit<NewTask
     if (r.energy) out.energy = r.energy
     if (r.estimateMinutes) out.estimate_minutes = r.estimateMinutes
     if (r.projectId) out.project_id = r.projectId
+    // The section named with `/name`, always one of r.projectId (quick-add-section).
+    if (r.sectionId) out.section_id = r.sectionId
     const ids = r.labels.map((name) => findLabel(name, labels)?.id).filter((id): id is string => !!id)
     if (ids.length) out.labels = [...new Set(ids)]
     return out

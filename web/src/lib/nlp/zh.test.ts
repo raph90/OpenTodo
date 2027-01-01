@@ -73,6 +73,9 @@ describe('Chinese quick add', () => {
     expect(read('有空的时候学吉他')).toMatchObject({ title: '学吉他', start: 'someday' })
     expect(read('买牛奶 明天 p1 #购物')).toMatchObject({ title: '买牛奶', priority: 1, projectId: 'p-shop', due: { date: '2026-10-10' } })
     expect(read('买牛奶p1')).toMatchObject({ title: '买牛奶', priority: 1 })
+    // quick-add-section (PR 211 review): a `/name` section token is kept whole.
+    const r = parse('买牛奶 /日常 #购物', ctx({ sections: [{ id: 's-daily', name: '日常', project_id: 'p-shop' }] }))
+    expect(r).toMatchObject({ title: '买牛奶', projectId: 'p-shop', sectionId: 's-daily' })
   })
 
   it('leaves ordinary words alone', () => {

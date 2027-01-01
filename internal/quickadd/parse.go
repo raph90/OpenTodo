@@ -145,6 +145,7 @@ func ParseMarked(line string, ctx Context) (Result, []Mark) {
 	for i := 0; i < len(p.tokens); {
 		i = p.step(i)
 	}
+	p.slashTitleEnd()
 	p.applyNow()
 	p.applySpoken()
 	// A time range's length is the estimate unless the line types one (quick-add-time-ranges D1).
@@ -256,8 +257,9 @@ type parser struct {
 	assignee found
 	// slashes are the `/name` tokens, folded, in line order; section is the
 	// first that names a section of the target project (quick-add-section).
-	slashes []found
-	section found
+	slashes   []found
+	slashesAt []int
+	section   found
 	// nowWord is the first now word and nowFrom its token; titleEnd is the
 	// last token left as text, so a now word counts only as the last title
 	// word (quick-add-now).
@@ -320,7 +322,7 @@ func (p *parser) attribute(i int) (int, bool) {
 		return i + 1, true
 	}
 	if q := sectionQuery(t.text); q != "" {
-		p.slashes = append(p.slashes, found{q, one, true})
+		p.slashes, p.slashesAt = append(p.slashes, found{q, one, true}), append(p.slashesAt, i)
 		return i + 1, true
 	}
 	if l, ok := matchLabel(t.text); ok {

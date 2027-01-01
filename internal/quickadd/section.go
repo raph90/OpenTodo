@@ -75,3 +75,21 @@ func (p *parser) resolveSection() {
 		}
 	}
 }
+
+// slashTitleEnd counts a `/name` left as text (all but the first that names a
+// section of the target project) as a title word, so a now word before it is
+// not the last one.
+func (p *parser) slashTitleEnd() {
+	target := p.ctx.ProjectID
+	if p.project.set {
+		target = p.project.value
+	}
+	picked := false
+	for k, c := range p.slashes {
+		if !picked && matchSection(c.value, target, p.ctx.Sections) != nil {
+			picked = true
+			continue
+		}
+		p.titleEnd = max(p.titleEnd, p.slashesAt[k])
+	}
+}

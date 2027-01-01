@@ -502,7 +502,7 @@ func (a *App) applyNatural(ctx context.Context, c *client, title string, langs [
 	}
 	// `/name` sets a section of the same project (quick-add-section); --section wins,
 	// as placeNew applies it afterwards.
-	if target := naturalTarget(r, projects, f.project); target != "" && strings.Contains(title, "/") {
+	if target := writtenProject(r, projects, f.project); target != "" && strings.Contains(title, "/") {
 		all, err := c.sectionEntries(ctx)
 		if err != nil {
 			return nil, nil, 0, err
@@ -570,6 +570,16 @@ func (a *App) applyNatural(ctx context.Context, c *client, title string, langs [
 		body["assignee_id"] = r.AssigneeID
 	}
 	return labelRefs, append(r.Reminders, phrases...), r.SpentMinutes, nil
+}
+
+// writtenProject is the project the task is created in: --project when given,
+// as it wins over the line's #project, else the line's. A `/name` names only
+// one of its sections (quick-add-section).
+func writtenProject(r quickadd.Result, projects []project, flagValue string) string {
+	if flagValue == "" {
+		return r.ProjectID
+	}
+	return naturalTarget(quickadd.Result{}, projects, flagValue)
 }
 
 // naturalTarget is the project a --natural line lands in: its #project, else

@@ -266,6 +266,17 @@ function resolveSection(slashes: readonly { q: string; span: Span }[], target: s
   return found
 }
 
+/** The last `/name` token left as title text (all but the first that names a section), for the now word's rule; -1 for none. */
+function lastTextSlash(slashes: readonly { q: string; i: number }[], target: string | null | undefined, sections: readonly SectionRef[] | undefined): number {
+  let picked = false, last = -1
+  for (const s of slashes) {
+    const m = matchSection(s.q, target, sections)
+    if (!picked && m && 'section' in m) picked = true
+    else last = s.i
+  }
+  return last
+}
+
 /** What a line recognised, for its chips: `someday` and `sector` only when they count. */
 interface LineAttributes {
   due: Due | null
@@ -420,7 +431,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   const energies: { value: 'deep' | 'medium' | 'low' | 'minimal'; span: Span }[] = []
   const unmatched: Unmatched[] = []
   const people: { q: string; span: Span }[] = [] // `&name` tokens, resolved once the line's #project is known (quick-add-assignee D3)
-  const slashes: { q: string; span: Span }[] = [] // `/name` tokens, resolved the same way (quick-add-section)
+  const slashes: { q: string; span: Span; i: number }[] = [] // `/name` tokens, resolved the same way (quick-add-section)
   // A now word counts only as the last word of the title (quick-add-now): `titleEnd` is the last token left as text.
   let nowHit: { span: Span; from: number } | null = null, titleEnd = -1
   // Spoken "project Home" / "label urgent" (quick-add-spoken-tokens): read like a now word, only after the last title word.
@@ -448,7 +459,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
       }
       const q = memberQuery(tok.text)
       if (q !== null) { people.push({ q, span: one }); i++; continue }
-      const sq = sectionQuery(tok.text); if (sq !== null) { slashes.push({ q: sq, span: one }); i++; continue }
+      const sq = sectionQuery(tok.text); if (sq !== null) { slashes.push({ q: sq, span: one, i }); i++; continue }
       const label = matchLabel(tok.text)
       if (label !== null) { labels.push({ value: label, span: one }); i++; continue }
       const energy = ctx.energy ? matchEnergy(tok.text, ctx.energyOwn) : null
@@ -580,6 +591,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   }
   // A now word as the last title word, on a line with no other date, time or rule: the current
   // minute on the calendar day of now, which no rule moves (quick-add-now).
+  titleEnd = Math.max(titleEnd, lastTextSlash(slashes, project?.id ?? ctx.projectId, ctx.sections))
   if (nowHit && !date && !time && !recurrence && titleEnd < nowHit.from) time = nowTime(nowHit.span, ctx)
   project = keptSpoken(spoken, titleEnd, project, labels)
   // A time range's length is the estimate unless the line types one (quick-add-time-ranges D1).
@@ -594,8 +606,7 @@ export function parse(line: string, ctx: ParseContext): ParseResult {
   const chip = (kind: AttributeKind, spans: Span[], value: Chip['value']) => chips.push({ kind, key: `${kind}:${spans[0].start}`, spans, value })
   attributeChips(chip, { due, dueSpans: [date?.span, time?.span], recurrence, reminders, evening, dayPart, someday: parked ? someday : null, sector: sectored ? sector : null, deadline, start, project, labels, priority, energies, estimate, spent, assignee, person })
   if (activity) chip('activity', [activity.span], activity.ref)
-  const section = resolveSection(slashes, project?.id ?? ctx.projectId, ctx.sections, unmatched)
-  if (section) chip('section', [section.span], section.ref)
+  const section = resolveSection(slashes, project?.id ?? ctx.projectId, ctx.sections, unmatched); if (section) chip('section', [section.span], section.ref)
   const kept = keptLinks(line, chips.flatMap((c) => c.spans), quoteSpans, links)
   for (const l of kept) chip('link', [l.span], l.url)
   chips.sort((a, b) => a.spans[0].start - b.spans[0].start)

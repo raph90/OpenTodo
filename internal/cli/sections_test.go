@@ -95,6 +95,11 @@ func TestAddNaturalSection(t *testing.T) {
 	if got := h.task(id); got["section_id"] != "sec00003" {
 		t.Fatalf("--section task = %v", got)
 	}
+	// PR 211 review: --project wins over #home, so Home's Garden is not Work's section.
+	id = strings.TrimSpace(h.mustRun("add", "--natural", "Rake leaves /garden #home", "--project", "Work"))
+	if got := h.task(id); got["project_id"] != "prj00001" || got["section_id"] != nil || !strings.Contains(got["title"].(string), "/garden") {
+		t.Fatalf("--project over #home: task = %v", got)
+	}
 	for _, line := range []string{"Slides /re #work", "Rake /garden #work", "Buy milk /garden"} {
 		id = strings.TrimSpace(h.mustRun("add", "--natural", line))
 		if got := h.task(id); got["section_id"] != nil || !strings.Contains(got["title"].(string), "/") {
