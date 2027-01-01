@@ -213,7 +213,14 @@ export async function refreshAfterChange(): Promise<boolean> {
 /** Make sure the cache holds a fresh copy of the range (the calendar views call this on navigation). */
 export async function ensureEventsFor(range: DayRange, now = Date.now()): Promise<void> {
   const win = await cachedWindow()
-  if (covers(win, range) && now - win!.fetchedAt < STALE_MS) return
+  if (covers(win, range) && now - win!.fetchedAt < STALE_MS) {
+    // Covered now, but a refresh on its way (Search's, asked before this range was held)
+    // may replace the window without it: wait for it and ask again if the range went missing.
+    if (!inflight) return
+    await inflight.catch(() => undefined)
+    if (!covers(await cachedWindow(), range)) await refreshEvents(range)
+    return
+  }
   // A refresh already on its way (Search's, or another screen's) is joined: once it lands,
   // the window is checked again and this range asked for if that refresh did not cover it.
   const joined = inflight !== null
@@ -257,6 +264,8 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
     // Moving its own window on, Search keeps a day a calendar view still shows from it.
     // What one refresh can hold: the bound (MAX_WINDOW_DAYS) may cut the far end.
     const target = fetchRange(ours ? keepShown(want, win) : want)
+    // A held day the bound would cut: the window stays as it is until that day closes.
+    if (ours && [...shown].some(r => covers(win, r) && !(target.from <= r.from && target.to >= r.to))) return
     if (covers(win, target) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
     // refreshEvents, not ensureEventsFor: its own retry would skip the guard above.
     await refreshEvents(target)

@@ -174,6 +174,38 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     expect(covers(await cachedWindow(), { from: '2026-12-05', to: '2028-01-04' })).toBe(true)
   })
 
+  it('a held day the bound would cut keeps the window as it is (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-02')
+    const before = await cachedWindow()
+    // Logical today moves back a day; the window's last day is on screen.
+    const release = holdShownRange({ from: before!.to, to: before!.to })
+    await ensureSearchEvents('2027-01-01')
+    expect(covers(await cachedWindow(), { from: before!.to, to: before!.to })).toBe(true)
+    release()
+  })
+
+  it('a covered range waits for a refresh on its way, and asks again if it went missing (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-01')
+    const held = await cachedWindow()
+    const day = { from: held!.from, to: held!.from }
+    // Search moves on first; the Calendar then holds and asks for the old first day.
+    calendarEvents.mockClear()
+    let land = () => {}
+    const gate = new Promise<void>((resolve) => { land = resolve })
+    const plain = calendarEvents.getMockImplementation()!
+    calendarEvents.mockImplementationOnce(async (from, to) => { await gate; return plain(from, to) })
+    const search = ensureSearchEvents('2027-01-02')
+    await vi.waitFor(() => expect(calendarEvents).toHaveBeenCalled())
+    const release = holdShownRange(day)
+    const calendar = ensureEventsFor(day)
+    land()
+    await Promise.all([search, calendar])
+    expect(covers(await cachedWindow(), day)).toBe(true)
+    release()
+  })
+
   it('the Calendar checks again after joining Search’s refresh, and fetches its own day', async () => {
     const week = { from: '2027-01-01', to: '2027-01-07' }
     await ensureEventsFor(week)
