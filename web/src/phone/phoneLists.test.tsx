@@ -458,7 +458,11 @@ describe('a hold in the phone list (hold-to-select)', () => {
       lifted = !!document.querySelector('[data-dragging], [data-drag-ghost]')
     }
     await act(async () => { await press(window, 'pointerup', id, moveTo ?? 30) })
-    await act(async () => { vi.advanceTimersByTime(10) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(10) })
+    // vi.useRealTimers() drops timers still on the fake clock. The database hands a read's
+    // result to the app on one (the selection bar's menu reads its tasks as the hold ticks one),
+    // so those run first, or the menu would wait for that read forever.
+    await act(async () => { await vi.runOnlyPendingTimersAsync() })
     vi.useRealTimers()
     return lifted
   }
