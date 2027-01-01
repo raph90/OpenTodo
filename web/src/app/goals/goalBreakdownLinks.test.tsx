@@ -2,14 +2,17 @@
 // Every item of a goal's Breakdown opens what it is (goal-breakdown-links).
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '../../lib/db'
+import { db, getMeta } from '../../lib/db'
+import { CURRENT_WORKSPACE_KEY, switchTo } from '../../lib/workspaces'
 import { setDateTime } from '../../lib/dates'
 import { createGoal, setGoalLink } from '../../lib/goalActions'
 import { setGoalsOn } from '../../lib/goalPrefs'
 import { createLabel } from '../../lib/labels'
 import { createMeasure } from '../../lib/measureActions'
 import { createProject, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import type { Workspace } from '../../lib/types'
 import { click, render, waitFor } from '../../ui/test-utils'
+import { navigate } from '../router'
 import { GoalPage } from './GoalPage'
 
 beforeEach(async () => {
@@ -50,10 +53,10 @@ describe('the Breakdown', () => {
     await waitFor(() => ['Run', 'Gym', 'Kit', 'outdoors', 'Buy shoes'].every((n) => !!name(n)), 'every item named as a button')
     for (const [text, path] of [['Run', `/goals/${run}`], ['Gym', `/habits/${gym}`], ['Kit', `/project/${kit}`], ['outdoors', `/label/${outdoors}`]] as const) {
       await click(name(text)!)
-      expect(location.pathname).toBe(path)
+      await waitFor(() => location.pathname === path, path)
     }
     await click(name('Buy shoes')!)
-    expect(location.pathname + location.search).toContain(shoes)
+    await waitFor(() => (location.pathname + location.search).includes(shoes), 'the task')
     await r.unmount()
   })
 
@@ -65,7 +68,7 @@ describe('the Breakdown', () => {
     const name = () => document.querySelector<HTMLButtonElement>('[data-goal-breakdown-open]')
     await waitFor(() => name()?.textContent === 'Body weight', 'the measure named')
     await click(name()!)
-    expect(location.pathname).toBe(`/goals/measures/${weight}`)
+    await waitFor(() => location.pathname === `/goals/measures/${weight}`, 'the measure')
     await r.unmount()
   })
 
@@ -78,7 +81,31 @@ describe('the Breakdown', () => {
     const name = () => document.querySelector<HTMLButtonElement>('[data-goal-breakdown-open]')
     await waitFor(() => !!name(), 'the number named')
     await click(name()!)
-    expect(location.pathname).toBe(`/habits/${gym}`)
+    await waitFor(() => location.pathname === `/habits/${gym}`, 'the habit')
     await r.unmount()
+  })
+
+  it('opens a habit of another workspace there, read as a number or as an average', async () => {
+    await setGoalsOn(true)
+    const ws = (id: string, name: string, extra: Partial<Workspace> = {}): Workspace => ({ id, name, icon: '', color: '', default: false, role: 'owner', ownerId: 'u1', ...extra })
+    await db.workspaces.bulkPut([ws('w-p', 'Personal', { default: true }), ws('w-f', 'Family')])
+    await switchTo('w-f')
+    const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: '2026-02-01' } })
+    await updateTask(gym, { habit: true })
+    await switchTo('w-p')
+    const dates = { start_date: '2026-01-01', target_date: '2026-06-30' }
+    const byNumber = await createGoal({ ...dates, title: 'Stronger', metric_kind: 'latest', metric_target: 80, metric_measure_id: `habit:${gym}:strength` })
+    const byAverage = await createGoal({ ...dates, title: 'Often', metric_kind: 'average', metric_target: 1, metric_source: 'habit', metric_habit_id: gym, metric_group: 'day' })
+    for (const goal of [byNumber, byAverage]) {
+      await switchTo('w-p')
+      navigate({ view: 'today' })
+      const r = await render(<GoalPage id={goal} />)
+      const name = () => document.querySelector<HTMLButtonElement>('[data-goal-breakdown-open]')
+      await waitFor(() => !!name(), 'the number named')
+      await click(name()!)
+      await waitFor(() => location.pathname === `/habits/${gym}`, 'the habit')
+      expect(await getMeta(CURRENT_WORKSPACE_KEY, '')).toBe('w-f')
+      await r.unmount()
+    }
   })
 })
