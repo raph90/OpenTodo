@@ -5251,7 +5251,7 @@
   "Copies of the whole server, where they go, and how to restore one.": [
     "web/src/app/SettingsView.tsx"
   ],
-  "Copies the goal’s start and target as zero and 100. Later changes to the goal are not copied.": [
+  "Copies the goal’s start and target as zero and 100, and clears Floor so the estimate fades to zero. Later changes to the goal are not copied.": [
     "web/src/app/goals/StatMeasure.tsx"
   ],
   "Copy": [
@@ -16001,9 +16001,6 @@
   ],
   "Only confirm if you started signing in from the app just now.": [
     "web/src/app/AppSignIn.tsx"
-  ],
-  "Only days you checked this habit in count, zeroes included, so a day you forgot to log is left out. Without a habit, finished days count, and today once you log it.": [
-    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Only editors can change this.": [
     "web/src/app/menus/ListModeStep.tsx"
@@ -27454,6 +27451,9 @@
   "With": [
     "web/src/app/surfaces/taskSheetView.ts",
     "web/src/app/task-detail/WithLine.tsx"
+  ],
+  "With a habit, only days marked Done count, as zero when nothing was logged; a Tiny check-in does not count. With No habit, finished days count, and today once you log it.": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "With encryption, events are titled “Encrypted item”; calendar renames are not applied.": [
     "web/src/lib/settingsCopy.ts"

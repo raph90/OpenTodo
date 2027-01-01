@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 // The stat form explains its fields (OpenSpec change stat-form-help).
 import 'fake-indexeddb/auto'
-import { beforeEach, expect, it } from 'vitest'
+import { act } from 'react'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
-import { useHelpRequest } from '../../lib/helpRequest'
+import { closeHelp, useHelpRequest } from '../../lib/helpRequest'
 import { createMeasure } from '../../lib/measureActions'
-import { click, render, waitFor } from '../../ui/test-utils'
+import { click, render, type, waitFor } from '../../ui/test-utils'
+import { HelpPanel } from '../help/HelpPanel'
 import { StatForm } from './StatForm'
 
 beforeEach(async () => { await db.delete(); await db.open() })
@@ -40,12 +42,22 @@ it('a measured stat explains its measure, zero, hundred, floor and fade', async 
   await r.unmount()
 })
 
-it('Help opens the Stats guide beside the form', async () => {
-  let asked: string | undefined
-  function Probe() { asked = useHelpRequest()?.screen; return null }
-  const r = await render(<><Probe /><StatForm onClose={() => {}} /></>)
+it('Help opens the Stats guide beside the form, and the draft survives it', async () => {
+  // The Shell's help slot: it renders HelpPanel for a help request.
+  function HelpSlot() {
+    const req = useHelpRequest()
+    return req ? <HelpPanel key={req.screen} screen={req.screen} trigger={req.trigger} onClose={closeHelp} /> : null
+  }
+  const onClose = vi.fn()
+  const r = await render(<><HelpSlot /><StatForm onClose={onClose} /></>)
+  const name = () => document.querySelector<HTMLInputElement>('[data-stat-title]')!
+  await type(name(), 'Nutrition')
   await click(document.querySelector<HTMLElement>('[data-help-screen="goals/stats"]')!)
-  await waitFor(() => asked === 'goals/stats', 'the Stats guide asked for')
+  await waitFor(() => !!document.querySelector('[data-help-panel]')?.textContent?.includes('Stats'), 'the Stats guide shown')
+  await act(async () => { closeHelp() })
+  await waitFor(() => !document.querySelector('[data-help-panel]'), 'the guide closed')
+  expect(onClose).not.toHaveBeenCalled()
   expect(document.querySelector('[data-stat-form]')).not.toBeNull()
+  expect(name().value).toBe('Nutrition')
   await r.unmount()
 })

@@ -69,7 +69,7 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
           <option value="day">{t('Day')}</option><option value="week">{t('Week')}</option>
         </Select></Field>
       </div>
-      <Field label={t('Confirm days with')} hint={t('Only days you checked this habit in count, zeroes included, so a day you forgot to log is left out. Without a habit, finished days count, and today once you log it.')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
+      <Field label={t('Confirm days with')} hint={t('With a habit, only days marked Done count, as zero when nothing was logged; a Tiny check-in does not count. With No habit, finished days count, and today once you log it.')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
         <option value="">{t('No habit')}</option>
         {sources?.tasks.filter((h) => isOpenHabit(h) && !isAvoidHabit(h)).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
       </Select></Field>
@@ -79,7 +79,7 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
         <option value="estimate">{t('Estimate')}</option><option value="average">{t('7-day average')}</option>
       </Select>
     </Field>}
-    {goals.length > 0 && <Field label={t('From goal')} hint={t('Copies the goal’s start and target as zero and 100. Later changes to the goal are not copied.')}>
+    {goals.length > 0 && <Field label={t('From goal')} hint={t('Copies the goal’s start and target as zero and 100, and clears Floor so the estimate fades to zero. Later changes to the goal are not copied.')}>
       <Select key={d.id} data-stat-goal defaultValue="" onChange={(e) => {
         const g = goals.find((x) => x.id === e.target.value)
         if (g) set({ ...d, zero: field(g.metric_start), hundred: field(g.metric_target), floor: '' })
