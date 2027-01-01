@@ -255,7 +255,7 @@ An item on the plan by hand and through a link SHALL show once, as the planned i
 - **THEN** the plan does not show it
 
 ### Requirement: A habit's weekly and monthly circles
-A linked habit done n times a week SHALL show n circles on each week's heading inside the goal's dates, and one done n times a month n circles on each month's heading. Check-ins in the period SHALL fill circles in day order, each with its day under it: a week's circle its weekday's letter, a month's its day of the month. A check-in planned on a day of the period SHALL be a placed circle, showing its day's letter, and the habit SHALL show on that day; a check-in on another day SHALL fill a circle too, and a placed circle left open SHALL stay pending until the period ends. Dragging an empty circle onto a day of its period SHALL plan that day's check-in, as one undoable change.
+A linked habit done n times a week SHALL show n circles on each week's heading inside the goal's dates, and one done n times a month n circles on each month's heading. Check-ins in the period SHALL fill circles in day order, each with its day under it: a week's circle its weekday's letter, a month's its day of the month. An open check-in already on a day of the period SHALL be a placed circle, showing its day's letter, whether this goal's plan, another goal's plan or the Calendar put it there, and the habit SHALL show on that day; a check-in on another day SHALL fill a circle too, and a placed circle left open SHALL stay pending until the period ends. Dragging an empty circle onto a day of its period SHALL plan that day's check-in, as one undoable change.
 
 #### Scenario: Three a week
 - **WHEN** Swim is linked and done 3 times a week, and this week it was done on Monday and Thursday
@@ -264,6 +264,10 @@ A linked habit done n times a week SHALL show n circles on each week's heading i
 #### Scenario: Placing a circle
 - **WHEN** the user drags the empty circle onto Wednesday
 - **THEN** Wednesday shows Swim, and the circle shows W
+
+#### Scenario: Scheduled for another goal
+- **WHEN** Lift, 4 times a week, is linked to two goals, and the first goal's plan put Monday's check-in on the Calendar
+- **THEN** the second goal's week also shows a circle marked M
 
 ### Requirement: From this time sector
 A task of a linked project or label with a time sector, no due date and no start date, SHALL show in a "From this time sector" group under its period's heading when the period overlaps the goal's dates: a week's under that week, a month's under that month, and a quarter's under the first month of the quarter inside the goal's dates, marked with the quarter. Dragging it onto a day SHALL set its due date, which replaces its sector as any do date does (time-sectors), as one undoable change. A task with a due date and a sector SHALL show on its due date only.

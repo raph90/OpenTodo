@@ -7,7 +7,7 @@ import { habitRule, habitTarget, isAvoidHabit, periodEnd, periodStart, scheduled
 import { bounded, lineageOf, pieceEnd } from './lineage'
 import type { Rule } from './recurrence'
 import { occurrenceId } from './ids'
-import { planDay, planGoals, planStatus, type PlanContext, type PlanItem, type PlanStatus } from './goalPlan'
+import { planDay, planStatus, type PlanContext, type PlanItem, type PlanStatus } from './goalPlan'
 import { projectSubtree } from './projectSubtree'
 import { isOccurrenceRecord, recordDate } from './recurring'
 import { parseSector, periodRange } from './sectors'
@@ -126,7 +126,7 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     const seen = new Set<string>()
     for (const x of spans) {
       const target = habitTarget(x.piece)
-      if (target) circles.push(...habitCircles(x, target.target, target.period, records, input, family, ctx, seen))
+      if (target) circles.push(...habitCircles(x, target.target, target.period, records, input, ctx, seen))
       else days.push(...habitDays(x, records, ctx))
     }
     items.push(...days)
@@ -205,10 +205,10 @@ const kept = (r: Task) => !!r.completed_at && !r.skipped && !r.failed && !r.slip
 
 /**
  * A target habit's circles for each of its periods in the window (D4): check-ins fill them in
- * day order, a check-in planned on this goal's plan is placed on its day, and the rest are
- * empty: missed once the period has ended, pending until then.
+ * day order, a check-in already on a day (planned on any goal's plan or the Calendar) is placed
+ * on it, and the rest are empty: missed once the period has ended, pending until then.
  */
-function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: records }: Records, input: LinkInput, family: ReadonlySet<string>, ctx: PlanContext, seen: Set<string>): PlanCircle[] {
+function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: records }: Records, input: LinkInput, ctx: PlanContext, seen: Set<string>): PlanCircle[] {
   const { piece: h, span } = x
   const out: PlanCircle[] = []
   const days = [...records.keys()].sort()
@@ -219,7 +219,8 @@ function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: r
     seen.add(`${period}:${from}`)
     const inPeriod = days.filter((d) => from <= d && d <= to).map((d) => records.get(d)!)
     const done = inPeriod.filter(kept)
-    const placed = inPeriod.filter((r) => !r.completed_at && planGoals(r).some((g) => family.has(g)))
+    // Any open check-in already on a day is placed there, whichever goal's plan or Calendar put it.
+    const placed = inPeriod.filter((r) => !r.completed_at)
     const ended = to < ctx.today
     for (let i = 0; i < n; i++) {
       const r = done[i] ?? placed[i - done.length]

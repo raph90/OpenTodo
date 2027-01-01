@@ -92,6 +92,14 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     expect(plan.weeks[0].counted).toBe(0)
   })
 
+  it('places a check-in scheduled elsewhere on a circle, whichever goal planned it', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const other = record('swim', '2027-01-05', { plan_goal_id: 'other' })
+    const plain = record('swim', '2027-01-08')
+    const view = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim, other, plain], window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    expect(view.circles.map((c) => [c.day, c.filled, c.status])).toEqual([['2027-01-05', false, 'pending'], ['2027-01-08', false, 'pending']])
+  })
+
   it('puts monthly circles on the month and shows a sub-goal\'s links on its parent', () => {
     const read = task('read', { habit: true, habit_target: 2, habit_period: 'month', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
     const parents = new Map([['child', ['g']]])
