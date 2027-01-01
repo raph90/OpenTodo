@@ -332,7 +332,8 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   const planned = new Set<string>()
   // Each goal's planned tasks, wherever their day: a check-in moved on the Calendar keeps its
   // occurrence day as its linked twin's day, so the twin is matched by id (PR 202 review).
-  const plannedOn = new Map<string, Set<string>>()
+  const plannedAny = new Set<string>()
+  const plannedItems = new Map<string, PlanItem>()
   const add = (g: string, item: PlanItem) => {
     const key = itemKey(item)
     const shared = all.get(key) ?? item
@@ -345,10 +346,11 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     const day = planDay(task)
     if (task.deleted_at || !task.plan_goal_id) continue
     const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
-    for (const g of goals) plannedOn.set(g, (plannedOn.get(g) ?? new Set()).add(task.id))
+    if (goals.length) plannedAny.add(task.id)
     if (!goals.length || !day || day < range.from || day > range.to) continue
     planned.add(task.id)
     const item: PlanItem = { task, day, status: planStatus(task, ctx) }
+    plannedItems.set(task.id, item)
     for (const g of goals) add(g, item)
   }
   const extras = new Map<string, { circles: PlanCircle[]; sector: SectorItem[] }>()
@@ -356,9 +358,13 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   for (const g of goalIds) {
     const l = links?.byGoal.get(g)
     if (!l) continue
-    // A planned copy wins where there is one: `add` keeps the planned item under this goal too (PR 202 review).
-    const mine = plannedOn.get(g)
-    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to && (i.start || !mine?.has(i.task.id))) add(g, i)
+    // A task planned on any listed goal shows once, on its planned day: a goal that links it
+    // lists the planned item, wherever that day is (PR 202 and PR 203 reviews).
+    for (const i of l.items) {
+      if (!i.day || i.day < range.from || i.day > range.to) continue
+      if (i.start || !plannedAny.has(i.task.id)) add(g, i)
+      else { const p = plannedItems.get(i.task.id); if (p) add(g, p) }
+    }
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false
