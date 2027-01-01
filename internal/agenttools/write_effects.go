@@ -111,7 +111,12 @@ func (r *Registry) listEffects(ctx context.Context, userID string, a args) (map[
 		}
 		out = append(out, effectRow(e, name))
 	}
-	return map[string]any{"effects": out, "server_time": r.serverTime()}, nil
+	res := map[string]any{"effects": out, "server_time": r.serverTime()}
+	// At most MaxItems, saying so when cut (mcp-server design D3): narrow with source_id or target_id.
+	if len(out) > MaxItems {
+		res["effects"], res["truncated"] = out[:MaxItems], true
+	}
+	return res, nil
 }
 
 // keptSources reads, only when the user keeps projects away, those projects
@@ -254,8 +259,24 @@ func (r *Registry) effectEnds(ctx context.Context, c Caller, d *statData, sk, si
 	return nil, argErr("target_id: no " + tk + " has this id")
 }
 
-// effectRules checks an effect's fields for its pair, as the app's editors allow them.
-func effectRules(sk, tk string, target, next opsync.Entity) error {
+// fades: a measured stat read as a fading estimate, the only reading that holding
+// actions keep up (stat_views.go measured); not an activity rate, an average, an
+// automatic measure or a habit's number.
+func (d *statData) fades(s opsync.Entity) bool {
+	if s.String("kind") != "measured" || s.String("activity_id") != "" || s.String("read") == "average" {
+		return false
+	}
+	id := s.String("measure_id")
+	if _, ok := measures.ParseHabitRef(id); ok {
+		return false
+	}
+	m := d.md.measure(id)
+	return m != nil && !m.Deleted() && m.String("kind") != measures.KindAutomatic
+}
+
+// effectRules checks an effect's fields for its pair, as the app's editors allow
+// them; fades says whether the target stat keeps holding actions.
+func effectRules(sk, tk string, target, next opsync.Entity, fades bool) error {
 	amount := next.Number("amount")
 	if math.IsNaN(amount) || math.IsInf(amount, 0) {
 		return argErr("amount: expected a number")
@@ -286,6 +307,9 @@ func effectRules(sk, tk string, target, next opsync.Entity) error {
 	if next.Bool("holds") {
 		if target.String("kind") != "measured" {
 			return argErr("holds: only a measured stat has holding actions")
+		}
+		if !fades {
+			return argErr("holds: only a stat read as a fading estimate of its measure has holding actions, not an activity rate, an average, an automatic measure or a habit's number")
 		}
 		if sk == "measure" {
 			return argErr("holds: a measure cannot be a holding action; an activity, habit, task, label or project can")
@@ -421,7 +445,7 @@ func (r *Registry) planAddEffect(ctx context.Context, c Caller, a args, _ Change
 	}
 	next := opsync.Entity{}
 	maps.Copy(next, patch)
-	if err := effectRules(sk, tk, target, next); err != nil {
+	if err := effectRules(sk, tk, target, next, d.fades(target)); err != nil {
 		return Plan{}, err
 	}
 	ch := Change{Entity: "effect", EntityID: id, Create: true, Patch: patch}
@@ -492,7 +516,7 @@ func (r *Registry) planUpdateEffect(ctx context.Context, c Caller, a args, _ Cha
 	next := opsync.Entity{}
 	maps.Copy(next, cur)
 	maps.Copy(next, patch)
-	if err := effectRules(sk, tk, target, next); err != nil {
+	if err := effectRules(sk, tk, target, next, d.fades(target)); err != nil {
 		return Plan{}, err
 	}
 	if len(patch) == 0 {

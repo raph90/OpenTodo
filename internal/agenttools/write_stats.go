@@ -290,9 +290,14 @@ func statLooks(a args, cur opsync.Entity, p map[string]json.RawMessage, measured
 	if !a.present("bands") {
 		return nil
 	}
-	var b []float64
-	if json.Unmarshal(a["bands"], &b) != nil || len(b) != 4 {
+	// Read as pointers first: a null would otherwise come through as 0.
+	var ptrs []*float64
+	if json.Unmarshal(a["bands"], &ptrs) != nil || len(ptrs) != 4 || slices.Contains(ptrs, nil) {
 		return argErr("bands: expected four numbers")
+	}
+	b := make([]float64, len(ptrs))
+	for i, x := range ptrs {
+		b[i] = *x
 	}
 	for i, x := range b {
 		if math.IsNaN(x) || x < 0 || x > 100 || (i > 0 && x <= b[i-1]) {

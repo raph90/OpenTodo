@@ -2,6 +2,8 @@ package agenttools
 
 import (
 	"context"
+	"fmt"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"maps"
 	"strings"
 	"testing"
@@ -220,5 +222,44 @@ func TestUndoEffectOfKeptAwayProject(t *testing.T) {
 		if err := f.reg.exclusions.Set(t.Context(), "u1", "work", false, nil); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// PR 209 review: holding actions only for a stat read as a fading estimate.
+func TestHoldsOnlyOnFadingEstimates(t *testing.T) {
+	f := effectFixture(t)
+	f.put("u1", "stat", "avg", map[string]any{"title": "Avg", "kind": "measured", "measure_id": "weight", "read": "average", "zero": 90, "hundred": 75, "created_at": 1})
+	f.put("u1", "stat", "rate", map[string]any{"title": "Rate", "kind": "measured", "activity_id": "takeaway", "zero": 0, "hundred": 5, "created_at": 1})
+	hold := func(stat string) error {
+		_, err := f.call(agent("u1"), "add_effect", map[string]any{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": stat, "holds": true})
+		return err
+	}
+	for _, stat := range []string{"avg", "rate"} {
+		if err := hold(stat); !isArgErr(err) {
+			t.Fatalf("%s: holding action accepted: %v", stat, err)
+		}
+	}
+	if err := hold("lean"); err != nil {
+		t.Fatalf("fading estimate refused: %v", err)
+	}
+}
+
+// PR 209 review: list_effects and list_activity_logs cap their lists.
+func TestTrackingListsAreCapped(t *testing.T) {
+	f := effectFixture(t)
+	for i := range MaxItems + 5 {
+		f.put("u1", "effect", fmt.Sprintf("e%03d", i), map[string]any{"source_kind": "task", "source_id": "call", "target_kind": "stat", "target_id": "nutrition", "amount": 1, "created_at": 1})
+	}
+	out := f.mustCall(agent("u1"), "list_effects", nil)
+	if n := len(out["effects"].([]map[string]any)); n != MaxItems || out["truncated"] != true {
+		t.Fatalf("effects: %d, truncated %v", n, out["truncated"])
+	}
+	for i := range MaxItems + 5 {
+		dev := fmt.Sprintf("d%03d", i)
+		f.put("u1", "habit_tally", habits.TallyID("choc", "2026-10-12", dev), map[string]any{"series_id": "choc", "date": "2026-10-12", "device": dev, "count": 1})
+	}
+	out = f.mustCall(agent("u1"), "list_activity_logs", map[string]any{"id": "choc", "from": "2026-10-01", "to": "2026-10-12"})
+	if n := len(out["logs"].([]map[string]any)); n != MaxItems || out["truncated"] != true {
+		t.Fatalf("logs: %d, truncated %v", n, out["truncated"])
 	}
 }

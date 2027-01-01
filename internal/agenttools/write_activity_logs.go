@@ -89,6 +89,11 @@ func (r *Registry) listActivityLogs(ctx context.Context, userID string, a args) 
 		}
 		return logs[i].Number("created_at") > logs[j].Number("created_at")
 	})
+	// Newest first, at most MaxItems: a long history says it was cut (mcp-server design D3).
+	truncated := len(logs) > MaxItems
+	if truncated {
+		logs = logs[:MaxItems]
+	}
 	out := []map[string]any{}
 	for _, x := range logs {
 		row := map[string]any{"id": x.String("id"), "date": x.String("date"), "amount": x.Number("count"),
@@ -107,8 +112,12 @@ func (r *Registry) listActivityLogs(ctx context.Context, userID string, a args) 
 		}
 		out = append(out, row)
 	}
-	return map[string]any{"id": id, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
-		"from": from, "to": to, "logs": out, "server_time": r.serverTime()}, nil
+	res := map[string]any{"id": id, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
+		"from": from, "to": to, "logs": out, "server_time": r.serverTime()}
+	if truncated {
+		res["truncated"] = true
+	}
+	return res, nil
 }
 
 // activityLog finds a log the History lets one change: the winning version of a live log of an open activity.

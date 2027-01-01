@@ -219,6 +219,10 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 	}
 	for _, it := range items {
 		id, _ := it["id"].(string)
+		// The tools trim an id (args.str): seal under, and send, the same spelling.
+		if t := strings.TrimSpace(id); t != id {
+			id, it["id"] = t, t
+		}
 		if spec.create && id == "" {
 			// A plaintext-free create needs the id before the server sees the call.
 			has := false

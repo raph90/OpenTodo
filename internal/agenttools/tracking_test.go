@@ -39,6 +39,8 @@ func TestCreateAndUpdateEveryStatKind(t *testing.T) {
 	}
 	bad := []map[string]any{
 		{"id": measured, "bands": []float64{50, 40, 60, 90}},
+		// PR 209 review: a null band is not a zero.
+		{"id": measured, "bands": []any{nil, 25, 50, 75}},
 		{"id": measured, "fade": "sometimes"},
 		{"id": measured, "zero": 80},
 		{"id": measured, "measure_id": "nope"},

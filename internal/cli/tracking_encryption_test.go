@@ -46,8 +46,8 @@ func TestMCPBridgeTrackingWrites(t *testing.T) {
 		// An id in capitals: the server keeps it lowercased, so the note is sealed for that (PR 209 review).
 		toolCall("log_activity", map[string]any{"id": "act00001", "amount": 5, "note": "salmon at the salad bar", "log_id": "0B6F1E2A-3C4D-4E5F-8A9B-0C1D2E3F4A5B"}),
 		toolCall("update_measure", map[string]any{"id": "meas0002", "title": "Sweets spend", "unit": "pounds"}),
-		toolCall("update_measure_reading", map[string]any{"id": "read0001", "note": "birthday cake"}),
-		toolCall("update_activity_log", map[string]any{"id": "tall0001", "note": "milk, after lunch"}),
+		toolCall("update_measure_reading", map[string]any{"id": " read0001 ", "note": "birthday cake"}), // PR 209 review: a padded id
+		toolCall("update_activity_log", map[string]any{"id": " tall0001", "note": "milk, after lunch"}),
 		toolCall("list_activity_logs", map[string]any{"id": "act00001"}),
 		toolCall("list_effects", map[string]any{}),
 	)
