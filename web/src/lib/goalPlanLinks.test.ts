@@ -258,4 +258,15 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     expect(view.goals.map((g) => [g.goalId, g.items.filter((i) => i.task.id === moved.id).map((i) => i.day)])).toEqual([['g', ['2027-01-12']], ['h', ['2027-01-12']]])
     expect(view.kept).toBe(1)
   })
+
+  it('adds a check-in planned on another goal only inside the linking goal\'s dates', () => {
+    const gym = task('gym', { habit: true, recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const feb = record('gym', '2027-02-01', { plan_goal_id: 'h' })
+    const all = [gym, feb]
+    const a = linkedPlan(input({ links: [link('habit', 'gym')], tasks: all, window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    const b = linkedPlan(input({ goalId: 'h', links: [link('habit', 'gym', 'h')], tasks: all, window: { from: '2027-01-25', to: '2027-02-28' } }), ctx)
+    const view = planPeriod({ from: '2027-02-01', to: '2027-02-07' }, ['g', 'h'], [feb], ctx, { byGoal: new Map([['g', a], ['h', b]]), weekStartOf: monday })
+    const under = (goal: string) => view.goals.find((g) => g.goalId === goal)?.items.filter((i) => i.task.id === feb.id).map((i) => i.day) ?? []
+    expect([under('g'), under('h')]).toEqual([[], ['2027-02-01']])
+  })
 })

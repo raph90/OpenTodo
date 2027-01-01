@@ -55,8 +55,8 @@ export interface LinkedPlan {
   circles: PlanCircle[]
   /** Keyed by the week's first day (ISO week) or the month "YYYY-MM". */
   sector: SectorItem[]
-  /** Every piece of each linked habit drawn by day: a check-in of one planned elsewhere belongs here too. */
-  habits: string[]
+  /** Every piece of each linked habit drawn by day, with the goal's window: a check-in of one planned elsewhere on a day inside it belongs here too. */
+  habits: { id: string; from: string; to: string }[]
 }
 
 export interface LinkInput {
@@ -129,7 +129,7 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     }
   }
   const circles: PlanCircle[] = []
-  const byDay: string[] = []
+  const byDay: LinkedPlan['habits'] = []
   const roots = new Set<string>()
   for (const h of habits) {
     // The habit's whole lineage: a resumed or "This and following" piece continues it, drawn once
@@ -148,7 +148,7 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
       else days.push(...habitDays(x, records, ctx))
     }
     for (const x of spans) if (!habitTarget(x.piece)) {
-      byDay.push(...pieces.map((p) => p.task.id))
+      byDay.push(...pieces.map((p) => ({ id: p.task.id, from: w.from, to: w.to })))
       break
     }
     items.push(...days)

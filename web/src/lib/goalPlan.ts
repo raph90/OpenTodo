@@ -367,8 +367,11 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     }
     // A check-in planned on another goal and moved here from a day outside the window has no
     // linked copy to replace: it still belongs to each goal drawing its habit by day (PR 203 review).
-    const drawn = new Set(l.habits)
-    for (const p of plannedItems.values()) if (p.task.series_id && drawn.has(p.task.series_id)) add(g, p)
+    const drawn = new Map(l.habits.map((h) => [h.id, h]))
+    for (const p of plannedItems.values()) {
+      const h = p.task.series_id ? drawn.get(p.task.series_id) : undefined
+      if (h && p.day && p.day >= h.from && p.day <= h.to) add(g, p)
+    }
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false
