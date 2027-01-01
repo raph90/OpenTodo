@@ -8,7 +8,7 @@ import { logsOfCheckIn } from '../../lib/checkInActivities'
 import { currentLocale, t } from '../../lib/i18n'
 import { useHabitTallies } from '../../lib/localData'
 import type { HabitTally, Task } from '../../lib/types'
-import { Button, Field, Icon, Input, ListGroupHeader, Select } from '../../ui'
+import { Button, Field, Icon, Input, Select } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { LogDialog } from './activities/LogDialog'
@@ -23,7 +23,7 @@ export function CheckInActivities({ record, date, tasks, today }: { record: Task
   const editingActivity = editing && byId(editing.series_id)
   return (
     <section className="mt-4" aria-label={t('Activities')} data-checkin-activities>
-      <ListGroupHeader title={t('Activities')} />
+      <h3 className="px-2 pb-1 text-meta font-medium text-muted">{t('Activities')}</h3>
       {logs.length > 0 && (
         <ul className="mb-2">
           {logs.map((row) => {
