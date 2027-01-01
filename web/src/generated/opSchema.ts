@@ -2263,6 +2263,11 @@ export interface HabitTallyFields {
   /** Date moves replace an immutable tally. Retain one original identity and clock. */
   log_origin?: string
   log_revision?: number
+  /**
+   * The habit check-in this activity log was logged inside (fork change checkin-activities):
+   * the check-in record's id; "" for a log of its own.
+   */
+  checkin_id?: string
 }
 
 /**
@@ -2393,7 +2398,7 @@ export const OP_DEFAULTS = {
     completed_at: 0, daily_at: 0, monthly_at: 0, focus_date: '', focus: '', closed_at: 0, tomorrow_note: '', closed_day: '', carry_over: '', slots_date: '', slots: '', focus_slots: '',
   } satisfies Omit<Review, 'id' | '_clock'>,
   habit_tally: {
-    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null, log_origin: '', log_revision: 0,
+    series_id: '', date: null, device: '', count: 0, note: '', created_at: 0, deleted_at: null, activity_restore: null, log_origin: '', log_revision: 0, checkin_id: '',
   } satisfies Omit<HabitTally, 'id' | '_clock'>,
   habit_instance: {
     series_id: '', date: null, time: '', moved_to: null, outcome: 'open', completed_at: null, created_at: 0, deleted_at: null,

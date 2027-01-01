@@ -5539,6 +5539,7 @@
     },
     "habit_tally": {
       "activity_restore": "activity_restore",
+      "checkin_id": "string",
       "count": "number",
       "created_at": "number",
       "date": "date",

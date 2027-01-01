@@ -20,6 +20,7 @@ import { act } from '../actionError'
 import { useToday } from '../useViews'
 import { dayNote, type DayNoteTarget } from './dayNoteStore'
 import { pickDay } from './habitUndo'
+import { CheckInActivities } from './CheckInActivities'
 import { useSoleHost } from './soleHost'
 
 
@@ -49,6 +50,7 @@ export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, sou
         <>
           {measureUnit(series) !== null && !record.skipped && !record.slipped && !record.failed && <DayValue key={record.id} record={record} unit={measureUnit(series)!} />}
           <TaskNotes task={record} readOnly={false} />
+          {!record.skipped && !record.slipped && !record.failed && <CheckInActivities record={record} date={date} tasks={tasks} today={today} />}
         </>
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label={t('How did the day go?')} data-day-note-state>

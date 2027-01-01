@@ -1,0 +1,1 @@
+Activities inside a habit check-in: open a done day of a habit such as Salad bar and add what it held (Fish 150 g, Protein 35 g). They count like any log, an activity's History says "from Salad bar", and taking the check-in back keeps them with an offer to remove them. Assistants log inside a check-in with `log_activity`'s `habit`, and `get_habit` lists each day's activities.

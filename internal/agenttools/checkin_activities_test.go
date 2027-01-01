@@ -1,0 +1,46 @@
+package agenttools
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/OpenTodoApp/opentodo/internal/habits"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+)
+
+// Activities inside a habit check-in (OpenSpec change checkin-activities): log_activity's
+// habit ties the log to the day's kept check-in; get_habit lists each day's activities.
+func TestLogActivityInsideACheckIn(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "salad", "Salad bar", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.task("u1", "fish", "Fish", map[string]any{"habit": true, "habit_activity": true, "habit_unit": "g", "habit_step": 100, "position": 4})
+	// No check-in that day: refused, nothing written.
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "fish", "amount": 150, "habit": "salad"}); toolCode(err) != "invalid_input" || !strings.Contains(err.Error(), "no done or tiny check-in") {
+		t.Fatalf("without a check-in = %v", err)
+	}
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "salad", "date": "2026-10-12", "state": "done"})
+	record := opsync.OccurrenceID("salad", "2026-10-12")
+	item := f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "fish", "amount": 150, "habit": "salad", "note": "salmon"})["results"].([]map[string]any)[0]
+	if item["checkin_id"] != record || item["total"] != 150.0 {
+		t.Fatalf("logged = %v", item)
+	}
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "fish", "set_total": 10, "habit": "salad"}); !isArgErr(err) {
+		t.Fatalf("set_total with habit = %v", err)
+	}
+	// A log of its own is not inside the check-in.
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "choc", "amount": 5})
+	days := f.mustCall(agent("u1"), "get_habit", map[string]any{"id": "salad"})["days"].([]habits.DayOut)
+	if len(days) == 0 || days[0].Date != "2026-10-12" || len(days[0].Activities) != 1 {
+		t.Fatalf("days = %+v", days)
+	}
+	a := days[0].Activities[0]
+	if a.ID != "fish" || a.Amount != 150 || a.Untrusted == nil || a.Untrusted.Title != "Fish" || a.Untrusted.Unit != "g" || a.Untrusted.Note != "salmon" {
+		t.Fatalf("activity = %+v %+v", a, a.Untrusted)
+	}
+	// Skipped is no check-in to log inside.
+	f.task("u1", "gym", "Gym", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "gym", "date": "2026-10-12", "state": "skipped"})
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "fish", "habit": "gym"}); toolCode(err) != "invalid_input" {
+		t.Fatalf("skipped day = %v", err)
+	}
+}
