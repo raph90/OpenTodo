@@ -711,7 +711,7 @@ function AllDayStrip({ day, deadlines, today, subMap, zone, onOpen, spanRows = 0
       <ul className="space-y-0.5" aria-label={t('All-day events on {date}', { date: day.date })}>
         {shown.map((it) => it.kind === 'deadline'
           ? <li key={`deadline:${it.task.id}`}><DeadlineMarker task={it.task} date={day.date} today={today} variant="chip" onOpen={onOpen} /></li>
-          : <li key={it.ev.id}><EventChip ev={it.ev} sub={subMap.get(it.ev.subscriptionId)} zone={zone} /></li>)}
+          : <li key={it.ev.id}><EventChip ev={it.ev} sub={subMap.get(it.ev.subscriptionId)} zone={zone} day={day.date} /></li>)}
       </ul>
       {/* With a mouse the day's one "+N more" comes after its tasks (DayHeader). */}
       {more && capped && (

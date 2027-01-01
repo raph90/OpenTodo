@@ -105,6 +105,36 @@ describe('people', () => {
   })
 })
 
+describe('calendar events (calendar-event-search)', () => {
+  it('lists a cached event once, with its day and calendar, and opens its day with its details', async () => {
+    const { revealedEvent } = await import('../../lib/eventSearch')
+    const day = '2030-03-04'
+    await db.calendarSubscriptions.put({ id: 's1', name: 'Work', color: '#3b82f6', enabled: true, lastSuccessAt: 0 } as never)
+    // A calendar turned off: the Calendar draws none of its events, so Search lists none.
+    await db.calendarSubscriptions.put({ id: 's2', name: 'Old', color: '#64748b', enabled: false, lastSuccessAt: 0 } as never)
+    await db.calendarEvents.put({ id: 'off', subscriptionId: 's2', uid: 'x', summary: 'Dentist (old)', location: '', start: { date: day }, end: { date: day }, allDay: true, free: false })
+    await db.calendarEvents.bulkPut([
+      { id: 'e1', subscriptionId: 's1', uid: 'dentist', summary: 'Dentist', location: 'High St', start: { date: day, time: '09:00' }, end: { date: day, time: '10:00' }, allDay: false, free: false },
+      { id: 'e2', subscriptionId: 's1', uid: 'dentist', summary: 'Dentist', location: 'High St', start: { date: '2030-03-11', time: '09:00' }, end: { date: '2030-03-11', time: '10:00' }, allDay: false, free: false },
+    ])
+    navigate({ view: 'inbox' })
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!field())
+    await type(field(), 'dentist')
+    const found = () => [...document.querySelectorAll<HTMLElement>('[data-palette] [role="option"]')].filter((o) => o.textContent?.includes('Dentist'))
+    await waitFor(() => found().length > 0, 'the event')
+    expect(found()).toHaveLength(1)
+    expect(found()[0].textContent).toContain('Work')
+    // Found by its place too.
+    await type(field(), 'high st')
+    await waitFor(() => found().length === 1, 'by its location')
+    await click(found()[0])
+    await waitFor(() => location.pathname === routePath({ view: 'day', date: day }), 'its day')
+    expect(revealedEvent.get()).toEqual({ id: 'e1', date: day })
+    await r.unmount()
+  })
+})
+
 describe('index (2.1)', () => {
   const entries = (tasks: Task[]) => buildEntries({ tasks, projects: [], labels: [], views: [], user: null })
   const finds = (q: string, label: string, secondary = '') => matchPrepared(prepareQuery(q), prepare(label, secondary), label.length).tier > 0
