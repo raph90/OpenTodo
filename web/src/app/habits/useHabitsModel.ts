@@ -10,7 +10,7 @@ import { useLiveTasks } from '../../lib/liveTasks'
 import { habitTimesOf } from '../../lib/habitTimes'
 import { useHabitInstances, useProjects, useRemindersOf, useUserPrefsRow } from '../../lib/localData'
 import type { HabitInstance, Task } from '../../lib/types'
-import { compareHabitsIn, habitPart, habitRank, HABIT_PARTS, type HabitPart } from '../../lib/habitOrder'
+import { compareHabitsIn, habitPart, habitRank, HABITS_SCREEN_PARTS, type HabitPart } from '../../lib/habitOrder'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import type { HueName } from '../../ui'
@@ -46,7 +46,7 @@ export function useHabitsModel(day: string, today: string) {
     return {
       rowsOf, open, graduated,
       known: new Set(habits.map((x) => x.id)),
-      groups: HABIT_PARTS.map((g) => ({ g, items: open.filter((x) => groupOf(x) === g) })).filter((x) => x.items.length > 0),
+      groups: HABITS_SCREEN_PARTS.map((g) => ({ g, items: open.filter((x) => groupOf(x) === g) })).filter((x) => x.items.length > 0),
       count: open.length,
     }
   }, [tasks, stored])

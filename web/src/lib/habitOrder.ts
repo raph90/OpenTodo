@@ -16,8 +16,11 @@ export function habitPart(task: Pick<Task, 'evening' | 'day_part'>): HabitPart {
   return 'any'
 }
 
-/** The parts in the order the screen lists them. */
+/** The parts in the day's order, as Today's pills show them. */
 export const HABIT_PARTS: readonly HabitPart[] = ['morning', 'afternoon', 'evening', 'any']
+
+/** The parts as the Habits screen lists them: Any time first, then the day's order. */
+export const HABITS_SCREEN_PARTS: readonly HabitPart[] = ['any', 'morning', 'afternoon', 'evening']
 
 /** Each placed habit's rank, from the stored list; anything malformed places nothing. */
 export function habitRank(stored: unknown): Map<string, number> {

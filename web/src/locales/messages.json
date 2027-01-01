@@ -9606,7 +9606,6 @@
     "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
-    "web/src/app/goals/GoalsSidebar.tsx",
     "web/src/app/goals/goalsTabs.ts",
     "web/src/lib/shortcuts.ts"
   ],
@@ -13346,6 +13345,7 @@
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
     "web/src/app/calendar/SlotDialog.tsx",
+    "web/src/app/goals/GoalTreeList.tsx",
     "web/src/app/objectives/ObjectiveCards.tsx"
   ],
   "Move {name} (Alt+Up or Alt+Down)": [
@@ -20841,7 +20841,7 @@
   "Show more": [
     "web/src/app/EntityNote.tsx",
     "web/src/app/UnlinkedMentions.tsx",
-    "web/src/app/goals/GoalsSidebar.tsx",
+    "web/src/app/goals/GoalTreeList.tsx",
     "web/src/app/goals/HabitValues.tsx",
     "web/src/app/habits/CheckIns.tsx",
     "web/src/app/notes/Journal.tsx",
@@ -21517,6 +21517,9 @@
     "web/src/app/notes/NotesPage.tsx",
     "web/src/lib/rules/sentence.ts"
   ],
+  "Sort by date": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Sort by name": [
     "web/src/app/SidebarProjects.tsx"
   ],
@@ -22061,7 +22064,7 @@
     "web/src/app/ShareSubprojects.tsx"
   ],
   "Subgoals of {name}": [
-    "web/src/app/goals/GoalsSidebar.tsx"
+    "web/src/app/goals/GoalTreeList.tsx"
   ],
   "Subject": [
     "web/src/lib/desk.ts",

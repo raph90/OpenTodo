@@ -1,4 +1,4 @@
-// The sidebar's goal tree (fork: goals-sidebar-tree): open goals nested by relationship
+// The Goals screen's goal tree (fork: goals-sidebar-tree): open goals nested by relationship
 // and the per-device fold state. Like projects.ts, the fold lives in the local `meta`
 // table and is never synced. Unlike projects, goals start unfolded: no "initialised" flag.
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -15,8 +15,14 @@ export interface GoalNode {
 
 export const COLLAPSED_GOALS_KEY = 'collapsedGoals'
 
+/** Soonest target date first, then soonest start, goals without dates last, then the manual order (goal-manual-order). */
+export function compareGoalDates(a: Goal, b: Goal): number {
+  const by = (x: string | null, y: string | null) => (x === y ? 0 : !x ? 1 : !y ? -1 : x < y ? -1 : 1)
+  return by(a.target_date, b.target_date) || by(a.start_date, b.start_date) || compareByPosition(a, b)
+}
+
 /** Share nodes, not rendered paths: a folded branch can hide exponentially many paths. */
-export function buildGoalTree(goals: readonly Goal[], links: readonly GoalLink[], selected?: string) {
+export function buildGoalTree(goals: readonly Goal[], links: readonly GoalLink[], selected?: string, order: (a: Goal, b: Goal) => number = compareByPosition) {
   const nodes = new Map<string, GoalNode>()
   for (const item of goals) {
     if (!item.done_at && !item.deleted_at) nodes.set(item.id, { item, children: [], parents: [] })
@@ -28,7 +34,7 @@ export function buildGoalTree(goals: readonly Goal[], links: readonly GoalLink[]
     parent.children.push(child)
     child.parents.push(parent)
   }
-  const compare = (a: GoalNode, b: GoalNode) => compareByPosition(a.item, b.item)
+  const compare = (a: GoalNode, b: GoalNode) => order(a.item, b.item)
   const roots: GoalNode[] = []
   for (const node of nodes.values()) {
     if (!node.parents.length) roots.push(node)

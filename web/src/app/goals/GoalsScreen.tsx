@@ -12,7 +12,7 @@ import { GoalTitle } from './GoalTitle'
 import { GoalForm } from './GoalForm'
 import { GoalPage } from './GoalPage'
 import { useGoalsModel } from './useGoalsModel'
-import { GoalTreeList } from './GoalsSidebar'
+import { GoalTreeList } from './GoalTreeList'
 import type { Goal } from '../../lib/types'
 import { goalTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
@@ -30,6 +30,11 @@ import { goalsTabs, selectGoalsTab, useGoalsTab } from './goalsTabs'
 
 const scoreOrder = createPersistedStore('statScoreOrder', 'ot.stats-score-order', {
   parse: (raw) => raw === 'score', serialize: (on) => on ? 'score' : null,
+})
+
+/** Goals by date instead of the manual order, on this device (goal-manual-order). */
+const goalDateOrder = createPersistedStore('goalDateOrder', 'ot.goals-date-order', {
+  parse: (raw) => raw === 'date', serialize: (on) => on ? 'date' : null,
 })
 
 export function GoalsOff() {
@@ -50,6 +55,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const tab = useGoalsTab(routeTab ?? entryTab)
   const weeks = storedPeriod.use()
   const sortByScore = scoreOrder.use()
+  const byDate = goalDateOrder.use()
   const phone = !useMediaQuery('(min-width: 48rem)')
   const showStats = on && !measure && (stat || (!id && tab === 'stats'))
   const model = useGoalsModel(today, showStats ? weeks : undefined)
@@ -166,6 +172,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
             <Button variant="primary" size="sm" icon="plus" onClick={startCreating} data-new-goal>{t('New goal')}</Button>
           </div>
         )}
+        overflow={<MenuItem label={t('Sort by date')} checked={byDate} onSelect={() => goalDateOrder.set(!byDate)} />}
       />
 
       {model.open.length === 0 && model.completed.length === 0 && (
@@ -176,7 +183,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
       )}
 
       {model.open.length > 0 && (
-        <GoalTreeList goals={model.goals} links={model.links} renderGoal={row} sidebar={false} />
+        <GoalTreeList goals={model.goals} links={model.links} renderGoal={row} byDate={byDate} />
       )}
 
       {model.completed.length > 0 && (

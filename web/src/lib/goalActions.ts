@@ -7,6 +7,7 @@ import { t } from './i18n'
 import { nameId, uuid } from './ids'
 import { isHabitNumber, statIdOf } from './measures'
 import { mutate, mutateMany, type Change } from './ops'
+import { planMove, planStep, type Placement, type PositionChange } from './ordering'
 import type { Goal, GoalLink, GoalMetricEntry } from './types'
 
 export type ParentEdit =
@@ -229,4 +230,25 @@ export async function editGoalMetric(original: GoalMetricEntry, date: string, va
 
 export function deleteGoalMetric(id: string): Promise<void> {
   return mutate('goal_metric_entry', id, { deleted_at: Date.now() })
+}
+
+async function writeGoalPositions(plan: PositionChange[] | null): Promise<boolean> {
+  if (!plan?.length) return false
+  await mutateMany(plan.map((c) => ({ entity: 'goal' as const, entityId: c.id, patch: { position: c.position } })))
+  return true
+}
+
+const siblingGoals = async (ids: readonly string[]) => {
+  const keep = new Set(ids)
+  return (await db.goals.toArray()).filter((g) => keep.has(g.id) && !g.deleted_at)
+}
+
+/** Put a goal at a place among its siblings as a list shows them (goal-manual-order): drag and drop. */
+export async function moveGoalTo(id: string, siblingIds: readonly string[], at: Placement): Promise<boolean> {
+  return writeGoalPositions(planMove(await siblingGoals(siblingIds), id, at))
+}
+
+/** Move a goal one place up or down among its siblings (goal-manual-order): Alt+Up and Alt+Down. */
+export async function stepGoal(id: string, siblingIds: readonly string[], step: -1 | 1): Promise<boolean> {
+  return writeGoalPositions(planStep(await siblingGoals(siblingIds), id, step))
 }
