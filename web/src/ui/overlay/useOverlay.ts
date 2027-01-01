@@ -21,7 +21,7 @@ export function useOverlay({ panel, onClose, modal = true, trigger, blocking = f
   useLayoutEffect(() => { close.current = onClose })
   useBackToClose(modal && backToClose, onClose)
   useEffect(() => {
-    const { pop } = pushOverlay(() => close.current())
+    const { pop } = pushOverlay(() => close.current(), undefined, () => panel.current)
     const unlock = modal ? lockScroll() : () => {}
     const el = panel.current
     const release = modal && blocking ? inertBehind(el) : () => {}
