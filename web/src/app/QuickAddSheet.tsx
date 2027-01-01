@@ -108,7 +108,8 @@ export function withListDefaults({ labels: typed, ...rest }: QuickAddInput, rout
   if (rest.start && rest.start !== 'someday' && !rest.due) defaults.due = null
   const project_id = rest.project_id ?? context?.projectId ?? defaults.project_id
   return { ...defaults, ...rest, project_id,
-    ...(context?.projectId ? { section_id: project_id === context.projectId ? context.sectionId ?? null : null } : {}),
+    // A `/section` typed in the line wins over the one the sheet was opened from (quick-add-section).
+    ...(context?.projectId && !rest.section_id ? { section_id: project_id === context.projectId ? context.sectionId ?? null : null } : {}),
     labels: [...new Set([...viewLabels, ...(typed ?? [])])] }
 }
 

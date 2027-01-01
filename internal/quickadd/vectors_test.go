@@ -46,6 +46,8 @@ func TestSharedVectors(t *testing.T) {
 				Links *[]string `json:"links"`
 				// AssigneeID is compared when a case states it (quick-add-assignee).
 				AssigneeID *string `json:"assigneeId"`
+				// SectionID is compared when a case states it (quick-add-section).
+				SectionID *string `json:"sectionId"`
 			} `json:"expect"`
 		} `json:"cases"`
 	}
@@ -109,6 +111,11 @@ func TestSharedVectors(t *testing.T) {
 				want.AssigneeID = *c.Expect.AssigneeID
 			} else {
 				got.AssigneeID = ""
+			}
+			if c.Expect.SectionID != nil {
+				want.SectionID = *c.Expect.SectionID
+			} else {
+				got.SectionID = ""
 			}
 			if want.Reminders == nil {
 				want.Reminders = []Reminder{}

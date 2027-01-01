@@ -44,6 +44,8 @@ export interface QuickAddInput {
   assignee_id?: string
   /** The activity an `&name` named (fork: plan-activities): the task logs it when completed. */
   activity_id?: string
+  /** The section a `/name` named (quick-add-section): it wins over the row's section. */
+  section_id?: string
 }
 
 /** The slice of a label the resolver needs. */
@@ -133,11 +135,12 @@ export async function toTaskInput(
   if (r.assigneeId) out.assignee_id = r.assigneeId
   if (r.activityId) out.activity_id = r.activityId
   if (r.personId) out.person_id = r.personId
+  if (r.sectionId) out.section_id = r.sectionId
   return out
 }
 
 /** Tokens typed a character at a time (`#home`, `@call`, `p1`, `+30m`, `30m/2h`, `~deep`, a link, `&sam`). */
-const TOKEN_KINDS: ReadonlySet<Chip['kind']> = new Set(['project', 'label', 'priority', 'estimate', 'spent', 'energy', 'link', 'assignee', 'activity', 'person'])
+const TOKEN_KINDS: ReadonlySet<Chip['kind']> = new Set(['project', 'label', 'priority', 'estimate', 'spent', 'energy', 'link', 'assignee', 'activity', 'person', 'section'])
 
 /**
  * Index of the chip Backspace may highlight: the last chip, and only when its text
