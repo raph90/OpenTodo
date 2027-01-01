@@ -92,7 +92,7 @@ export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; 
           </Field>
         </div>}
         <fieldset>
-          <legend className="mb-1.5 flex items-center gap-x-1 text-meta font-medium text-default">{t('Bands start at')}<FieldHint text={t('The score where each band begins; below Bad’s number the stat is Very bad. The stat shows its band’s name and colour.')} /></legend>
+          <legend className="mb-1.5 flex flex-wrap items-center gap-x-1 text-meta font-medium text-default">{t('Bands start at')}<FieldHint text={t('The score where each band begins; below Bad’s number the stat is Very bad. The stat shows its band’s name and colour.')} /></legend>
           <div className="grid grid-cols-4 gap-2">
             {bands.map((v, i) => (
               <label key={names[i]} className="flex flex-col gap-1 text-meta text-muted">

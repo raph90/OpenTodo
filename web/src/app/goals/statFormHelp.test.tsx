@@ -20,6 +20,8 @@ it('a new effort stat explains its kind, resting level, how long effort lasts an
   expect(h.some((x) => x.startsWith('The score with no effort'))).toBe(true)
   expect(h.some((x) => x.startsWith('How long points take to fade'))).toBe(true)
   expect(h.some((x) => x.includes('Very bad'))).toBe(true)
+  // On touch the hint's text takes a full row under the legend, so the legend wraps.
+  expect(document.querySelector('fieldset > legend')!.classList.contains('flex-wrap')).toBe(true)
   await r.unmount()
 })
 

@@ -16,10 +16,25 @@ let listening = false
 const depth = createSignal()
 const notifyDepth = depth.notify
 
+// Open tooltips inside an overlay: the first Escape closes them, not the overlay.
+const escapeClaims = new Set<() => void>()
+
+/** While registered, Escape runs `close` instead of the topmost overlay's handler; returns the unregister. */
+export function claimEscape(close: () => void): () => void {
+  escapeClaims.add(close)
+  return () => { escapeClaims.delete(close) }
+}
+
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Escape' || composing(e)) return
   const top = stack[stack.length - 1]
   if (!top) return
+  if (escapeClaims.size) {
+    e.preventDefault()
+    e.stopPropagation()
+    for (const close of [...escapeClaims]) close()
+    return
+  }
   // A field whose own suggestion list is open closes that list first (data-claims-escape).
   if (e.target instanceof Element && e.target.closest('[data-claims-escape]')) return
   // Capture phase on window: the topmost overlay wins over every other Escape

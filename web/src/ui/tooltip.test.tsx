@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button, IconButton } from './Button'
 import { Icon } from './Icon'
 import { Menu } from './overlay/Menu'
+import { pushOverlay } from './overlay/stack'
 import { render, waitFor } from './test-utils'
 import { keyPress } from '../lib/focusSource'
 import { Tooltip } from './Tooltip'
@@ -45,6 +46,21 @@ describe('Tooltip', () => {
     expect(tip()).toBeNull()
     expect(button.getAttribute('aria-describedby')).toBeNull()
     await r.unmount()
+  })
+
+  it('inside an overlay, the first Escape closes only the tip and the next one the overlay', async () => {
+    const onEscape = vi.fn()
+    const overlay = pushOverlay(onEscape)
+    try {
+      const r = await render(<Tooltip label="Notifications"><button>Bell</button></Tooltip>)
+      await focus(r.container.querySelector('button')!, 'focus')
+      expect(tip()).toBeTruthy()
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+      expect(tip()).toBeNull()
+      expect(onEscape).not.toHaveBeenCalled()
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally { overlay.pop() }
   })
 
   it('opens at once on focus and closes on Escape and on blur', async () => {

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { focusFromKeyboard } from '../lib/focusSource'
 import { useAnchored } from './overlay/anchored'
 import { useOverlayRoot } from './overlay/overlayRoot'
+import { claimEscape } from './overlay/stack'
 import { KeySequence } from './Kbd'
 
 export interface TooltipProps {
@@ -77,12 +78,14 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
   }, [open, hide])
   useEffect(() => { if (!open) tapped.current = false }, [open])
 
-  // Escape closes the tip wherever focus is (also from the control itself).
+  // Escape closes the tip wherever focus is (also from the control itself); inside a
+  // dialog it closes only the tip, and the dialog waits for the next Escape.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    const unclaim = claimEscape(hide)
+    return () => { window.removeEventListener('keydown', onKey, true); unclaim() }
   }, [open, hide])
 
   // Placed when it opens, and again whenever its own size changes: a tip that opened
