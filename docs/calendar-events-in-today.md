@@ -11,24 +11,26 @@ order: 23
 
 <picture><source srcset="images/today-agenda-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/today-agenda-light.webp" alt="Today with a birthday chip and four timed events from a subscribed calendar above the list of tasks."></picture>
 
-If you subscribe to [other calendars](other-calendars.md), Today can show the day's appointments above your tasks, so one page gives you the whole day.
+Today can show appointments from [other calendars](other-calendars.md) alongside your tasks.
 
 ## Turn it on
 
 Open Today's **More actions** menu (the <kbd>⋯</kbd> button in the header, or the bar's menu on a phone) and choose **Show calendar events**. **Hide calendar events** in the same menu turns it off again.
 
-It's off until you turn it on. Your choice is saved with your account, so it follows you to your other devices, and it works offline like any other change.
+The option starts off. Your choice works offline and syncs across devices.
 
 The item only appears once you have at least one subscribed calendar, which needs [calendar feeds](calendar-feeds.md) turned on for the server.
 
 ## What the agenda shows
 
-The agenda sits between the quick add and your first task:
+Select **Calendar** to fold or reopen the agenda on this device. With the heading focused, press <kbd>←</kbd> to fold or <kbd>→</kbd> to reopen.
 
 - All-day and multi-day events come first, as chips.
-- Timed events follow in the order they start, each with its time, title, the calendar's colour dot and its location; while Today is grouped by time of day and ordered by due date, they sit among your tasks instead, unless you turn off **Calendar events in the list** in its Display options.
+- Timed events follow in start order. Each shows its time, title, calendar colour and location.
 - Events marked as *free* in their calendar are drawn as an outline only, as in Day and Week.
 - Events that have already ended today are dimmed.
+
+When you group Today by **Time of day** and sort by **Due date** from earliest to latest, timed events appear among your tasks instead. Folding **Calendar** leaves them there. To keep all events under **Calendar**, turn off **Calendar events in the list** in **Display options**. The heading appears only when it has events to show.
 
 Click an event, or Tab to it and press Enter, to see its time, location and calendar. Events are read-only, as everywhere in OpenTodo; edit them in their own calendar app.
 
@@ -45,7 +47,9 @@ The local hide action affects only Today on this device. Restoring locally hidde
 
 Upcoming has the same choice, in its own **More actions** menu, next to **Show repeating occurrences**. It is off until you turn it on, saved with your account, and separate from Today's choice.
 
-Each day then lists that day's events above its tasks: all-day events as chips, then timed events with the time, title, colour and location. They stay read-only, and they are not part of the day's task count. A day that only has events still gets its heading, through the last day Upcoming lists (up to 92 days ahead). Upcoming's filter does not hide them. Calendars hidden with the **Calendars** button are hidden here too. Offline, the list ends with **Calendars as of** and the time of the last refresh.
+Each day with events has its own **Calendar** heading above its tasks. Fold it to hide just that day's events. Tasks and their count stay the same.
+
+All-day events appear as chips, followed by timed events. A day with only events still gets its heading, through the last day Upcoming lists (up to 92 days ahead). Upcoming's filter does not hide them. Calendars hidden with the **Calendars** button are hidden here too. Offline, the list ends with **Calendars as of** and the time of the last refresh.
 
 ## Offline
 

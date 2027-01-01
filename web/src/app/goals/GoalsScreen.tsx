@@ -53,7 +53,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
   const phone = !useMediaQuery('(min-width: 48rem)')
   const showStats = on && !measure && (stat || (!id && tab === 'stats'))
   const model = useGoalsModel(today, showStats ? weeks : undefined)
-  const [creating, setCreating] = useState<{ tab: typeof tab } | null>(null)
+  const [creating, setCreating] = useState<{ tab: typeof tab; parentId?: string } | null>(null)
   const liveTasks = useLiveTasks()
   const planPanel = usePlanTabPanel()
   const planScores = usePlanScores(model.goals, model.ctx.allTasks ?? liveTasks ?? [], today)
@@ -67,7 +67,8 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
     const ev = model.evaluate(g, 'whole')
     const pct = Math.round(ev.progress * 100)
     return (
-      <button type="button" onClick={() => navigate({ view: 'goals', id: g.id })}
+      <>
+      <button type="button" data-goal-open onClick={() => navigate({ view: 'goals', id: g.id })}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-control px-2 py-2 text-start">
         <span className="min-w-0 flex-1 truncate text-body font-medium text-strong">
           <GoalTitle goal={g} />
@@ -78,6 +79,9 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         <span className="w-10 shrink-0 text-end text-body font-medium tabular-nums text-strong">{pct}%</span>
         <TrendChange trend={goalTrends(g, model.ctx, today).week} span="week" />
       </button>
+      <IconButton icon="plus" label={t('Add subgoal to {name}', { name: g.title })} className="ui-reveal touch-target self-center"
+        onClick={() => setCreating({ tab, parentId: g.id })} />
+      </>
     )
   }
 
@@ -198,7 +202,7 @@ export default function GoalsScreen({ id, tab: routeTab, entryTab, measure, stat
         </section>
       )}
 
-      {creating?.tab === tab && <GoalForm stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={stopCreating} />}
+      {creating?.tab === tab && <GoalForm initialParentId={creating.parentId} stats={model.stats} measures={model.measures} goals={model.goals} habits={model.ctx.allTasks ?? model.ctx.tasks} today={today} onClose={stopCreating} />}
     </PageBody>
   )
 }

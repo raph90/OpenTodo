@@ -41,6 +41,19 @@ async function groceries() {
 }
 
 describe('Completed group in a project', () => {
+  it('distinguishes the built-in completed group from a section named Done', async () => {
+    const { pid } = await groceries()
+    const section = await createSection(pid, 'Done')
+    await createTask({ title: 'Unfinished', project_id: pid, section_id: section })
+    const r = await render(<TaskListView route={{ view: 'project', id: pid }} />)
+    await waitFor(() => !!group(r.container) && r.container.textContent!.includes('Unfinished'))
+    const headers = r.container.querySelectorAll('[data-group-completed]')
+    expect(headers).toHaveLength(1)
+    expect(group(r.container)!.contains(headers[0])).toBe(true)
+    expect(headers[0].querySelector('[data-group-toggle] [data-completion-mark]')).not.toBeNull()
+    await r.unmount()
+  })
+
   it('hidden: completed tasks stay out of the list', async () => {
     const { pid } = await groceries()
     await setListDisplay({ kind: 'project', id: pid }, { showCompleted: false })

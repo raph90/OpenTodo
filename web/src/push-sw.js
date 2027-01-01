@@ -616,6 +616,13 @@
       // Local state may be fresher than the server's (completed or dismissed offline).
       if (task && (task.completed_at || task.deleted_at)) return
       if (reminder && (reminder.deleted_at || (reminder.dismissed_at != null && reminder.dismissed_at >= data.fireAt))) return
+      if (task && task.habit && Number.isFinite(data.fireAt)) {
+        const start = /^(\d{2}):([0-5]\d)$/.exec(prefs && prefs.day_start)
+        const minutes = start ? Number(start[1]) * 60 + Number(start[2]) : 0
+        const date = badgeDay(data.fireAt, minutes <= 360 ? minutes : 0)
+        const day = await readTask(self.__opentodoOccurrenceId(data.taskId, date))
+        if (day && day.completed_at != null && !day.deleted_at) return
+      }
       const text = due(task, data.title, prefs, data.due, data.fireAt)
       await self.registration.showNotification(text.title, {
         body: text.body,

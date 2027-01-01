@@ -218,6 +218,35 @@ describe('the option', () => {
 })
 
 describe('the agenda', () => {
+  it('folds only separate events by keyboard and moves timed events when grouping changes', async () => {
+    await seed([review, conference])
+    await setTodayEventsShown(true)
+    const r = await openToday()
+    await waitFor(() => !!agenda()?.querySelector('[data-agenda-event="conf"]') && !!document.querySelector('[data-day-entry="event"]'))
+    const fold = agenda()!.querySelector<HTMLButtonElement>('[data-group-toggle]')!
+    expect(fold?.textContent).toBe('Calendar')
+    const before = await db.outbox.count()
+    fold.focus()
+    await key(fold, 'ArrowLeft')
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(fold)
+    expect(agenda()!.querySelector('[data-agenda-event]')).toBeNull()
+    expect(document.querySelector('[data-day-entry="event"]')?.textContent).toContain('Design review')
+    expect(r.container.textContent).toContain('Write the report')
+    await key(fold, 'ArrowRight')
+    expect(agenda()!.querySelector('[data-agenda-event="conf"]')).not.toBeNull()
+    expect(await db.outbox.count()).toBe(before)
+
+    await setListDisplay({ kind: 'today' }, { groupBy: 'none' })
+    await waitFor(() => !!agenda()?.querySelector('[data-agenda-event="review"]'))
+    expect(document.querySelector('[data-day-entry="event"]')).toBeNull()
+    expect(document.querySelectorAll('[data-agenda-event="review"]')).toHaveLength(1)
+    await setListDisplay({ kind: 'today' }, { groupBy: 'day' })
+    await waitFor(() => !!document.querySelector('[data-day-entry="event"]'))
+    expect(agenda()!.querySelector('[data-agenda-event="review"]')).toBeNull()
+    await r.unmount()
+  })
+
   it('lists all-day events first, then timed ones in start order; free is an outline, ended is dimmed', async () => {
     await seed([focus, review, standup, conference, school])
     await setTodayEventsShown(true)
@@ -251,6 +280,7 @@ describe('the agenda', () => {
     const r = await openToday()
     // A timed event is a row among the tasks (fork: today-timeline D2).
     await waitFor(() => !!document.querySelector('[data-day-entry="event"] [data-agenda-event="review"]'))
+    expect(agenda()!.querySelector('[data-group-toggle]')).toBeNull()
     const before = await db.outbox.count()
     const button = document.querySelector<HTMLButtonElement>('[data-day-entry="event"] [data-agenda-event="review"]')!
     expect(button.getAttribute('aria-haspopup')).toBe('dialog')

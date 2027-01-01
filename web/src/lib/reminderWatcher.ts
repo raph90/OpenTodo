@@ -97,9 +97,9 @@ export function dueReminders(
   return out.sort((a, b) => (a.reminder.fire_at as number) - (b.reminder.fire_at as number))
 }
 
-/** A skipped day also silences one-offs that did not move with the series. */
-export function skippedHabitDay(day: Task | undefined): boolean {
-  return !!day?.skipped && !!day.completed_at && !day.deleted_at
+/** Done, failed and skipped days all close the occurrence, unlike a partial check-in. */
+export function settledHabitDay(day: Task | undefined): boolean {
+  return day?.completed_at != null && !day.deleted_at
 }
 
 /** One pass over the local store. */
@@ -123,7 +123,7 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const days = due.filter(({ task }) => task.habit)
   if (!days.length) return due
   const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => occurrenceId(task.id, logicalDay(reminder.fire_at!))))
-  const quiet = new Set(days.filter((_, i) => skippedHabitDay(records[i])))
+  const quiet = new Set(days.filter((_, i) => settledHabitDay(records[i])))
   return due.filter((item) => !quiet.has(item))
 }
 

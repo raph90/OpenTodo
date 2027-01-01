@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkInInstance, moveInstance } from './habitInstanceActions'
 import { planTimesReminders } from './habitTimes'
+import { occurrenceId } from './ids'
 import { createTask, mutateMany, resetDeviceId, setTaskCompleted, updateTask } from './ops'
 import { addReminder, dismissReminder, snoozeReminder } from './reminders'
 import { checkReminders, inQuietProject, markShown, startReminderWatcher, type DueReminder, type ProjectLink } from './reminderWatcher'
@@ -154,6 +155,23 @@ describe('reminder watcher', () => {
     await restoreProject(work)
     await restoreProject(home)
     expect((await checkReminders(now + 60_000)).map((d) => d.task.title).sort()).toEqual(['In Garden', 'In Work'])
+  })
+
+  it.each(['done', 'failed', 'skipped'])('quiets a %s habit day, not the next repeat or a reopened day', async (outcome) => {
+    const h = await createTask({ title: 'Read', due: { date: '2026-11-10', time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true })
+    const at = (day: number) => new Date(2026, 10, day, 10).getTime()
+    const daily = await addReminder(h, { kind: 'relative', offset_minutes: 0 })
+    await addReminder(h, { kind: 'absolute', fire_at: at(11) })
+    const id = occurrenceId(h, '2026-11-11')
+    await mutateMany([{ entity: 'task', entityId: id, patch: {
+      series_id: h, occurrence_date: '2026-11-11', completed_at: at(11) - 7_200_000,
+      failed: outcome === 'failed', skipped: outcome === 'skipped',
+    } }])
+    expect(await checkReminders(at(11))).toEqual([])
+    expect((await checkReminders(at(12))).map((d) => d.reminder.id)).toEqual([daily])
+    await updateTask(id, { completed_at: null })
+    expect(await checkReminders(at(11))).toHaveLength(2)
   })
 
   it('a check-in made before the times changed keeps the time it now stands for quiet (#42 C6)', async () => {

@@ -70,6 +70,17 @@ async function open(project: string) {
 }
 
 describe('a habit in its project list', () => {
+  it('puts a timed habit in the same wide date track as project tasks', async () => {
+    const { project } = await projectWithHabit({ due: { date: TODAY, time: '12:00' }, estimate_minutes: 15 })
+    const r = await open(project)
+    await waitFor(() => habitRows().length === 1, 'habit')
+    const [row] = habitRows()
+    expect(row.querySelector('[data-row-time]')?.textContent).toBe('12:00')
+    expect(row.querySelector('[data-row-cell="date"] [data-when-time]')?.textContent).toBe('12:00')
+    expect(row.querySelector('[data-row-cell="estimate"]')?.textContent).toContain('15m')
+    await r.unmount()
+  })
+
   it('refreshes the kept mark when the viewer zone changes without a date change', async () => {
     vi.setSystemTime(new Date(2026, 9, 14, 12))
     const zone = vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')

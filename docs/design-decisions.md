@@ -13,6 +13,7 @@ Each row is a design choice the maintainer made, newest first. Read this page be
 
 | Date | Decision | From |
 | --- | --- | --- |
+| 2027-01-01 | Separate completed work on Today and in projects with a divider, shaded heading and checkmark (A). Shading every completed row (B) would give past work too much emphasis. Keep the same property columns across rows with different metadata. | `daily-list-and-habit-alerts` |
 | 2026-12-31 | Show one editable row per parent goal (A). A compact picker (B) saves space but hides the other weights. Rows let people compare contributions before saving. | `multi-parent-goals` |
 | 2026-12-31 | Review linked activity amounts in a sheet (B). Inline matching (A) leaves too little room to compare past entries on phones. | `linked-activity-logs` |
 | 2026-12-31 | Wrap action cards above the tasks or dashboard panels (A). A single column of compact rows (B) pushes the panels farther down on wide screens. Each habit keeps its own date. | `view-action-cards` |

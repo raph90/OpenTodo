@@ -121,11 +121,11 @@ export function useUpcomingAgenda(active: boolean, today: string, through: strin
 }
 
 /** One day's agenda, above that day's tasks. Nothing when the day has no events. */
-export function UpcomingDayEvents({ day, subMap, zone }: { day: DayEvents; subMap: Map<string, CalendarSubscription>; zone?: string }) {
+export function UpcomingDayEvents({ date, day, subMap, zone }: { date: string; day: DayEvents; subMap: Map<string, CalendarSubscription>; zone?: string }) {
   if (day.allDay.length === 0 && day.timed.length === 0) return null
   return (
     <section aria-label={t('Calendar events')} className="mb-2 space-y-1.5" data-upcoming-events>
-      <AgendaEvents allDay={day.allDay} timed={day.timed} subMap={subMap} zone={zone} />
+      <AgendaEvents upcomingDate={date} allDay={day.allDay} timed={day.timed} subMap={subMap} zone={zone} />
     </section>
   )
 }
@@ -152,7 +152,7 @@ export function useUpcomingList(active: boolean, taskGroups: readonly ListGroup[
     const { days, subMap } = cal
     return (key: string) => {
       const day = days.get(key)
-      return day ? <UpcomingDayEvents day={day} subMap={subMap} zone={zone} /> : null
+      return day ? <UpcomingDayEvents date={key} day={day} subMap={subMap} zone={zone} /> : null
     }
   }, [cal, zone])
   return { groups, eventsFor, hasEvents: cal.hasEvents, toggle: cal.toggle, status: cal.status, fetchedAt: cal.fetchedAt }

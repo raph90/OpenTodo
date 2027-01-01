@@ -948,7 +948,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
   const meta = card ? (metaItems(m) > 0 || m.project) && <CardMeta m={m} />
     : detailed ? <DetailedMeta m={m} priority={hides('priority_details') ? null : priority} projectMark={projectMark} collapseEmpty={priority !== null && hides('priority_details')}
       labels={m.labels && <LabelChips labels={labels} omit={omitLabel} fit />} />
-    : (metaItems({ ...m, repeat: null }) > 0 || m.project) && <RowLine m={m} projectMark={projectMark} projectColumn={showProject && !hides('project')} slotsOff={slotsOff} />
+    : (metaItems({ ...m, repeat: null }) > 0 || m.project || m.whenTime) && <RowLine m={m} projectMark={projectMark} projectColumn={showProject && !hides('project')} slotsOff={slotsOff} />
   // Expanded rows (row-expand D2): a list row may show its details under it; never a card, the row edited in place or a departing row.
   const canExpand = !!onExpand && !card && !inline && motion !== 'leave'
   const showDetails = canExpand && expanded

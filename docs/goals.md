@@ -10,6 +10,8 @@ order: 52
 
 # Goals
 
+To create a sub-goal, hover over a goal in **Goals** or move keyboard focus to its row. Choose **+**. On touch screens the button is always visible. The new goal counts towards that parent with weight 1 unless you change it.
+
 Choose **Progress** when creating a goal. To **Reach a target**, choose a [measure](measures.md) or [stat](stats.md), enter a start and target score and set your dates. The best reading counts. **Latest value** follows the most recent reading.
 
 To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.

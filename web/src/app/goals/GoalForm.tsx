@@ -50,7 +50,7 @@ async function saveGoalChanges(goal: Goal, opened: GoalInput, input: GoalInput) 
   if (Object.keys(patch).length) await updateGoal(goal.id, patch)
 }
 
-export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { links?: readonly GoalLink[]; entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
+export function GoalForm({ goal: liveGoal, initialParentId, goals, today, links = [], entries = [], habits = [], measures = [], stats = [], effects = [], onClose }: { initialParentId?: string; links?: readonly GoalLink[]; entries?: readonly GoalMetricEntry[]; effects?: readonly Effect[]; goal?: Goal | null; goals: readonly Goal[]; today: string; habits?: readonly Task[]; measures?: readonly Measure[]; stats?: readonly Stat[]; onClose: () => void }) {
   const [goal] = useState(liveGoal)
   const avg = goal ? averageSettings(goal) : null
   const [success, setSuccess] = useState(String(goal?.success_percent ?? ''))
@@ -58,7 +58,7 @@ export function GoalForm({ goal: liveGoal, goals, today, links = [], entries = [
   const [icon, setPickedIcon] = useState(goal?.icon ?? null)
   const [startDate, setStartDate] = useState(goal ? goal.start_date ?? '' : today)
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? '')
-  const parents = useGoalParents(goal?.id, goals, links)
+  const parents = useGoalParents(goal?.id, goals, links, initialParentId)
   const [pinnedToToday, setPinnedToToday] = useState(goal?.pinned_to_today ?? false)
   // Older averaging kinds open as Average, so saving writes the Average fields (D4).
   const [metricKind, setMetricKind] = useState(goal && isAverageGoal(goal) ? 'average' : goal?.metric_kind ?? '')

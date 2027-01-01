@@ -15,6 +15,8 @@ Every list ends with the tasks you ticked off in it, in a folded **Completed** g
 
 ## The Completed group
 
+In a project, **Completed** has a shaded heading with a checkmark and a divider above it. **Done today** uses the same heading on Today.
+
 - The group starts closed and its heading shows how many tasks it holds. Click the heading to open or close it; the app remembers which on this device.
 - Untick a task in the group and it goes back among the open tasks. Complete one and it moves into the group.
 - It holds the tasks the list would hold if they were still open, so Upcoming keeps only those dated after today. Today has [Done today](today-limit.md#done-today) instead.

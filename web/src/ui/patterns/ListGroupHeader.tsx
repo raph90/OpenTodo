@@ -24,6 +24,7 @@ import { inlineKey } from '../../lib/direction'
 
 export interface ListGroupHeaderProps {
   title: ReactNode
+  completed?: boolean
   /** A decorative catalogue icon beside the title, when available. */
   icon?: string | null
   /** Open tasks beneath the header (omit to show none). */
@@ -69,7 +70,7 @@ const GROUP_LABEL = 'min-w-0 truncate text-meta font-semibold text-muted'
  */
 export const GroupBarContext = createContext(true)
 
-export function ListGroupHeader({ title, icon, count, countLabel, kind = 'generated', collapsed, onToggle, actions, actionsAlwaysVisible = false, note, detail, level = 2, testId, className = '', bar: ownBar, hue }: ListGroupHeaderProps) {
+export function ListGroupHeader({ title, completed, icon, count, countLabel, kind = 'generated', collapsed, onToggle, actions, actionsAlwaysVisible = false, note, detail, level = 2, testId, className = '', bar: ownBar, hue }: ListGroupHeaderProps) {
   const filled = use(GroupBarContext)
   const bar = ownBar ?? filled
   const H = level === 2 ? 'h2' : level === 3 ? 'h3' : 'h4'
@@ -78,6 +79,7 @@ export function ListGroupHeader({ title, icon, count, countLabel, kind = 'genera
   const collapsible = onToggle !== undefined
   const text = (
     <>
+      {completed && <span aria-hidden="true" data-completion-mark className="inline-flex text-muted"><Icon name="check" size="sm" /></span>}
       {icon && <CatalogueIcon name={icon} size="xs" className="text-default" />}
       <span className={`${GROUP_LABEL} ${detail ? 'shrink-0' : ''}`} data-group-label={kind}>{title}</span>
       {/* The count: a plain faint figure in a list (calm-precise-desktop D2); a quiet pill on a board column and the phone's group name (list-alignment D2). */}
@@ -86,7 +88,7 @@ export function ListGroupHeader({ title, icon, count, countLabel, kind = 'genera
     </>
   )
   return (
-    <div className={`group flex items-center gap-1.5 ${bar ? (hue ? 'mt-1 min-h-9 row-inset rounded-chip' : 'mx-2 mt-1 min-h-9 border-b border-soft ps-(--row-lead)') : `min-h-9 ${hue ? 'rounded-chip row-inset' : 'px-1'}`} ${hue ? 'ui-group-tint' : ''} ${actionsAlwaysVisible ? 'flex-wrap' : ''} ${className}`} data-group-header data-group-bar={bar || undefined} data-hue={hue} data-testid={testId} data-collapsed={collapsed || undefined}>
+    <div className={`group flex items-center gap-1.5 ${completed ? 'mt-4 min-h-10 border-t border-strong bg-sunken row-inset' : bar ? (hue ? 'mt-1 min-h-9 row-inset rounded-chip' : 'mx-2 mt-1 min-h-9 border-b border-soft ps-(--row-lead)') : `min-h-9 ${hue ? 'rounded-chip row-inset' : 'px-1'}`} ${hue ? 'ui-group-tint' : ''} ${actionsAlwaysVisible ? 'flex-wrap' : ''} ${className}`} data-group-header data-group-completed={completed || undefined} data-group-bar={bar || undefined} data-hue={hue} data-testid={testId} data-collapsed={collapsed || undefined}>
       <H className="flex min-w-0 flex-1 items-center">
         {collapsible ? (
           // Named by its visible title and count (WCAG 2.5.3 Label in Name); aria-expanded says whether it is open.

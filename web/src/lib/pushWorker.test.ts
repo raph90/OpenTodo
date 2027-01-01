@@ -33,6 +33,7 @@ function loadWorker(opts: { windows?: { focused: boolean }[]; maxActions?: numbe
     postMessage: (m: unknown) => scope.messages.push(m), focus: async () => undefined,
   }))
   const self = {
+    __opentodoOccurrenceId: occurrenceId,
     crypto: globalThis.crypto,
     location: { origin: 'https://todo.example.com' },
     Notification: opts.maxActions === undefined ? undefined : { maxActions: opts.maxActions },
@@ -84,6 +85,24 @@ async function setup() {
 }
 
 describe('service worker reminder handlers', () => {
+  it('ignores a stale push after an offline habit check-in until the next logical day', async () => {
+    const { taskId, reminderId } = await setup()
+    await setUserPref('day_start', '02:00')
+    const task = (await db.tasks.get(taskId))!
+    const id = occurrenceId(taskId, '2026-11-11')
+    await db.tasks.update(taskId, { habit: true })
+    await db.tasks.add({ ...task, id, series_id: taskId, occurrence_date: '2026-11-11', completed_at: 1 })
+    const sw = loadWorker()
+    const push = (hour: number) => dispatch(sw, 'push', pushEvent({ type: 'reminder', reminderId, taskId, fireAt: new Date(2026, 10, 12, hour).getTime() }))
+    await push(1)
+    expect(sw.shown).toHaveLength(0)
+    await push(2)
+    expect(sw.shown).toHaveLength(1)
+    await db.tasks.update(id, { deleted_at: 2 })
+    await push(1)
+    expect(sw.shown).toHaveLength(2)
+  })
+
   it('uses urgency before a reminder syncs and keeps local urgency for older pushes', async () => {
     const { taskId, reminderId, now } = await setup()
     await setReminderSound(false)

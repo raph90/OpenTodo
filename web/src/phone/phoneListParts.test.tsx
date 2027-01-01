@@ -637,6 +637,13 @@ describe('calendar events, Start with Today and the sample offer in the phone li
     expect(events().map((e) => e.dataset.agendaEvent)).toEqual(['standup', 'review'])
     expect(events()[1].textContent).toContain('Design review')
     expect(before(events()[1], inList(`[data-phone-row="${task}"]`)!)).toBe(true)
+    const fold = inList('[data-upcoming-events] [data-group-toggle]')!
+    expect(fold?.textContent).toBe('Calendar')
+    await click(fold)
+    expect(events()).toHaveLength(0)
+    expect(rowIds()).toEqual([task])
+    await click(fold)
+    expect(events()).toHaveLength(2)
     expect(await choose('data-upcoming-events-toggle')).toContain('Hide calendar events')
     await waitFor(() => !!list() && !inList('[data-upcoming-events]') && rowIds().join() === task, 'the events hidden, the task kept')
     expect(await choose('data-upcoming-events-toggle')).toContain('Show calendar events')

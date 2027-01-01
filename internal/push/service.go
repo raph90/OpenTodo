@@ -587,12 +587,12 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 		dayStart = digest.DayStart(opsync.StringOf(prefs["day_start"]))
 	}
 	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
-	// A whole-day skip covers every reminder, including one-offs and single-time habits.
+	// Done, failed and skipped days close the occurrence, including for one-offs.
 	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
 	if err != nil {
 		return false, err
 	}
-	if day != nil && !day.Deleted() && day.Bool("skipped") && !opsync.IsNull(day["completed_at"]) {
+	if day != nil && !day.Deleted() && !opsync.IsNull(day["completed_at"]) {
 		return true, nil
 	}
 	var raw []string

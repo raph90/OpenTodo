@@ -43,6 +43,21 @@ const atNoon = async <T,>(fn: () => Promise<T>) => {
 const wide = css.slice(css.indexOf('@container row (width >= 40rem) {\n  /* align-content'))
 
 describe('the slots (D2)', () => {
+  it('keeps the wide property grid in place when only some rows have a time', () => atNoon(async () => {
+    const project = { id: 'p', name: 'Personal Maintenance' } as Project
+    const opts = { project, showProject: true, timeColumn: true, slotsOff: 'labels assignee origin' }
+    for (const due of [{ date: '2026-10-14', time: '12:00' }, { date: '2026-10-13' }, null]) {
+      const r = await row({ due, project_id: 'p', estimate_minutes: due?.time ? 15 : null }, opts)
+      const props = r.container.querySelector('[data-row-props]')!
+      expect(props.getAttribute('data-slots-off')).toBe(opts.slotsOff)
+      expect(props.querySelector('[data-row-cell="project"]')?.textContent).toContain(project.name)
+      if (due?.time) expect(props.querySelector('[data-row-cell="date"] [data-when-time]')?.textContent).toBe('12:00')
+      await r.unmount()
+    }
+    // Hiding the leading time with visibility alone still consumes a flex slot and gap.
+    expect(wide).toMatch(/:has\([^)]*\[data-when-time\]\) > \[data-row-time\] \{[^}]*position: absolute/)
+  }))
+
   it('Slots line up when values are missing: every slot has its named track, the date ends the column', () => {
     expect(wide).toMatch(/grid-template-columns: \[project\] var\(--slot-project\) \[labels\] var\(--slot-labels\) \[estimate\] var\(--slot-estimate\) \[date\] var\(--slot-date\) \[assignee\] var\(--slot-assignee\)/)
     for (const slot of ['project', 'labels', 'estimate', 'date', 'assignee']) expect(wide).toContain(`[data-row-cell="${slot}"] { grid-column: ${slot};`)
