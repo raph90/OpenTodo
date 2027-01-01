@@ -189,3 +189,23 @@ it('opens a linked habit\'s note without a record to write through, so the day i
   note.onSelect()
   expect(dayNote.get()).toEqual({ seriesId: 'gym', date: today, occurrenceDate: today })
 })
+
+it('keeps a weekly habit\'s circles under their week in the Plan tab\'s Month', async () => {
+  const g = await goal()
+  const swim = await habit('Swim', { habit_target: 2, habit_period: 'week' })
+  await setGoalLink(g, 'habit', swim)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-week="2026-01-12"] [data-plan-circle]').length === 2, 'week circles')
+  expect(qa('[data-plan-month-extras] [data-plan-circle]')).toHaveLength(0)
+  await page.unmount()
+})
+
+it('unticks a finished habit\'s last day by reopening the habit', async () => {
+  const { setLinkedDay } = await import('../../lib/goalPlanActions')
+  const gym = await habit('Gym')
+  await updateTask(gym, { due: { date: '2026-01-13' }, completed_at: Date.parse('2026-01-13T09:00:00') })
+  await setLinkedDay(gym, '2026-01-13', 'clear', today)
+  expect((await db.tasks.get(gym))!.completed_at).toBeNull()
+})
