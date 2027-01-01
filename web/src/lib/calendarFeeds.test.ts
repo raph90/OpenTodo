@@ -131,6 +131,24 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2028-01-01' })).toBe(true)
   })
 
+  it('moves its own window on to the next day, not a window the Calendar holds (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-01')
+    expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2028-01-01' })).toBe(true)
+    // The next day, after the window went stale: Search's own window moves on.
+    const stale = await cachedWindow()
+    await db.meta.put({ key: 'calendar.events.window', value: { ...stale!, fetchedAt: 0 } })
+    calendarEvents.mockClear()
+    await ensureSearchEvents('2027-01-02')
+    expect(calendarEvents).toHaveBeenCalled()
+    expect(covers(await cachedWindow(), { from: '2026-12-03', to: '2028-01-02' })).toBe(true)
+    // A window the Calendar set over a far stretch is left alone.
+    await ensureEventsFor({ from: '2030-01-01', to: '2031-06-01' })
+    calendarEvents.mockClear()
+    await ensureSearchEvents('2027-01-02')
+    expect(calendarEvents).not.toHaveBeenCalled()
+  })
+
   it('the Calendar checks again after joining Search’s refresh, and fetches its own day', async () => {
     const week = { from: '2027-01-01', to: '2027-01-07' }
     await ensureEventsFor(week)
