@@ -48,7 +48,7 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
   const m = measureInfo(d.id, sources)
   const goals = sources?.goals?.filter((g) => !g.deleted_at && !g.done_at && g.metric_measure_id === d.id) ?? []
   return <>
-    <Field label={t('Measure')}>
+    <Field label={t('Measure')} hint={t('What the score reads: a measure, a habit’s number (streak, strength, rate or amount) or an activity’s logs.')}>
       <Select data-stat-measure value={d.id} onChange={(e) => set({ ...draftMeasure(), id: e.target.value })}>
         <option value="">{t('Choose a measure')}</option>
         {sources?.measures.filter((x) => !x.deleted_at).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
@@ -64,22 +64,22 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
     </Field>
     {d.id.startsWith('activity:') && <>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t('Last days')}><Input type="number" min={1} max={3640} required value={d.days} onChange={(e) => set({ ...d, days: e.target.value })} /></Field>
-        <Field label={t('Average per')}><Select data-stat-rate value={d.period} onChange={(e) => set({ ...d, period: e.target.value })}>
+        <Field label={t('Last days')} hint={t('How many days of logs the average covers.')}><Input type="number" min={1} max={3640} required value={d.days} onChange={(e) => set({ ...d, days: e.target.value })} /></Field>
+        <Field label={t('Average per')} hint={t('Day reads the daily average; Week multiplies it by seven.')}><Select data-stat-rate value={d.period} onChange={(e) => set({ ...d, period: e.target.value })}>
           <option value="day">{t('Day')}</option><option value="week">{t('Week')}</option>
         </Select></Field>
       </div>
-      <Field label={t('Confirm days with')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
+      <Field label={t('Confirm days with')} hint={t('Only days you checked this habit in count, zeroes included, so a day you forgot to log is left out. Without a habit, finished days count, and today once you log it.')}><Select value={d.habit} onChange={(e) => set({ ...d, habit: e.target.value })}>
         <option value="">{t('No habit')}</option>
         {sources?.tasks.filter((h) => isOpenHabit(h) && !isAvoidHabit(h)).map((h) => <option key={h.id} value={h.id}>{h.title}</option>)}
       </Select></Field>
     </>}
-    {m && !m.latest && <Field label={t('Read')}>
+    {m && !m.latest && <Field label={t('Read')} hint={t('Estimate starts at your latest reading and fades without a new one. 7-day average smooths your readings.')}>
       <Select value={d.read} onChange={(e) => set({ ...d, read: e.target.value })}>
         <option value="estimate">{t('Estimate')}</option><option value="average">{t('7-day average')}</option>
       </Select>
     </Field>}
-    {goals.length > 0 && <Field label={t('From goal')}>
+    {goals.length > 0 && <Field label={t('From goal')} hint={t('Copies the goal’s start and target as zero and 100. Later changes to the goal are not copied.')}>
       <Select key={d.id} data-stat-goal defaultValue="" onChange={(e) => {
         const g = goals.find((x) => x.id === e.target.value)
         if (g) set({ ...d, zero: field(g.metric_start), hundred: field(g.metric_target), floor: '' })
@@ -89,11 +89,11 @@ export function StatMeasure({ sources, draft: d, set }: { sources?: EffectSource
       </Select>
     </Field>}
     {m && <div className="grid grid-cols-2 gap-3">
-      <Field label={t('Zero')}><Input data-stat-zero value={d.zero} placeholder={m.unit} onChange={(e) => set({ ...d, zero: e.target.value })} /></Field>
-      <Field label={t('Hundred')}><Input data-stat-hundred value={d.hundred} placeholder={m.unit} onChange={(e) => set({ ...d, hundred: e.target.value })} /></Field>
+      <Field label={t('Zero')} hint={t('The reading that scores 0. If lower is better, this is the higher number.')}><Input data-stat-zero value={d.zero} placeholder={m.unit} onChange={(e) => set({ ...d, zero: e.target.value })} /></Field>
+      <Field label={t('Hundred')} hint={t('The reading that scores 100. A reading past it scores above 100.')}><Input data-stat-hundred value={d.hundred} placeholder={m.unit} onChange={(e) => set({ ...d, hundred: e.target.value })} /></Field>
       {!m.latest && d.read === 'estimate' && <>
-        <Field label={t('Floor')}><Input value={d.floor} placeholder={d.zero} onChange={(e) => set({ ...d, floor: e.target.value })} /></Field>
-        <Field label={t('Fade')}><Select value={d.fade} onChange={(e) => set({ ...d, fade: e.target.value })}>
+        <Field label={t('Floor')} hint={t('Where the estimate fades to without a new reading. Empty: the zero value.')}><Input value={d.floor} placeholder={d.zero} onChange={(e) => set({ ...d, floor: e.target.value })} /></Field>
+        <Field label={t('Fade')} hint={t('How fast the estimate falls towards the floor after seven days without a reading or a holding action.')}><Select value={d.fade} onChange={(e) => set({ ...d, fade: e.target.value })}>
           <option value="slow">{t('Slow')}</option><option value="normal">{t('Normal')}</option><option value="fast">{t('Fast')}</option>
         </Select></Field>
       </>}

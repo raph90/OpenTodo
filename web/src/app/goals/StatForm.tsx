@@ -5,7 +5,8 @@ import { bandsInOrder, createStat, updateStat } from '../../lib/statActions'
 import { t } from '../../lib/i18n'
 import { MEASURED_BOUNDS } from '../../lib/statLevel'
 import type { Stat } from '../../lib/types'
-import { Button, Dialog, DialogFooter, ErrorText, Field, Input, SegmentedControl } from '../../ui'
+import { Button, Dialog, DialogFooter, ErrorText, Field, FieldHint, Input, SegmentedControl } from '../../ui'
+import { HelpLink } from '../help/HelpLink'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { navigate } from '../router'
@@ -67,11 +68,13 @@ export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; 
   return (
     <Dialog title={stat ? t('Edit stat') : t('New stat')} onClose={onClose} placement="sheet" testId="stat-form">
       <form className="space-y-4" onSubmit={submit} data-stat-form>
-        {!stat && <SegmentedControl label={t('Kind')} value={kind} onChange={(k) => {
-          setKind(k)
-          setBands((k === 'measured' ? MEASURED_BOUNDS : [20, 40, 60, 80]).map(String))
-          setError(undefined)
-        }} options={[{ id: 'effort', label: t('Effort') }, { id: 'measured', label: t('Measured') }, { id: 'composite', label: t('Composite') }]} />}
+        {!stat && <Field label={t('Kind')} hint={t('Effort adds up points from what you do and fades back to where it rests. Measured turns a reading, such as your weight, a habit’s streak or how often you log an activity, into 0 to 100. Composite mixes other stats by weight.')}>
+          <SegmentedControl label={t('Kind')} value={kind} onChange={(k) => {
+            setKind(k)
+            setBands((k === 'measured' ? MEASURED_BOUNDS : [20, 40, 60, 80]).map(String))
+            setError(undefined)
+          }} options={[{ id: 'effort', label: t('Effort') }, { id: 'measured', label: t('Measured') }, { id: 'composite', label: t('Composite') }]} />
+        </Field>}
         <Field label={t('Name')}>
           <div className="flex items-center gap-2">
             <SidebarAppearance color={color} onColor={setColor} icon={icon} onIcon={setIcon} />
@@ -80,16 +83,16 @@ export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; 
         </Field>
         {kind === 'measured' && <StatMeasure sources={sources} draft={draft} set={setDraft} />}
         {kind === 'effort' && <div className="grid grid-cols-1 gap-3 sm:grid-cols-[6rem_1fr]">
-          <Field label={t('Rests at')}>
+          <Field label={t('Rests at')} hint={t('The score with no effort, from 0 to 100. Points move it up or down, and it fades back here.')}>
             <Input inputMode="numeric" value={baseline} onChange={(e) => { setBaseline(e.target.value); setError(undefined) }} data-stat-baseline />
           </Field>
-          <Field label={t('Effort lasts')}>
+          <Field label={t('Effort lasts')} hint={t('How long points take to fade. Half of them fade in about five days; this sets how long the rest take.')}>
             <SegmentedControl label={t('Effort lasts')} value={lasts} onChange={setLasts}
               options={LASTS.map((id) => ({ id, label: id === 'days' ? t('Days') : id === 'weeks' ? t('Weeks') : t('Months') }))} />
           </Field>
         </div>}
         <fieldset>
-          <legend className="mb-1.5 text-meta font-medium text-default">{t('Bands start at')}</legend>
+          <legend className="mb-1.5 flex items-center gap-x-1 text-meta font-medium text-default">{t('Bands start at')}<FieldHint text={t('The score where each band begins; below Bad’s number the stat is Very bad. The stat shows its band’s name and colour.')} /></legend>
           <div className="grid grid-cols-4 gap-2">
             {bands.map((v, i) => (
               <label key={names[i]} className="flex flex-col gap-1 text-meta text-muted">
@@ -102,6 +105,7 @@ export function StatForm({ stat, sources, onClose }: { sources?: EffectSources; 
         </fieldset>
         {error && <ErrorText data-stat-error>{error}</ErrorText>}
         <DialogFooter>
+          <HelpLink screen="goals/stats" topic={t('Stats')} className="me-auto" />
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary" size="sm" disabled={!title.trim()} data-stat-save>{stat ? t('Save') : t('Create stat')}</Button>
         </DialogFooter>
