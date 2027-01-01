@@ -1295,6 +1295,7 @@
     "web/src/app/task-list/ListChrome.tsx"
   ],
   "Add a sub-project to {name}": [
+    "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx"
   ],
   "Add a subtask": [
@@ -1612,6 +1613,7 @@
   ],
   "Add sub-project": [
     "web/src/app/ProjectRowMenu.tsx",
+    "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx"
   ],
   "Add subgoal to {name}": [
@@ -13862,6 +13864,7 @@
     "web/src/app/goals/StatsTab.tsx"
   ],
   "New sub-project of {name}": [
+    "web/src/app/ProjectsView.tsx",
     "web/src/app/SidebarProjects.tsx"
   ],
   "New task in {project}: {title}": [

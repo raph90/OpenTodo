@@ -137,9 +137,12 @@ export interface ProjectsTableProps {
   tick?: (id: string) => ProjectTick | undefined
   /** The selection's keys on a row: handled when it took the key, `move` to move the focus. */
   onSelectKey?: (e: KeyboardEvent, id: string) => { handled: boolean; move?: number }
+  /** Add a sub-project under a row (projects-add-subproject); `canAdd` says for which. */
+  onAddSub?: (parent: Project) => void
+  canAdd?: (n: TreeNode<Project>) => boolean
 }
 
-export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, foldable, onFold, sort, onSort, today, now, canMove, edges, tick, onSelectKey }: ProjectsTableProps) {
+export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, foldable, onFold, sort, onSort, today, now, canMove, edges, tick, onSelectKey, onAddSub, canAdd }: ProjectsTableProps) {
   const dt = useDateTimeFormat()
   const body = useRef<HTMLTableSectionElement>(null)
   const frame = useRef<HTMLDivElement>(null)
@@ -215,7 +218,8 @@ export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, fo
             {COLUMNS.map((c) => c.key === 'people'
               ? <th key={c.key} scope="col" className={`${c.from} ${c.width} px-2 py-2 text-start text-meta font-medium text-muted`}>{c.label()}</th>
               : <SortHeader key={c.key} label={c.label()} sortKey={c.key} sort={sort} onSort={onSort} className={`${c.from} ${c.width} px-2`} />)}
-            <th scope="col" className="w-9 text-start"><span className="sr-only">{t('Actions')}</span></th>
+            {/* With a mouse the last column holds the + and the menu (projects-add-subproject); on touch the menu alone. */}
+            <th scope="col" className={`w-9 text-start ${onAddSub ? 'pointer-fine:w-16' : ''}`}><span className="sr-only">{t('Actions')}</span></th>
           </tr>
         </thead>
         <tbody ref={body} onKeyDown={onKey}>
@@ -227,6 +231,7 @@ export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, fo
             const due = s?.nextDue ? describeDue(s.nextDue, today, undefined, dt.resolved) : null
             const members = memberships.get(n.id)?.members ?? []
             const tk = tick?.(n.id)
+            const addSub = onAddSub && canAdd?.(n) ? () => onAddSub(p) : undefined
             return (
               <tr {...swipeSelection(tk)} key={n.id} data-projects-row={n.id} data-ticked={tk?.ticked || undefined} onClick={(e) => onRowClick(e, n.id)}
                 className={`group cursor-pointer border-b border-soft ${tk?.ticked ? 'bg-accent-soft' : 'row-hover focus-within:bg-selected'}`}>
@@ -279,8 +284,16 @@ export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, fo
                 <td className={`${cellOf('updated')} px-2 text-meta text-muted`}>
                   {s?.updated ? updatedLabel(s.updated, now, today, (iso) => dt.formatDate(iso, 'compact')) : ''}
                 </td>
-                <td className="pe-1 text-end">
-                  <ProjectRowMenu project={p} movable={canMove(n)} edges={edges(n)} className="hover-reveal" />
+                <td className="pe-1 text-end whitespace-nowrap">
+                  {addSub && (
+                    <Tooltip label={t('Add sub-project')}>
+                      <button type="button" tabIndex={-1} aria-label={t('Add a sub-project to {name}', { name: p.name })} onClick={addSub} data-add-subproject={n.id}
+                        className="hover-reveal touch-target inline-flex h-6 w-6 items-center justify-center rounded-control align-middle text-faint hover:bg-sunken hover:text-default pointer-coarse:hidden dark:hover:bg-raised">
+                        <Icon name="plus" size="xs" />
+                      </button>
+                    </Tooltip>
+                  )}
+                  <ProjectRowMenu project={p} movable={canMove(n)} edges={edges(n)} onAddSub={addSub} className="hover-reveal" />
                 </td>
               </tr>
             )
