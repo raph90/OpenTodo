@@ -27,7 +27,7 @@ In **Effects**, **Undo** restores the last effect you removed.
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
-Effort scores stay between 0 and 100. Half the points fade in about five days. **Effort lasts** sets how long the rest take. **Set level…** sets a day's score. It still fades towards the resting level.
+Effort scores stay between 0 and 100. Each change fades in two halves: one loses half its value in about five days, and **Effort lasts** sets how long the other half takes. **Set level…** sets a day's score. It still fades towards the resting level.
 
 ## Measured stats
 
