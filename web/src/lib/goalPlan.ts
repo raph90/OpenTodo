@@ -360,11 +360,15 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     if (!l) continue
     // A task planned on any listed goal shows once, on its planned day: a goal that links it
     // lists the planned item, wherever that day is (PR 202 and PR 203 reviews).
+    // The planned copy is found before the day is checked: its day, not the occurrence's, counts.
     for (const i of l.items) {
-      if (!i.day || i.day < range.from || i.day > range.to) continue
-      if (i.start || !plannedAny.has(i.task.id)) add(g, i)
-      else { const p = plannedItems.get(i.task.id); if (p) add(g, p) }
+      const p = !i.start && plannedAny.has(i.task.id) ? plannedItems.get(i.task.id) ?? null : i
+      if (p?.day && p.day >= range.from && p.day <= range.to) add(g, p)
     }
+    // A check-in planned on another goal and moved here from a day outside the window has no
+    // linked copy to replace: it still belongs to each goal drawing its habit by day (PR 203 review).
+    const drawn = new Set(l.habits)
+    for (const p of plannedItems.values()) if (p.task.series_id && drawn.has(p.task.series_id)) add(g, p)
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false
