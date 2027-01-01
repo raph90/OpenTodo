@@ -6,6 +6,7 @@
 import { api } from './api'
 import { addDaysISO, daysBetweenISO, logicalToday } from './dates'
 import { db, getMeta, setMeta } from './db'
+import { resettable } from './moduleState'
 import type { CalendarEvent, CalendarSubscription, EventCommand } from './types'
 
 const WINDOW_KEY = 'calendar.events.window'
@@ -85,6 +86,27 @@ async function calendarsOn(): Promise<boolean> {
 }
 
 let inflight: Promise<boolean> | null = null
+
+/** The ranges calendar views have on screen: Search's window grows to keep them when it moves on. */
+const shown = new Set<DayRange>()
+resettable('calendarFeeds.shown', () => shown.clear())
+
+/** `want` widened to the shown ranges that lie in `win`, the window it replaces. */
+function keepShown(want: DayRange, win: EventsWindow): DayRange {
+  const out = { ...want }
+  for (const r of shown) {
+    if (!covers(win, r)) continue
+    if (r.from < out.from) out.from = r.from
+    if (r.to > out.to) out.to = r.to
+  }
+  return out
+}
+
+/** A calendar view holds its range while mounted; the returned function lets it go. */
+export function holdShownRange(range: DayRange): () => void {
+  shown.add(range)
+  return () => { shown.delete(range) }
+}
 
 /**
  * Fetch events for a range (padded) and replace the cache. Without a range, the
@@ -232,9 +254,11 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
     // Nothing is asked on a device that never fetched events (calendars off or never opened),
     // nor over a range the Calendar holds beyond Search's; Search's own window moves on with the date.
     if (!win || (!ours && !covers(win, want) && (win.from < want.from || win.to > want.to))) return
-    if (covers(win, want) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
+    // Moving its own window on, Search keeps a day a calendar view still shows from it.
+    const target = ours ? keepShown(want, win) : want
+    if (covers(win, target) && (pass > 0 || Date.now() - win.fetchedAt < STALE_MS)) return
     // refreshEvents, not ensureEventsFor: its own retry would skip the guard above.
-    await refreshEvents(want)
+    await refreshEvents(target)
     const got = await cachedWindow()
     if (got && covers(got, want)) await setMeta(SEARCH_KEY, { from: got.from, to: got.to } satisfies DayRange)
   }

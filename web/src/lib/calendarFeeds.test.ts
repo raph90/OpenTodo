@@ -15,7 +15,7 @@ vi.mock('./api', () => ({
   },
 }))
 
-import { cachedWindow, covers, ensureEventsFor, ensureSearchEvents, eventsStatus, fetchRange, refreshEvents, requestRanges, setShowEvents, showEvents } from './calendarFeeds'
+import { cachedWindow, covers, ensureEventsFor, ensureSearchEvents, eventsStatus, fetchRange, holdShownRange, refreshEvents, requestRanges, setShowEvents, showEvents } from './calendarFeeds'
 import { clearLocalData, db, useDatabase } from './db'
 
 let n = 0
@@ -147,6 +147,17 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     calendarEvents.mockClear()
     await ensureSearchEvents('2027-01-02')
     expect(calendarEvents).not.toHaveBeenCalled()
+  })
+
+  it('moving its own window on keeps a day the Calendar still shows from it (PR 207 review)', async () => {
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    await ensureSearchEvents('2027-01-01')
+    // A Day opened from Search's window, still on screen the next day.
+    const release = holdShownRange({ from: '2026-12-02', to: '2026-12-02' })
+    await ensureSearchEvents('2027-01-02')
+    // The shown day stays; the window's bound (MAX_WINDOW_DAYS) may leave the far end a day short.
+    expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2027-12-31' })).toBe(true)
+    release()
   })
 
   it('the Calendar checks again after joining Search’s refresh, and fetches its own day', async () => {
