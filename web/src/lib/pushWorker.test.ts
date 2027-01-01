@@ -13,6 +13,7 @@ import { setReminderSound } from './reminderSoundPref'
 import { applyReminderAction, handleShellUrl } from './shellActions'
 import { occurrenceId } from './ids'
 import { reminderOccurrences } from './habitReminders'
+import { resolveWallTime } from './dateParts'
 import source from '../push-sw.js?raw'
 import { MAINTAINED } from '../locales'
 
@@ -35,6 +36,7 @@ function loadWorker(opts: { windows?: { focused: boolean }[]; maxActions?: numbe
   }))
   const self = {
     __opentodoReminderOccurrences: reminderOccurrences,
+    __opentodoResolveWallTime: resolveWallTime,
     crypto: globalThis.crypto,
     location: { origin: 'https://todo.example.com' },
     Notification: opts.maxActions === undefined ? undefined : { maxActions: opts.maxActions },
@@ -86,6 +88,18 @@ async function setup() {
 }
 
 describe('service worker reminder handlers', () => {
+  it('uses the first occurrence of an ambiguous wall time when checking a settled habit day', async () => {
+    const { taskId, reminderId } = await setup()
+    await setUserPref('day_start', '01:00')
+    const task = (await db.tasks.get(taskId))!
+    // Berlin's first 02:30 is 00:30 UTC, the second is 01:30 UTC.
+    await db.tasks.update(taskId, { habit: true, due: { date: '2026-10-26', time: '02:30', tz: 'Europe/Berlin' } })
+    await db.tasks.add({ ...task, id: occurrenceId(taskId, '2026-10-25'), series_id: taskId, occurrence_date: '2026-10-25', completed_at: 1 })
+    const sw = loadWorker()
+    await dispatch(sw, 'push', pushEvent({ type: 'reminder', reminderId, taskId, fireAt: Date.UTC(2026, 9, 25, 0, 45) }))
+    expect(sw.shown).toHaveLength(0)
+  })
+
   it('matches a zoned habit to its stored date before showing an offline push', async () => {
     const { taskId, reminderId } = await setup()
     const task = (await db.tasks.get(taskId))!
@@ -328,7 +342,7 @@ type DueFormatter = (due: { date: string; time?: string; tz?: string }, prefs: P
 
 /** Loads push-sw.js into a bare scope and returns its inline due formatter. */
 function workerFormatter(): DueFormatter {
-  const self: { addEventListener: () => void; __opentodoFormatDue?: DueFormatter } = { addEventListener: () => undefined }
+  const self = { addEventListener: () => undefined, __opentodoResolveWallTime: resolveWallTime, __opentodoFormatDue: undefined as DueFormatter | undefined }
   new Function('self', 'fetch', 'indexedDB', source)(self, undefined, undefined)
   return self.__opentodoFormatDue!
 }
@@ -344,6 +358,8 @@ describe('service worker due text (date-time-preferences D7, push-due-date D2)',
     [{ date_format: 'day-month' }, { date: '2026-10-21' }],
     [{ date_format: 'day-month' }, { date: '2026-10-12', time: '08:00' }],
     [{ time_format: '24h' }, { date: TODAY, time: '23:30', tz: 'Asia/Tokyo' }],
+    [{ time_format: '24h' }, { date: '2026-03-29', time: '02:30', tz: 'Europe/Berlin' }],
+    [{ time_format: '24h' }, { date: '2026-10-25', time: '02:30', tz: 'Europe/Berlin' }],
     [{ time_format: '24h' }, { date: '2026-10-15', time: '01:00', tz: 'America/New_York' }],
     [{}, { date: '2026-11-03', time: '15:00' }],
     [{}, { date: '2027-02-03' }],

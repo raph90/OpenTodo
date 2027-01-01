@@ -364,7 +364,7 @@
         for (const x of fmt.formatToParts(ms)) v[x.type] = Number(x.value)
         return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute) - Math.floor(ms / 60000) * 60000
       }
-      const at = wall - offset(wall - offset(wall))
+      const at = self.__opentodoResolveWallTime(wall, offset)
       const local = new Date(at)
       const pad = (n) => String(n).padStart(2, '0')
       if (Number.isNaN(local.getTime())) return due
