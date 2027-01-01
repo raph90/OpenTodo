@@ -30,6 +30,9 @@ const toast = (r: Result) => { if (r) showUndoToast(r.label, r.entry?.id ?? null
 /** The period whose days a circle or sector task is being dragged onto: its folded weeks open meanwhile. */
 export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod', null)
 
+/** The day a drag just landed on: the plan showing it opens that week in its own folds, then clears it. */
+export const planLanded = createStore<string | null>('goalPlanLanded', null)
+
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
 
@@ -40,8 +43,8 @@ function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay:
   beginDrag(e.nativeEvent, {
     label,
     onStart: () => planDragPeriod.set(period),
-    // The week it lands in stays open, so what was dropped is seen on its day.
-    onEnd: () => planDragPeriod.set(dropped ? { from: dropped, to: dropped } : null),
+    // The week it lands in is opened in the plan's own folds, so what was dropped is seen on its day.
+    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set(dropped) },
     onDrop: (target) => {
       swallowNextClick()
       if (!target.startsWith(PLAN_DAY)) return

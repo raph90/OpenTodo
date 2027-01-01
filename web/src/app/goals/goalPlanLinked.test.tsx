@@ -232,6 +232,9 @@ it('drags a month\'s sector task onto a day of a folded week, opening the month\
   await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-01-28', 'due set')
   await waitFor(() => !!q('[data-plan-day="2026-01-28"] [data-plan-item]'), 'on its day, its week still open')
   expect(q('[data-plan-day="2026-01-21"]')).toBeNull()
+  // The landing week is the plan's own choice now: it folds like any other.
+  await click(q('[data-plan-week="2026-01-26"] button[aria-expanded="true"]')!)
+  await waitFor(() => !q('[data-plan-day="2026-01-28"]'), 'folds again')
   await page.unmount()
 })
 
@@ -243,5 +246,35 @@ it('shows a week the month cuts in the Plan tab\'s Month when only its circles a
   await waitFor(() => !!q('[data-plan-length]'), 'switch')
   await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
   await waitFor(() => qa('[data-plan-week="2026-01-26"] [data-plan-circle]').length === 2, 'boundary week circles')
+  await page.unmount()
+})
+
+it('lets a month\'s circles under an earlier month\'s heading take a day', async () => {
+  const g = await createGoal({ title: 'To March', start_date: '2026-01-12', target_date: '2026-03-01' })
+  const read = await habit('Read', { habit_target: 2, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const page = await render(<GoalPage id={g} />)
+  await waitFor(() => qa('[data-plan-circle]').length === 6, 'circles')
+  expect(qa('button[data-plan-circle="empty"]')).toHaveLength(6)
+  await page.unmount()
+})
+
+it('shows the days of a folded month on the Plan tab while a sector task drags', async () => {
+  const g = await goal()
+  const label = 'l-speech'
+  await db.labels.put({ id: label, name: 'Speech', color: null, deleted_at: null } as never)
+  const speech = await createTask({ title: 'Write the speech' })
+  await updateTask(speech, { labels: [label], sector: '2026-01' })
+  await setGoalLink(g, 'label', label)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => !!q(`[data-plan-sector-item="${speech}"]`), 'sector row')
+  expect(q('[data-plan-day="2026-01-28"]')).toBeNull()
+  const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+  await act(async () => { q(`[data-plan-sector-item="${speech}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"]'), 'days to drop on')
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 80 })) })
   await page.unmount()
 })

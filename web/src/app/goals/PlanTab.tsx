@@ -14,7 +14,7 @@ import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKe
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { dragToPlan, goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, SectorList, StartRow } from './planLinked'
+import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
@@ -112,7 +112,9 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const names = useMemo(() => new Map(planned.map((g) => [g.id, g.title])), [planned])
   // While Add to plan is open every day is a place to drop on, so the period shows by day.
   const planning = usePanelOccupantKey() === PLAN_TAB_PANEL
-  const byDay = planning || length === 'day' || grouping === 'day'
+  // While a circle or sector task drags, the period shows every day of its weeks to drop on, as while planning.
+  const drag = planDragPeriod.use()
+  const byDay = planning || !!drag || length === 'day' || grouping === 'day'
   const summary = tallyText(view.kept, view.counted, view.pending)
   const rangeDays = periodDays(range)
   // A month reads week by week (goal-plan-tab D2).
@@ -122,11 +124,18 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const folded = (b: PlanRange) => !(folds[b.from] ?? !(range.from <= today && today <= range.to && b.to < today))
   // While Add to plan is open every week is open, so every day takes a drop; the folds stay as chosen.
   // While a circle or sector task drags, the weeks of its period open too.
-  const drag = planDragPeriod.use()
   const isOpen = (b: PlanRange) => planning || dragOpens(drag, b.from, b.to) || !folded(b)
   const flip = (b: PlanRange) => {
     storedFolds.set(rememberFold(folds, b.from, folded(b)))
   }
+  // The week a drag landed in opens in the stored folds, once.
+  const landed = planLanded.use()
+  useEffect(() => {
+    if (!landed) return
+    const b = blocks.find((x) => x.from <= landed && landed <= x.to)
+    if (b && folded(b)) storedFolds.set(rememberFold(folds, b.from, true))
+    planLanded.set(null)
+  }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const row = (i: PlanItem, note?: string) => i.start
     ? <StartRow key={`start:${i.task.id}:${i.day}`} item={i} className="px-2" note={note} />
@@ -141,7 +150,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   }
   const dayList = (block: PlanRange, v: PlanPeriodView, only?: 'week') => {
     const items = new Map(v.days.map((d) => [d.date, d.items]))
-    const dates = planning ? periodDays(block) : v.days.map((d) => d.date)
+    const dates = planning || dragOpens(drag, block.from, block.to) ? periodDays(block) : v.days.map((d) => d.date)
     const seen = new Set<string>()
     return [...v.goals.map((g) => extras(g, seen, only)), ...dates.map((date) => {
       const list = items.get(date) ?? []
@@ -191,7 +200,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
           {blocks.map((block) => {
             // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
             const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
-            if (!planning && v.total === 0) return null
+            if (!planning && !dragOpens(drag, block.from, block.to) && v.total === 0) return null
             if (blocks.length === 1) return <Fragment key={block.from}>{byDay ? dayList(block, v) : goalList(v)}</Fragment>
             const open = isOpen(block)
             return (

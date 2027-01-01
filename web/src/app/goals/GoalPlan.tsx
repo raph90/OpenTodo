@@ -2,14 +2,14 @@
 // every day of an open week, and the tasks and check-ins planned on each, kept,
 // missed or still to come, with the week's and the plan's score. A day takes a drop
 // from the Add to plan panel and has a + that opens the same choice as a picker.
-import { Fragment, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isListedActivity } from '../../lib/activities'
 import { currentDateTime, formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
 import { goalPlan, onPlanOf, planMonths, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanWeek } from '../../lib/goalPlan'
 import { unplan, type PlanSource } from '../../lib/goalPlanActions'
 import { linkedPlan, planWindow, type LinkedPlan } from '../../lib/goalPlanLinks'
-import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, SectorList, StartRow } from './planLinked'
+import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
 import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays, useTicksWithin } from './planSelection'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -78,7 +78,7 @@ const foldKey = (goalId: string) => `opentodo.goalPlan.folds:${goalId}`
  * Whether each week is open on this device: the user's own choice for a week they folded
  * or opened, else open only while it is the current week (so next week opens when it comes).
  */
-function useOpenWeeks(goalId: string, current: string): [(start: string) => boolean, (start: string) => void] {
+function useOpenWeeks(goalId: string, current: string): [(start: string) => boolean, (start: string) => void, (start: string) => void] {
   const [chosen, setChosen] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(readString(foldKey(goalId)) ?? '{}') ?? {} } catch { return {} }
   })
@@ -88,7 +88,13 @@ function useOpenWeeks(goalId: string, current: string): [(start: string) => bool
     writeString(foldKey(goalId), JSON.stringify(next))
     return next
   })
-  return [isOpen, toggle]
+  const reveal = (start: string) => setChosen((was) => {
+    if (was[start] ?? start === current) return was
+    const next = { ...was, [start]: true }
+    writeString(foldKey(goalId), JSON.stringify(next))
+    return next
+  })
+  return [isOpen, toggle, reveal]
 }
 
 /** The plan's score as the header and the goals list say it. */
@@ -151,8 +157,14 @@ export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], to
 export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Goal; tasks: readonly Task[]; sourceTasks?: readonly Task[]; today: string }) {
   const plan = useGoalPlan(goal, tasks, today)
   const current = weekStartOf(today)
-  const [open, toggle] = useOpenWeeks(goal.id, current)
+  const [open, toggle, reveal] = useOpenWeeks(goal.id, current)
   const drag = planDragPeriod.use()
+  const landed = planLanded.use()
+  useEffect(() => {
+    if (!landed) return
+    reveal(weekStartOf(landed))
+    planLanded.set(null)
+  }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
   const links = useGoalLinkRows()
   // Goals and their links are account-wide: a linked project in another workspace keeps its deadlines here (PR 166 review).
@@ -224,7 +236,7 @@ function MonthHeader({ month: m, picking, goalId }: { month: PlanMonth; picking:
       {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · ', { kept: m.kept, counted: m.counted })}<PlanScore score={m.score} /></span>}
     </h3>
     {/* A monthly habit's circles and the month's sector tasks, under its heading (goal-plan-linked-items). */}
-    <PeriodCircles circles={m.circles} goalId={goalId} days={picking.order.filter((d) => d.startsWith(m.month))} today={picking.today} />
+    <PeriodCircles circles={m.circles} goalId={goalId} days={picking.order} today={picking.today} />
     <SectorList items={m.sector} days={picking.order} today={picking.today} />
     </>
   )
