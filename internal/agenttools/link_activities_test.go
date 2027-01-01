@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/OpenTodoApp/opentodo/internal/habits"
@@ -158,5 +160,52 @@ func TestLinkActivitiesRestAndFiniteAmounts(t *testing.T) {
 	_ = json.Unmarshal([]byte(f.effect("u1", ids.NameID("activity-activity", "pie:sugar")).String("activity_link")), &cfg)
 	if cfg["matches"]["p2"] != "skip" || sugarTotal(t, f) != 2 {
 		t.Fatalf("rest = %v, total %v", cfg, sugarTotal(t, f))
+	}
+}
+
+// PR 217 review: a long history's review comes a page at a time, with notes cut short.
+func TestLinkActivitiesReviewIsPaged(t *testing.T) {
+	f := linkFixture(t)
+	long := strings.Repeat("crumble ", 40)
+	for i := range 60 {
+		day := fmt.Sprintf("2026-08-%02d", i%30+1)
+		if i >= 30 {
+			day = fmt.Sprintf("2026-09-%02d", i%30+1)
+		}
+		f.put("u1", "habit_tally", fmt.Sprintf("x%02d", i), map[string]any{"series_id": "pie", "date": day, "device": "phone:log:x", "count": 1, "note": long, "created_at": 1})
+		f.put("u1", "habit_tally", fmt.Sprintf("y%02d", i), map[string]any{"series_id": "sugar", "date": day, "device": "phone:log:y", "count": 1, "created_at": 1})
+	}
+	for i := range 11 {
+		f.put("u1", "habit_tally", fmt.Sprintf("z%02d", i), map[string]any{"series_id": "sugar", "date": "2026-09-30", "device": "phone:log:z", "count": 1, "created_at": 1})
+	}
+	link := map[string]any{"source_id": "pie", "target_id": "sugar", "amount": 1}
+	review := func() map[string]any {
+		_, err := f.call(agent("u1"), "link_activities", link)
+		te, ok := errors.AsType[*ToolError](err)
+		if !ok || te.Code != "needs_review" {
+			t.Fatalf("no review: %v", err)
+		}
+		return te.Data
+	}
+	data := review()
+	rows := data["review"].([]map[string]any)
+	if len(rows) != 50 || data["review_total"] != 61 || data["truncated"] != true {
+		t.Fatalf("page: %d rows, %v", len(rows), data["review_total"])
+	}
+	// rows[0] is the fixture's pie of 11 October; then the newest of these.
+	if note := untrusted(rows[1])["note"].(string); len([]rune(note)) > 161 || !strings.HasSuffix(note, "…") {
+		t.Fatalf("note = %q", note)
+	}
+	if rows[1]["date"] != "2026-09-30" || len(rows[1]["candidates"].([]map[string]any)) != 10 || rows[1]["candidates_total"] != 12 {
+		t.Fatalf("row = %v", rows[1])
+	}
+	// Answering this page shows the next.
+	var past []map[string]any
+	for _, r := range rows {
+		past = append(past, map[string]any{"log_id": r["log_id"], "choice": "skip"})
+	}
+	link["past"] = past
+	if data = review(); len(data["review"].([]map[string]any)) != 11 || data["truncated"] != nil {
+		t.Fatalf("next page = %v", data)
 	}
 }

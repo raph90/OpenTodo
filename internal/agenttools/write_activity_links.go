@@ -22,7 +22,7 @@ func init() {
 		return writeDef("link_activities", "Link two activities",
 			"Make each log of one activity also count toward another (a mince pie counts as a sugar occasion), or change such a link, as the app's Linked activities does. "+
 				"Both activities must be private (in no project). amount is added per log, or per `per` units logged. Past logs are reviewed first: a log on a day the target "+
-				"was also logged, or an earlier day total, needs a choice, and the call fails with needs_review listing those logs and their candidates, changing nothing. "+
+				"was also logged, or an earlier day total, needs a choice, and the call fails with needs_review listing up to 50 of those logs and their candidates (notes cut short; list_activity_logs has them), changing nothing. "+
 				"Call again with past: [{log_id, choice: add, skip or a candidate's log_id it already is}], and rest (add or skip) for every other log that needs one. Remove a link with remove_effects.",
 			object([]string{"source_id", "target_id", "amount"}, map[string]any{
 				"source_id": map[string]any{"type": "string", "description": "The activity whose logs count (see list_activities)."},
@@ -141,8 +141,14 @@ func (r *Registry) planLinkActivities(ctx context.Context, c Caller, a args, _ C
 		return Plan{}, err
 	}
 	if len(review) > 0 {
-		return Plan{}, &ToolError{Code: "needs_review", Message: "some past logs need a choice: pass past with add, skip or the log_id of the target's log each already is; nothing was changed",
-			Data: map[string]any{"review": review}}
+		// A page of the logs still needing a choice (PR 217 review): answering them shows the next;
+		// rest settles all; list_activity_logs has the full notes.
+		data := map[string]any{"review": review, "review_total": len(review)}
+		if len(review) > reviewPage {
+			data["review"], data["truncated"] = review[:reviewPage], true
+		}
+		return Plan{}, &ToolError{Code: "needs_review", Message: "some past logs need a choice: pass past with add, skip or the log_id of the target's log each already is, or rest for all others; nothing was changed",
+			Data: data}
 	}
 	config, _ := json.Marshal(linkConfigJSON{Per: per, Matches: matches, Separate: separate})
 	now := stamp()
@@ -205,14 +211,33 @@ func decideLinkRows(rows []habits.LinkRow, past map[string]string, rest string) 
 	return matches, separate, review, nil
 }
 
+// A needs_review reply lists at most reviewPage logs, reviewCandidates of each
+// one's same-day logs and noteExcerpt characters of each note.
+const (
+	reviewPage       = 50
+	reviewCandidates = 10
+	noteExcerpt      = 160
+)
+
 func reviewItem(row habits.LinkRow) map[string]any {
 	candidates := []map[string]any{}
-	for _, t := range row.Targets {
+	for _, t := range row.Targets[:min(len(row.Targets), reviewCandidates)] {
 		candidates = append(candidates, map[string]any{"log_id": habits.LinkLogID(t), "amount": t.Number("count"),
-			"untrusted_text": map[string]any{"note": e2ee.Display(t.String("note"))}})
+			"untrusted_text": map[string]any{"note": excerpt(e2ee.Display(t.String("note")))}})
 	}
-	return map[string]any{"log_id": row.ID, "date": row.Source.String("date"), "amount": row.Source.Number("count"), "adds": row.Amount,
-		"day_total": row.Aggregate, "candidates": candidates, "untrusted_text": map[string]any{"note": e2ee.Display(row.Source.String("note"))}}
+	item := map[string]any{"log_id": row.ID, "date": row.Source.String("date"), "amount": row.Source.Number("count"), "adds": row.Amount,
+		"day_total": row.Aggregate, "candidates": candidates, "untrusted_text": map[string]any{"note": excerpt(e2ee.Display(row.Source.String("note")))}}
+	if len(row.Targets) > reviewCandidates {
+		item["candidates_total"] = len(row.Targets)
+	}
+	return item
+}
+
+func excerpt(s string) string {
+	if r := []rune(s); len(r) > noteExcerpt {
+		return string(r[:noteExcerpt]) + "…"
+	}
+	return s
 }
 
 // closesLinkCycle mirrors web closesCycle over the live links.
