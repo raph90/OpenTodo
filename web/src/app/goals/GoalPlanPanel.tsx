@@ -8,7 +8,7 @@ import { readString, writeString } from '../../lib/deviceStorage'
 import { useGoalLinkRows, useGoalRows, useLabels, useProjectsOfEveryWorkspace } from '../../lib/localData'
 import { goalRelationships } from '../../lib/goalRelationships'
 import { undatedTasks } from '../../lib/goalPlanLinks'
-import type { Goal, Task } from '../../lib/types'
+import type { Goal, Project, Task } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
 import { useViewData } from '../useViews'
@@ -29,6 +29,9 @@ const LIST_ICON: Record<string, IconName> = { [HABITS]: 'repeat', [ACTIVITIES]: 
 const iconOf = (s: ListSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key] ?? 'inbox' : KIND_ICON[s.kind])
 
 /** The Plan action: opens the panel, or closes it when it is open. */
+
+/** The tree holds no archived project (buildProjectTree leaves them out), so its lists skip the workspace-wide archive scan (PR 206 review). */
+const NO_PROJECTS: readonly Project[] = []
 export function useGoalPlanPanel(goalId: string, endDate: string | null | undefined): { open: boolean; toggle: () => void } {
   const open = usePanelOccupantKey() === GOAL_PLAN_PANEL
   // The goal lost its end date: no plan to add to.
@@ -106,10 +109,10 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
     const q = query.trim()
     return (id: string) => {
       let r = cache.get(id)
-      if (!r) cache.set(id, r = planSourceTasks({ kind: 'project', key: `project:${id}`, label: '' }, { projects, labels, views, tasks: byProject.get(id) ?? [], today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow))
+      if (!r) cache.set(id, r = planSourceTasks({ kind: 'project', key: `project:${id}`, label: '' }, { projects: NO_PROJECTS, labels, views, tasks: byProject.get(id) ?? [], today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow))
       return r
     }
-  }, [projects, labels, views, byProject, today, ctx, goalId, query])
+  }, [labels, views, byProject, today, ctx, goalId, query])
   const nothing = tree ? emptyTree(tree, projects, rowsOf) : shown.length === 0
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)
