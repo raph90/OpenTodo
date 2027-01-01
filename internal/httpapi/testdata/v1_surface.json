@@ -4701,6 +4701,7 @@
       "arguments": {
         "amount": "number?",
         "date": "string?",
+        "habit": "string?",
         "id": "string?",
         "log_id": "string?",
         "name": "string?",

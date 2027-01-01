@@ -316,12 +316,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	if hasTotal && note != "" {
 		return Plan{}, argErr("note: a note goes on a log; give it with amount, not set_total")
 	}
-	habitID, err := a.str("habit")
+	habitID, err := habitArg(a, hasTotal)
 	if err != nil {
 		return Plan{}, err
-	}
-	if hasTotal && habitID != "" {
-		return Plan{}, argErr("habit: a log goes inside a check-in; give it with amount, not set_total")
 	}
 	today, _, err := r.habitToday(ctx, c.UserID, a)
 	if err != nil {
@@ -346,15 +343,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	if !hasAmount {
 		amount = habits.Serving(t)
 	}
-	checkin := ""
-	if habitID != "" {
-		row, err := d.snap.habitOf(habitID)
-		if err != nil {
-			return Plan{}, err
-		}
-		if checkin = habits.KeptRecord(habitID, row, d.snap.tasks, date); checkin == "" {
-			return Plan{}, toolErr("invalid_input", "habit: it has no done or tiny check-in on "+date+"; check it in first (log_habit); nothing was changed")
-		}
+	checkin, err := d.checkinOf(habitID, date)
+	if err != nil {
+		return Plan{}, err
 	}
 	var exact *float64
 	if hasTotal {
@@ -449,4 +440,29 @@ func (r *Registry) PlanActivityCreate(ctx context.Context, userID, tokenID strin
 	direct := *r
 	direct.exclusions = nil
 	return direct.planCreateActivity(ctx, Caller{UserID: userID, TokenID: tokenID, Scope: "full", Encrypted: encrypted}, a, nil)
+}
+
+// checkinOf is the check-in record a log goes inside (checkin-activities):
+// the habit's done or tiny check-in on date; none when no habit is given.
+func (d *activityData) checkinOf(habitID, date string) (string, error) {
+	if habitID == "" {
+		return "", nil
+	}
+	row, err := d.snap.habitOf(habitID)
+	if err != nil {
+		return "", err
+	}
+	checkin := habits.KeptRecord(habitID, row, d.snap.tasks, date)
+	if checkin == "" {
+		return "", toolErr("invalid_input", "habit: it has no done or tiny check-in on "+date+"; check it in first (log_habit); nothing was changed")
+	}
+	return checkin, nil
+}
+
+func habitArg(a args, hasTotal bool) (string, error) {
+	id, err := a.str("habit")
+	if err == nil && hasTotal && id != "" {
+		err = argErr("habit: a log goes inside a check-in; give it with amount, not set_total")
+	}
+	return id, err
 }
