@@ -23,7 +23,7 @@ func init() {
 			"Make each log of one activity also count toward another (a mince pie counts as a sugar occasion), or change such a link, as the app's Linked activities does. "+
 				"Both activities must be private (in no project). amount is added per log, or per `per` units logged. Past logs are reviewed first: a log on a day the target "+
 				"was also logged, or an earlier day total, needs a choice, and the call fails with needs_review listing those logs and their candidates, changing nothing. "+
-				"Call again with past: [{log_id, choice: add, skip or a candidate's log_id it already is}]. Remove a link with remove_effects.",
+				"Call again with past: [{log_id, choice: add, skip or a candidate's log_id it already is}], and rest (add or skip) for every other log that needs one. Remove a link with remove_effects.",
 			object([]string{"source_id", "target_id", "amount"}, map[string]any{
 				"source_id": map[string]any{"type": "string", "description": "The activity whose logs count (see list_activities)."},
 				"target_id": map[string]any{"type": "string", "description": "The activity they count toward."},
@@ -34,12 +34,13 @@ func init() {
 						"log_id": map[string]any{"type": "string"},
 						"choice": map[string]any{"type": "string"},
 					})},
+				"rest": map[string]any{"type": "string", "enum": []string{"add", "skip"}, "description": "The choice for every past log that needs one and is not in past."},
 			}), false, true, nil, false)
 	}, plan: (*Registry).planLinkActivities})
 }
 
 func (r *Registry) planLinkActivities(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
-	if err := a.only("", "source_id", "target_id", "amount", "per", "past"); err != nil {
+	if err := a.only("", "source_id", "target_id", "amount", "per", "past", "rest"); err != nil {
 		return Plan{}, err
 	}
 	var src, dst string
@@ -70,6 +71,13 @@ func (r *Registry) planLinkActivities(ctx context.Context, c Caller, a args, _ C
 	past, err := choicesArg(a)
 	if err != nil {
 		return Plan{}, err
+	}
+	rest, err := a.str("rest")
+	if err != nil {
+		return Plan{}, err
+	}
+	if rest != "" && rest != "add" && rest != "skip" {
+		return Plan{}, argErr("rest: add or skip")
 	}
 	d, err := r.loadActivities(ctx, c.UserID)
 	if err != nil {
@@ -122,7 +130,13 @@ func (r *Registry) planLinkActivities(ctx context.Context, c Caller, a args, _ C
 	slices.SortStableFunc(rows, func(x, y habits.LinkRow) int {
 		return strings.Compare(y.Source.String("date"), x.Source.String("date"))
 	})
-	matches, separate, review, err := decideLinkRows(rows, past)
+	// As previewLink: every log must add a finite, positive amount (PR 217 review).
+	for _, row := range rows {
+		if !(row.Amount > 0) || math.IsInf(row.Amount, 0) {
+			return Plan{}, argErr("per: a log of " + row.Source.String("date") + " would add too much; use a larger per")
+		}
+	}
+	matches, separate, review, err := decideLinkRows(rows, past, rest)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -154,7 +168,7 @@ type linkConfigJSON struct {
 
 // decideLinkRows turns each row's choice (past overriding the one already
 // made) into the app's matches and separate, and lists the rows still needing one.
-func decideLinkRows(rows []habits.LinkRow, past map[string]string) (map[string]string, map[string][]string, []map[string]any, error) {
+func decideLinkRows(rows []habits.LinkRow, past map[string]string, rest string) (map[string]string, map[string][]string, []map[string]any, error) {
 	matches, separate := map[string]string{}, map[string][]string{}
 	var review []map[string]any
 	known := map[string]bool{}
@@ -163,6 +177,8 @@ func decideLinkRows(rows []habits.LinkRow, past map[string]string) (map[string]s
 		choice := row.Choice
 		if v, ok := past[row.ID]; ok {
 			choice = v
+		} else if choice == "" {
+			choice = rest
 		}
 		targetIDs := make([]string, len(row.Targets))
 		for i, t := range row.Targets {

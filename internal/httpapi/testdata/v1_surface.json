@@ -4336,6 +4336,7 @@
         "past[].choice": "string",
         "past[].log_id": "string",
         "per": "number?",
+        "rest": "string?",
         "source_id": "string",
         "target_id": "string"
       },

@@ -124,3 +124,39 @@ func TestLinkActivitiesRefusals(t *testing.T) {
 		t.Fatalf("separate = %v, total %v", cfg, sugarTotal(t, f))
 	}
 }
+
+// PR 217 review: reciprocal calls at once cannot both pass the loop check.
+func TestLinkActivitiesReciprocalCallsAtOnce(t *testing.T) {
+	f := linkFixture(t)
+	errs := make(chan error, 2)
+	for _, pair := range [][2]string{{"chores", "takeaway"}, {"takeaway", "chores"}} {
+		go func() {
+			_, err := f.call(agent("u1"), "link_activities", map[string]any{"source_id": pair[0], "target_id": pair[1], "amount": 1})
+			errs <- err
+		}()
+	}
+	ok := 0
+	for range 2 {
+		if <-errs == nil {
+			ok++
+		}
+	}
+	if ok != 1 {
+		t.Fatalf("%d of the reciprocal links saved", ok)
+	}
+}
+
+// PR 217 review: rest answers every other log, so a long history stays linkable;
+// a per that makes a log add an infinite amount is refused.
+func TestLinkActivitiesRestAndFiniteAmounts(t *testing.T) {
+	f := linkFixture(t)
+	if _, err := f.call(agent("u1"), "link_activities", map[string]any{"source_id": "pie", "target_id": "sugar", "amount": 1, "per": 1e-320}); !isArgErr(err) {
+		t.Fatalf("infinite share: %v", err)
+	}
+	f.mustCall(agent("u1"), "link_activities", map[string]any{"source_id": "pie", "target_id": "sugar", "amount": 1, "rest": "skip"})
+	var cfg map[string]map[string]any
+	_ = json.Unmarshal([]byte(f.effect("u1", ids.NameID("activity-activity", "pie:sugar")).String("activity_link")), &cfg)
+	if cfg["matches"]["p2"] != "skip" || sugarTotal(t, f) != 2 {
+		t.Fatalf("rest = %v, total %v", cfg, sugarTotal(t, f))
+	}
+}
