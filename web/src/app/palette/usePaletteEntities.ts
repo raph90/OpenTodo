@@ -28,7 +28,7 @@ export function elsewhereOf(state: WorkspaceState, everyProject: readonly Projec
   }
 }
 
-export function usePaletteEntities(user: User | null, today: string, projects: Project[], labels: Label[], views: View[], tasks: Task[]): Entry[] {
+export function usePaletteEntities(user: User | null, today: string, projects: Project[], labels: Label[], views: View[], tasks: Task[], searching = true): Entry[] {
   const workspaceState = useWorkspaceState()
   const people = usePersonRows(usePeopleEnabled())
   // The current workspace's tasks and projects only, every shown workspace's in All workspaces,
@@ -36,7 +36,7 @@ export function usePaletteEntities(user: User | null, today: string, projects: P
   const elsewhere = useMemo(() => (workspaceState.all ? elsewhereOf(workspaceState, projects, tasks) : undefined), [workspaceState, projects, tasks])
   // The entities do not follow the text typed (ctx does): built once per data change,
   // so the combobox folds their text once (performance-10k).
-  const events = usePaletteEvents(today)
+  const events = usePaletteEvents(today, searching)
   return useMemo(() => buildEntries({ tasks, projects, labels, views, people, user, today, elsewhere, events }),
     [tasks, projects, labels, views, people, user, today, elsewhere, events])
 }
@@ -51,12 +51,13 @@ export function prepareEntry(e: Entry): void {
  * on this device, none of a calendar hidden in this workspace, each series once. Opening Search
  * tops the cache up to the server's window; nothing typed is sent.
  */
-function usePaletteEvents(today: string) {
+function usePaletteEvents(today: string, searching: boolean) {
   const show = useShowEvents()
   // What the Calendar draws: enabled calendars not hidden here, less hidden events and series.
   const { events, subMap } = useVisibleCalendarEvents()
   const zone = useViewerZone()
-  useEffect(() => { if (show) void ensureSearchEvents(today) }, [show, today])
+  // Only while Search is the bar's mode: a bar opened in Add asks nothing (PR 207 review).
+  useEffect(() => { if (show && searching) void ensureSearchEvents(today) }, [show, searching, today])
   return useMemo(() => {
     if (!show) return []
     return searchableEvents(events, today, zone).map(({ ev, day }) => {
