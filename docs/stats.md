@@ -53,4 +53,4 @@ The radar shows core scores or a composite's parts. Hover for band and change. T
 
 ## Assistants, the API and the command line
 
-Read scores with [MCP](mcp.md) (`list_stats`, `stat_summary`), [REST](api.md#stats) or [`ot stats`](cli.md#stats). Use IDs on encrypted accounts. MCP also configures activity rates and composites.
+Read scores with [MCP](mcp.md) (`list_stats`, `stat_summary`), [REST](api.md#stats) or [`ot stats`](cli.md#stats). Use IDs on encrypted accounts. MCP also sets up every kind of stat and what moves it (`add_effect`).

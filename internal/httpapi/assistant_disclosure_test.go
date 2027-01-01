@@ -52,6 +52,8 @@ func TestDisclosureCoversEveryReadTool(t *testing.T) {
 		"list_activities": "",
 		// Nor stats (stats D5).
 		"list_stats": "", "stat_summary": "",
+		// Nor their connections and logs (mcp-tracking-writes).
+		"list_effects": "", "list_activity_logs": "",
 		// Not offered in the app either (calendar-event-edits D8): the disclosure does not name event titles.
 		"list_calendar_events": "",
 		// What changed (mcp-activity-changes): task titles, the values edits set, who made them.

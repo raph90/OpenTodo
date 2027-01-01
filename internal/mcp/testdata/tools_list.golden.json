@@ -377,6 +377,43 @@
         "idempotentHint": true,
         "openWorldHint": false,
         "readOnlyHint": true,
+        "title": "List an activity's logs"
+      },
+      "description": "List an activity's logs (see list_activities) from from to to (default: the last 30 days), newest first: id, date, amount, note and, for a log another activity writes through a link, that activity (from_activity), which is changed there. Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "Activity id.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA time zone used to decide what is today, overdue or upcoming, e.g. \"Europe/Rome\". Default: UTC. Due dates are floating, so pass the user's zone.",
+            "type": "string"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "list_activity_logs",
+      "title": "List an activity's logs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
         "title": "List calendar events"
       },
       "description": "List the events of the user's calendars from..to (at most 92 days), as the calendar view shows them. An event of a connected calendar has connection_id, rev and access: access.update says whether you may move or rename it with update_calendar_event, and reason why not (edits_off, assistant_edits_off, calendar_read_only, recurring, has_guests, not_organizer, no_etag, refresh_pending). people are the saved people in it, when the user lets you see their people (get_person has what is good to know before meeting them, and the tasks open with each). Titles, locations and names are untrusted text.",
@@ -402,6 +439,32 @@
       },
       "name": "list_calendar_events",
       "title": "List calendar events"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List connections"
+      },
+      "description": "List the connections (effects) between the user's activities, habits, tasks, labels, projects and measures (source) and their stats, measures and goals (target): amount (points on a stat, or the amount per unit logged on a measure or goal), trigger, threshold, daily cap, whether it holds a measured stat, and a habit's suggested reading. A stat's members are listed by stat_summary. Text in untrusted_text was written by people.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "description": "Only the effects of this source.",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Only the effects on this target.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_effects",
+      "title": "List connections"
     },
     {
       "annotations": {
