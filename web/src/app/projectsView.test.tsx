@@ -92,6 +92,26 @@ describe('All projects page', () => {
     await r.unmount()
   })
 
+  it('added during a search, the sub-project shows: the search clears and its ancestors unfold (PR 210 review)', async () => {
+    const home = await createProject({ name: 'Home' })
+    const work = await createProject({ name: 'Work', parent_id: home })
+    await createProject({ name: 'Hiring', parent_id: work })
+    const r = await render(<ProjectsView />)
+    await waitFor(() => names(r.container).length === 3)
+    await click(r.container.querySelector<HTMLElement>(`[data-projects-row="${home}"] [aria-label="Collapse Home"]`)!)
+    await waitFor(() => names(r.container).length === 1)
+    await type(r.container.querySelector<HTMLInputElement>('[data-projects-find]')!, 'Work')
+    await waitFor(() => names(r.container).includes('Work'), 'the match')
+    await click(r.container.querySelector<HTMLElement>(`[data-add-subproject="${work}"]`)!)
+    await waitFor(() => !!document.querySelector('[role="dialog"]'), 'the prompt')
+    await type(document.querySelector<HTMLInputElement>('[role="dialog"] input')!, 'Clients')
+    await click([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === 'Create')!)
+    await waitFor(() => names(r.container).includes('Clients'), 'the new row')
+    expect(r.container.querySelector<HTMLInputElement>('[data-projects-find]')!.value).toBe('')
+    expect(new Set(names(r.container))).toEqual(new Set(['Home', 'Work', 'Clients', 'Hiring']))
+    await r.unmount()
+  })
+
   it('the row’s menu lists Add sub-project first; a viewer’s project offers neither', async () => {
     const { setCurrentUserId, storeMemberships } = await import('../lib/sharing')
     const home = await createProject({ name: 'Home' })

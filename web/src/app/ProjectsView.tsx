@@ -99,6 +99,13 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
   const bulk = tab === 'active' ? activeBulk : archivedBulk
 
   const fold = (id: string, on: boolean) => setFolded((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
+  // A project and every ancestor unfolded, so the project's children show.
+  const unfoldTo = (id: string) => setFolded((s) => {
+    const n = new Set(s)
+    const parent = new Map(everyRow.map((r) => [r.id, r.parent]))
+    for (let cur: string | null | undefined = id, left = parent.size + 1; cur && left > 0; cur = parent.get(cur), left--) n.delete(cur)
+    return n
+  })
   // First click sorts in the column's natural direction, the second reverses it, the third returns to your own order.
   const onSort = (key: ProjectSortKey) => setSort((s) => (s?.key !== key ? { key, dir: firstDirection(key) }
     : s.dir === firstDirection(key) ? { key, dir: s.dir === 1 ? -1 : 1 } : null))
@@ -167,7 +174,9 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
           onSubmit={async (name) => {
             // The page stays, with the parent unfolded to show it, so several can be added in a row.
             await createProject({ name, parent_id: subOf.id })
-            fold(subOf.id, false)
+            // A search would hide the new row, and a folded ancestor would once the search clears.
+            setQuery('')
+            unfoldTo(subOf.id)
             setSubOf(null)
           }} />
       )}
