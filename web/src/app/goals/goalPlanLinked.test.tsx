@@ -234,3 +234,14 @@ it('drags a month\'s sector task onto a day of a folded week, opening the month\
   expect(q('[data-plan-day="2026-01-21"]')).toBeNull()
   await page.unmount()
 })
+
+it('shows a week the month cuts in the Plan tab\'s Month when only its circles are there', async () => {
+  const g = await createGoal({ title: 'Late start', start_date: '2026-01-26', target_date: '2026-02-08' })
+  const swim = await habit('Swim', { habit_target: 2, habit_period: 'week' })
+  await setGoalLink(g, 'habit', swim)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-week="2026-01-26"] [data-plan-circle]').length === 2, 'boundary week circles')
+  await page.unmount()
+})

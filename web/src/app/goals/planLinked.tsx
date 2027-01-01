@@ -105,7 +105,7 @@ const circleDay = (c: PlanCircle) => c.day && (c.period === 'week' ? formatDateP
 export function PeriodCircles({ circles, goalId, days, today }: { circles: readonly PlanCircle[]; goalId: string; days: readonly string[]; today: string }) {
   if (!circles.length) return null
   const bySeries = new Map<string, PlanCircle[]>()
-  for (const c of circles) bySeries.set(c.series.id, [...(bySeries.get(c.series.id) ?? []), c])
+  for (const c of circles) { const k = c.lineage[0]?.id ?? c.series.id; bySeries.set(k, [...(bySeries.get(k) ?? []), c]) }
   return (
     <ul className="mb-1 flex flex-col gap-1 px-2" data-plan-circles>
       {[...bySeries.values()].map((list) => (

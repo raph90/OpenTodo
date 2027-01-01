@@ -153,6 +153,9 @@ export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanC
  * Whether a planned check-in is counted by circles shown with it instead of its own row: only
  * where those circles, of its habit, cover its day (PR 202 review).
  */
+/** A circle's identity across goals: its lineage's root, not the piece a goal's window starts in (PR 203 review). */
+export const circleKey = (c: PlanCircle) => `${c.lineage[0]?.id ?? c.series.id}|${c.from}|${c.index}`
+
 function coveredBy(circles: readonly PlanCircle[]): (task: Task, day: string | null) => boolean {
   if (!circles.length) return () => false
   return (task, day) => !!day && !!task.series_id && isOccurrenceRecord(task)
@@ -386,7 +389,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   }
   // A circle or sector task on two goals' plans is one thing to do: counted once over the period.
   const uniq = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()]
-  const circles = uniq([...extras.values()].flatMap((x) => x.circles), (c) => `${c.series.id}|${c.from}|${c.index}`)
+  const circles = uniq([...extras.values()].flatMap((x) => x.circles), circleKey)
   const sector = uniq([...extras.values()].flatMap((x) => x.sector), (x) => x.task.id)
   return { goals, days, ...count([...list, ...circles, ...sector], circles), total: list.length + circles.length + sector.length }
 }

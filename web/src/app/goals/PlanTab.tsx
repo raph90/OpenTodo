@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { createPersistedStore } from '../../lib/deviceStorage'
 import { formatDateHeading, formatDateParts, formatDateRange, weekStartOf } from '../../lib/dates'
-import { periodDays, periodOf, periodWeeks, planGoals, planPeriod, stepPeriod, type PeriodGoal, type PeriodLength, type PeriodLinks, type PlanItem, type PlanPeriodView, type PlanRange } from '../../lib/goalPlan'
+import { circleKey, periodDays, periodOf, periodWeeks, planGoals, planPeriod, stepPeriod, type PeriodGoal, type PeriodLength, type PeriodLinks, type PlanItem, type PlanPeriodView, type PlanRange } from '../../lib/goalPlan'
 import type { LinkedPlan } from '../../lib/goalPlanLinks'
 import { useGoalLinkRows, useProjectsOfEveryWorkspace } from '../../lib/localData'
 import { t } from '../../lib/i18n'
@@ -107,7 +107,8 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     for (const g of planned) { const l = goalLinks(g, goalLinkRows, tasks, projects, ctx); if (l) byGoal.set(g.id, l) }
     return { byGoal, weekStartOf: (iso) => weekStartOf(iso) }
   }, [planned, goalLinkRows, tasks, projects, ctx])
-  const view = useMemo(() => planPeriod(range, ids, tasks, ctx, links), [range.from, range.to, ids, tasks, ctx, links]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Month takes the circles and sector tasks of the weeks it cuts as well, as its weeks do (PR 203 review).
+  const view = useMemo(() => planPeriod(range, ids, tasks, ctx, links, length === 'month' ? { from: periodOf('week', range.from, weekOf).from, to: periodOf('week', range.to, weekOf).to } : range), [range.from, range.to, ids, tasks, ctx, links, length]) // eslint-disable-line react-hooks/exhaustive-deps
   const names = useMemo(() => new Map(planned.map((g) => [g.id, g.title])), [planned])
   // While Add to plan is open every day is a place to drop on, so the period shows by day.
   const planning = usePanelOccupantKey() === PLAN_TAB_PANEL
@@ -134,7 +135,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     // By day, a habit's circle or a sector task on two goals' plans shows once.
     const keep = <T,>(xs: T[], key: (x: T) => string) => seen ? xs.filter((x) => !seen.has(key(x)) && !!seen.add(key(x))) : xs
     // In Month, the month's circles and sector tasks go above its weeks and each week's under it (PR 202 review).
-    const circles = keep(g.circles.filter((c) => !only || c.period === only), (c) => `c:${c.series.id}:${c.from}:${c.index}`)
+    const circles = keep(g.circles.filter((c) => !only || c.period === only), (c) => `c:${circleKey(c)}`)
     const sector = keep(g.sector.filter((x) => !only || (x.key.length === 10) === (only === 'week')), (x) => `s:${x.task.id}`)
     return <Fragment key={`x:${g.goalId}`}><PeriodCircles circles={circles} goalId={g.goalId} days={rangeDays} today={today} /><SectorList items={sector} days={rangeDays} today={today} /></Fragment>
   }

@@ -136,7 +136,7 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     roots.add(pieces[0].task.id)
     const lineage = pieces.map((p) => ({ id: p.task.id, start: p.start }))
     const spans = lineageSpans(pieces, w, ctx)
-    const records = lineageRecords(spans, tasks)
+    const records = lineageRecords(pieces.map((p) => p.task), tasks)
     const days: PlanItem[] = []
     const seen = new Set<string>()
     for (const x of spans) {
@@ -151,7 +151,7 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
 
 /** The first and last day a habit can have a check-in in the window: from its creation, to its end. */
 /** A piece of a habit's lineage and the days of the window it holds. */
-interface PieceSpan { piece: Task; span: PlanWindow; rule: Rule | null; terminal: string | null }
+interface PieceSpan { piece: Task; span: PlanWindow; rule: Rule | null }
 
 /**
  * Each piece of a linked habit's lineage with the days it holds in the window: from its own
@@ -170,24 +170,24 @@ function lineageSpans(pieces: readonly Piece[], w: PlanWindow, ctx: PlanContext)
     let to = w.to
     const ended = t.completed_at ? ctx.dayOf(t.completed_at) : null
     for (const x of [ended, rule?.until ?? null]) if (x && x < to) to = x
-    // A finite habit's last occurrence can be completed on the series itself, with no record.
-    const terminal = t.completed_at && t.due?.date ? t.due.date : null
-    return from <= to ? [{ piece: t, span: { from, to }, rule, terminal }] : []
+    return from <= to ? [{ piece: t, span: { from, to }, rule }] : []
   })
 }
 
 /** A lineage's records by date, and the ids of those with no stored row (a last day completed on its series). */
 interface Records { byDate: Map<string, Task>; synthetic: Set<string> }
 
-function lineageRecords(spans: readonly PieceSpan[], tasks: readonly Task[]): Records {
-  const ids = new Set(spans.map((x) => x.piece.id))
+function lineageRecords(pieces: readonly Task[], tasks: readonly Task[]): Records {
+  // Every piece's records, also those of a piece the window misses: they fill a period it shares (PR 203 review).
+  const ids = new Set(pieces.map((p) => p.id))
   const out = new Map<string, Task>()
   const synthetic = new Set<string>()
   for (const t of tasks) if (!t.deleted_at && t.series_id && ids.has(t.series_id) && isOccurrenceRecord(t)) out.set(recordDate(t)!, t)
-  for (const x of spans) {
-    if (x.terminal && !out.has(x.terminal)) {
-      const done = { ...standIn(x.piece, x.terminal), completed_at: x.piece.completed_at } as Task
-      out.set(x.terminal, done)
+  for (const p of pieces) {
+    const last = p.completed_at && !p.deleted_at ? p.due?.date : null
+    if (last && !out.has(last)) {
+      const done = { ...standIn(p, last), completed_at: p.completed_at } as Task
+      out.set(last, done)
       synthetic.add(done.id)
     }
   }

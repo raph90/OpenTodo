@@ -208,4 +208,22 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     const view = planPeriod({ from: '2027-01-04', to: '2027-01-06' }, ['g'], [], ctx, links, { from: '2027-01-04', to: '2027-01-10' })
     expect([view.goals[0].circles.length, view.goals[0].pending, view.pending, view.total]).toEqual([2, 2, 2, 2])
   })
+
+  it('fills a shared week\'s circle from a piece before the goal\'s window', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day until 2027-01-06', due: { date: '2027-01-04' } } as Partial<Task>)
+    const next = task('swim2', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-07' }, split_from: { series: 'swim', date: '2027-01-07' } } as Partial<Task>)
+    const done = record('swim', '2027-01-05', { completed_at: noon('2027-01-05') })
+    const view = linkedPlan(input({ links: [link('habit', 'swim2')], tasks: [swim, next, done], window: { from: '2027-01-07', to: '2027-01-10' } }), ctx)
+    expect(view.circles.map((c) => [c.day, c.filled])).toEqual([['2027-01-05', true], [null, false]])
+  })
+
+  it('counts a split week\'s circles once over two goals starting either side of the split', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day until 2027-01-06', due: { date: '2027-01-04' } } as Partial<Task>)
+    const next = task('swim2', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-07' }, split_from: { series: 'swim', date: '2027-01-07' } } as Partial<Task>)
+    const tasks = [swim, next]
+    const a = linkedPlan(input({ links: [link('habit', 'swim')], tasks, window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    const b = linkedPlan(input({ goalId: 'h', links: [link('habit', 'swim', 'h')], tasks, window: { from: '2027-01-07', to: '2027-01-10' } }), ctx)
+    const view = planPeriod({ from: '2027-01-04', to: '2027-01-10' }, ['g', 'h'], [], ctx, { byGoal: new Map([['g', a], ['h', b]]), weekStartOf: monday })
+    expect([view.pending, view.total]).toEqual([2, 2])
+  })
 })
