@@ -166,7 +166,7 @@ export function PlanDayRows({ day, today, selectedId, large, canEdit, projectMap
   const draw = use(CalendarRowDrawContext)
   if (large && draw) return (
     <div className="space-y-0.5">
-      {day.allDay.map((ev) => <EventChip key={ev.id} ev={ev} sub={subMap.get(ev.subscriptionId)} zone={zone} />)}
+      {day.allDay.map((ev) => <EventChip key={ev.id} ev={ev} sub={subMap.get(ev.subscriptionId)} zone={zone} day={day.date} />)}
       {day.events.map((b) => <EventRow key={b.id} ev={b.event} start={b.start} end={b.end} sub={subMap.get(b.event.subscriptionId)} zone={zone} />)}
       <ul data-phone-rows>
         {day.entries.map((entry) => entry.kind === 'projected'
@@ -181,7 +181,7 @@ export function PlanDayRows({ day, today, selectedId, large, canEdit, projectMap
   )
   return (
     <div className={large ? 'space-y-0.5' : 'space-y-1'}>
-      {day.allDay.map((ev) => <EventChip key={ev.id} ev={ev} sub={subMap.get(ev.subscriptionId)} zone={zone} />)}
+      {day.allDay.map((ev) => <EventChip key={ev.id} ev={ev} sub={subMap.get(ev.subscriptionId)} zone={zone} day={day.date} />)}
       {day.events.map((b) => <EventRow key={b.id} ev={b.event} start={b.start} end={b.end} sub={subMap.get(b.event.subscriptionId)} zone={zone} />)}
       {day.entries.map((entry) => entry.kind === 'projected'
         ? <ProjectedRow key={entry.projection.id} projection={entry.projection} large={large} position={entry.spanDay} />
