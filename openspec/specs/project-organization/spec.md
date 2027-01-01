@@ -807,11 +807,12 @@ A project's display panel SHALL offer "Include sub-projects", a switch, off by d
 - **THEN** no drop line shows and the task keeps its project, section and place
 
 ### Requirement: Add a sub-project from its parent's row
-A project row in the sidebar's Projects group SHALL let the owner add a sub-project under it in one step, for each project they may edit.
+A project row in the sidebar's Projects group, and a row of the All projects table, SHALL let the owner add a sub-project under it in one step, for each project they may edit.
 
 - With a mouse, a **+** SHALL show beside the row's menu while the row is hovered or focused, named "Add a sub-project to <name>". It SHALL take no width at rest, and the row's count and shared mark SHALL leave it room.
 - The row's menu SHALL list **Add sub-project** first, for touch and the keyboard.
 - Either SHALL open the New project form directly under the row, with that project as the parent, the parent expanded and the name field focused. Creating SHALL make the sub-project under it; Parent project in the form can still change it.
+- On the All projects page either SHALL open a New sub-project prompt for that parent instead: creating SHALL make the sub-project under it, unfold the parent and keep the page open. The + SHALL not show on touch, where the menu offers it.
 - A project the owner may not edit SHALL offer neither.
 
 #### Scenario: From the +
@@ -821,6 +822,10 @@ A project row in the sidebar's Projects group SHALL let the owner add a sub-proj
 #### Scenario: From the menu
 - **WHEN** the owner opens Work's menu and chooses Add sub-project
 - **THEN** the form opens under Work with Work as the parent
+
+#### Scenario: From the All projects page
+- **WHEN** the owner hovers Work on the All projects page, chooses its +, types Clients and chooses Create
+- **THEN** Clients is created one level under Work, Work unfolds to show it, and the page stays open
 
 ### Requirement: Project dates
 A project SHALL have an optional start date and an optional deadline, floating calendar dates stored as the additive op fields `start_date` and `deadline` (absent or null means unset). The start SHALL be on or before the deadline. A sub-project's dates SHALL sit inside its parent's: its start, or its deadline when it has no start, SHALL be on or after the parent's start, and its deadline, or its start when it has no deadline, SHALL be on or before the parent's deadline; an unset side of the parent sets no bound and an undated project always fits. The app, the REST API and the MCP tools SHALL refuse a write that breaks the rule, for the project or any of its sub-projects, and say why; restoring a trashed project keeps its dates, so a restore whose dates no longer fit SHALL be refused too, and an undo that would revive it SHALL be skipped and named. The rule SHALL count relatives the person cannot see (a private sub-project of a shared parent) without naming them: for a shared project the app SHALL ask the server with `POST /api/v1/projects/{id}/dates-check` (start_date and deadline in, `{problem}` out: null when they fit, else the reason; 403 for a role that may not change the dates, 404 for a project the caller cannot open) before it writes, and SHALL write when the server cannot be reached. A change of dates in the app SHALL write only the dates the person changed, merged onto the stored ones when saved, and SHALL be one step of undo history; an undo or redo of it that would break the rule against the dates stored then, or for a shared project against what the server holds, SHALL be skipped and named; the check against the stored dates and the write SHALL be one transaction, so a sync cannot change a relative between them. Sync SHALL keep dates as they arrive; a sub-project whose stored dates fall outside its parent's SHALL be flagged on its page and SHALL NOT be changed. "Dates…" in the project menu SHALL edit them for those who may change the project, and the project header SHALL show them.
