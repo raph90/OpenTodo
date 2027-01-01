@@ -79,6 +79,28 @@ describe('revealing an event', () => {
     await r.unmount()
   })
 
+  it('closes a drawn event’s details when Search opens another drawn event (PR 207 review)', async () => {
+    const drawn = { ...ev, id: 'e2', summary: 'Gym', location: 'Leisure centre' }
+    const r = await render(<><EventChip ev={ev} /><EventChip ev={drawn} /></>)
+    await act(async () => { revealedEvent.set(onDay('e1')) })
+    await waitFor(() => document.querySelector('[role="dialog"]')?.textContent?.includes('High St') === true, 'the first details')
+    await act(async () => { revealedEvent.set(onDay('e2')) })
+    await waitFor(() => document.querySelectorAll('[role="dialog"]').length === 1 && document.querySelector('[role="dialog"]')!.textContent!.includes('Leisure centre'), 'only the second details')
+    await r.unmount()
+  })
+
+  it('closes a drawn event’s details when Search opens one only the fallback shows (PR 207 review)', async () => {
+    const { RevealedEventFallback } = await import('./CalendarEvents')
+    const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
+    const r = await render(<><RevealedEventFallback events={[ev, hidden]} subMap={new Map()} /><EventChip ev={ev} /></>)
+    await act(async () => { revealedEvent.set(onDay('e1')) })
+    await waitFor(() => document.querySelector('[role="dialog"]')?.textContent?.includes('High St') === true, 'the drawn details')
+    await act(async () => { revealedEvent.set(onDay('e3')) })
+    await waitFor(() => !!document.querySelector('[data-revealed-event]') && document.querySelectorAll('[role="dialog"]').length === 1, 'only the fallback')
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Back room')
+    await r.unmount()
+  })
+
   it('closes the fallback dialog when Search then opens an event drawn on the day', async () => {
     const { RevealedEventFallback } = await import('./CalendarEvents')
     const hidden = { ...ev, id: 'e3', summary: 'Overflowed', location: 'Back room' }
