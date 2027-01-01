@@ -89,7 +89,8 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     expect(view.circles.map((c) => [c.day, c.filled, c.status])).toEqual([['2027-01-08', false, 'pending'], [null, false, 'pending']])
     const plan = goalPlan('2027-01-10', [planned], { ...ctx, today: '2027-01-09' }, monday, view)
     expect(plan.weeks[0].days.find((d) => d.date === '2027-01-08')!.items[0].uncounted).toBe(true)
-    expect(plan.weeks[0].counted).toBe(0)
+    // The week's two circles count; the check-in on its day does not count again.
+    expect(plan.weeks[0].counted).toBe(2)
   })
 
   it('places a check-in scheduled elsewhere on a circle, whichever goal planned it', () => {
@@ -150,7 +151,7 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     const day = planPeriod({ from: '2027-01-05', to: '2027-01-05' }, ['g'], [done], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
     expect([day.kept, day.counted]).toEqual([1, 1])
     const week = planPeriod({ from: '2027-01-04', to: '2027-01-10' }, ['g'], [done], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
-    expect([week.kept, week.counted]).toEqual([1, 1])
+    expect([week.kept, week.counted]).toEqual([1, 2])
   })
 
   it('keeps a finite habit\'s last day completed on the series', () => {

@@ -42,9 +42,11 @@ describe('the plan', () => {
     expect(planGoals(item)).toEqual(['run', 'fitness'])
   })
 
-  it('scores kept over kept and missed, nothing while nothing counts', () => {
-    expect(planScore(['kept', 'missed', 'pending', 'excluded', 'kept'])).toBe(67)
-    expect(planScore(['pending'])).toBeNull()
+  it('scores kept over everything planned, nothing while nothing is planned', () => {
+    expect(planScore(['kept', 'missed', 'pending', 'excluded', 'kept'])).toBe(50)
+    expect(planScore(['pending'])).toBe(0)
+    expect(planScore(['excluded'])).toBeNull()
+    expect(planScore([])).toBeNull()
   })
 
   it('runs in weeks from this week to the end date, every day listed', () => {
@@ -58,11 +60,11 @@ describe('the plan', () => {
     const tasks = [task({ due: '2026-01-06', completed: '2026-01-06' }), task({ due: '2026-01-13' }), task({ due: '2026-01-15' }), task({ due: '2026-02-10' }), task({})]
     const plan = goalPlan('2026-01-20', tasks, ctx, monday)
     expect(plan.weeks.map((w) => [w.n, w.start, w.kept, w.counted, w.score])).toEqual([
-      [1, '2026-01-05', 1, 1, 100], [2, '2026-01-12', 0, 1, 0], [3, '2026-01-19', 0, 0, null],
+      [1, '2026-01-05', 1, 1, 100], [2, '2026-01-12', 0, 2, 0], [3, '2026-01-19', 0, 0, null],
     ])
     expect(plan.after.map((i) => i.day)).toEqual(['2026-02-10'])
     expect(plan.noDay).toHaveLength(1)
-    expect([plan.kept, plan.counted, plan.score]).toEqual([1, 2, 50])
+    expect([plan.kept, plan.counted, plan.score]).toEqual([1, 4, 25])
   })
 })
 
