@@ -32717,9 +32717,6 @@
   "{range} · {kept} of {counted} · ": [
     "web/src/app/goals/GoalPlan.tsx"
   ],
-  "{range} · {n} planned": [
-    "web/src/app/goals/GoalPlan.tsx"
-  ],
   "{rate} a week": [
     "web/src/app/habits/HabitPage.tsx"
   ],

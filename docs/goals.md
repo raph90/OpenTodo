@@ -79,7 +79,7 @@ These count in the score like planned items; start dates do not. A circle still 
 
 A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other, with a flag and the goal's name under them. Plan the same item for another goal and it is on both plans, with both names. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off this goal's plan (it stays on the others) and a task keeps its date.
 
-An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
+An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of everything planned, so a week planned ahead starts at 0%, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
 
 ## Every plan at once
 
