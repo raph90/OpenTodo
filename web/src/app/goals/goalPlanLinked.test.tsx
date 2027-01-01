@@ -12,6 +12,7 @@ import { setGoalsOn } from '../../lib/goalPrefs'
 import { occurrenceId } from '../../lib/ids'
 import { setPastDay } from '../../lib/habitActions'
 import { createProject, createTask, resetDeviceId, updateTask } from '../../lib/ops'
+import { act } from 'react'
 import { click, render, waitFor } from '../../ui/test-utils'
 import { GoalPage } from './GoalPage'
 import GoalsScreen from './GoalsScreen'
@@ -188,4 +189,92 @@ it('opens a linked habit\'s note without a record to write through, so the day i
   const note = items.find((i) => i.id === 'note') as { onSelect: () => void }
   note.onSelect()
   expect(dayNote.get()).toEqual({ seriesId: 'gym', date: today, occurrenceDate: today })
+})
+
+it('keeps a weekly habit\'s circles under their week in the Plan tab\'s Month', async () => {
+  const g = await goal()
+  const swim = await habit('Swim', { habit_target: 2, habit_period: 'week' })
+  await setGoalLink(g, 'habit', swim)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-week="2026-01-12"] [data-plan-circle]').length === 2, 'week circles')
+  expect(qa('[data-plan-month-extras] [data-plan-circle]')).toHaveLength(0)
+  await page.unmount()
+})
+
+it('unticks a finished habit\'s last day by reopening the habit', async () => {
+  const { setLinkedDay } = await import('../../lib/goalPlanActions')
+  const gym = await habit('Gym')
+  await updateTask(gym, { due: { date: '2026-01-13' }, completed_at: Date.parse('2026-01-13T09:00:00') })
+  await setLinkedDay(gym, '2026-01-13', 'clear', today)
+  expect((await db.tasks.get(gym))!.completed_at).toBeNull()
+})
+
+it('drags a month\'s sector task onto a day of a folded week, opening the month\'s weeks while it drags', async () => {
+  const g = await goal()
+  const label = 'l-speech'
+  await db.labels.put({ id: label, name: 'Speech', color: null, deleted_at: null } as never)
+  const speech = await createTask({ title: 'Write the speech' })
+  await updateTask(speech, { labels: [label], sector: '2026-01' })
+  await setGoalLink(g, 'label', label)
+  const page = await render(<GoalPage id={g} />)
+  await waitFor(() => !!q(`[data-plan-sector-item="${speech}"]`), 'sector row')
+  expect(q('[data-plan-day="2026-01-28"]')).toBeNull()
+  const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+  await act(async () => { q(`[data-plan-sector-item="${speech}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"]'), 'folded week opens')
+  expect(q('[data-plan-day="2026-02-04"]')).toBeNull()
+  document.elementFromPoint = () => q('[data-plan-day="2026-01-28"]')
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 90 })) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 90 })) })
+  await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-01-28', 'due set')
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"] [data-plan-item]'), 'on its day, its week still open')
+  expect(q('[data-plan-day="2026-01-21"]')).toBeNull()
+  // The landing week is the plan's own choice now: it folds like any other.
+  await click(q('[data-plan-week="2026-01-26"] button[aria-expanded="true"]')!)
+  await waitFor(() => !q('[data-plan-day="2026-01-28"]'), 'folds again')
+  await page.unmount()
+})
+
+it('shows a week the month cuts in the Plan tab\'s Month when only its circles are there', async () => {
+  const g = await createGoal({ title: 'Late start', start_date: '2026-01-26', target_date: '2026-02-08' })
+  const swim = await habit('Swim', { habit_target: 2, habit_period: 'week' })
+  await setGoalLink(g, 'habit', swim)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-week="2026-01-26"] [data-plan-circle]').length === 2, 'boundary week circles')
+  await page.unmount()
+})
+
+it('lets a month\'s circles under an earlier month\'s heading take a day', async () => {
+  const g = await createGoal({ title: 'To March', start_date: '2026-01-12', target_date: '2026-03-01' })
+  const read = await habit('Read', { habit_target: 2, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const page = await render(<GoalPage id={g} />)
+  await waitFor(() => qa('[data-plan-circle]').length === 6, 'circles')
+  expect(qa('button[data-plan-circle="empty"]')).toHaveLength(6)
+  await page.unmount()
+})
+
+it('shows the days of a folded month on the Plan tab while a sector task drags', async () => {
+  const g = await goal()
+  const label = 'l-speech'
+  await db.labels.put({ id: label, name: 'Speech', color: null, deleted_at: null } as never)
+  const speech = await createTask({ title: 'Write the speech' })
+  await updateTask(speech, { labels: [label], sector: '2026-01' })
+  await setGoalLink(g, 'label', label)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => !!q(`[data-plan-sector-item="${speech}"]`), 'sector row')
+  expect(q('[data-plan-day="2026-01-28"]')).toBeNull()
+  const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+  await act(async () => { q(`[data-plan-sector-item="${speech}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+  await waitFor(() => !!q('[data-plan-day="2026-01-28"]'), 'days to drop on')
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 80 })) })
+  await page.unmount()
 })

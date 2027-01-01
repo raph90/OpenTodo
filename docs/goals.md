@@ -71,9 +71,9 @@ When the goal is linked to a project, the plan shows that project's deadline, an
 
 The plan also shows what the goal's links ask for, from the goal's start to its end date:
 
-- A linked habit shows on each of its days. A habit done a number of times a week or a month shows that many circles under the week's or the month's heading; each check-in fills one, marked with its day. Drag an empty circle onto a day, or choose it and pick a day, to plan that day's check-in.
+- A linked habit shows on each of its days. A habit done a number of times a week or a month shows that many circles under the week's or the month's heading; each check-in fills one, marked with its day, and one already on a day of the week, planned on any goal or on the Calendar, sits on its circle. Drag an empty circle onto a day, or choose it and pick a day, to plan that day's check-in.
 - A task of a linked project (its sub-projects included) or label shows on its do date, and on its start date with a start icon instead of a tick.
-- A task in a time sector, with no dates, shows under its week or month in **From this time sector** (a quarter's under its first month, marked with the quarter). Drag it onto a day, or use its menu, to give it that do date.
+- A task in a time sector, with no dates, shows under its week or month in **From this time sector** (a quarter's under its first month, marked with the quarter). Drag it onto a day, or use its menu, to give it that do date; while it drags, the folded weeks of its week, month or quarter open.
 
 These count in the score like planned items; start dates do not. A circle still empty when its week or month ends is missed. An item on the plan both ways shows once. To take a linked item off, unlink it or move the task out of the project or label.
 
