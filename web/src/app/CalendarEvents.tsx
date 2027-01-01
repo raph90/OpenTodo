@@ -4,13 +4,14 @@
 // calendar the popover holds the editor or says why it cannot be changed (loaded on open,
 // outside the first load). The grid's event blocks are calendar/EventBlock.tsx.
 import { hueFor, Icon, Popover } from '../ui'
-import { Suspense, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { lazy } from '../lib/lazy'
 import { formatTime as toHHMM } from '../lib/calendar'
 import { formatShort, formatTime as formatWallTime, localDueOf } from '../lib/dates'
 import type { CalendarEvent, CalendarSubscription, CalendarWhen } from '../lib/types'
 import { t } from '../lib/i18n'
 import { formatMinutes } from '../lib/duration'
+import { revealedEvent } from '../lib/eventSearch'
 
 /** Wall time of a timed point in the viewer's zone ("10:00"), or the date for all-day points. */
 function whenText(p: CalendarWhen, zone?: string): string {
@@ -70,6 +71,13 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const reveal = revealedEvent.use()
+  useEffect(() => {
+    if (reveal !== ev.id) return
+    revealedEvent.set(null)
+    ref.current?.scrollIntoView?.({ block: 'center' })
+    setOpen(true)
+  }, [reveal, ev.id])
   const popover = (
     <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-80" className="p-3 max-sm:px-4" align="start">
       <EventDetails ev={ev} sub={sub} zone={zone} onDone={close} actions={open && actions?.(close)} />

@@ -1968,7 +1968,8 @@
     "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/surfaces/useListView.ts",
     "web/src/app/surfaces/useTodayView.ts",
-    "web/src/app/themes/ThemePreview.tsx"
+    "web/src/app/themes/ThemePreview.tsx",
+    "web/src/lib/eventSearch.ts"
   ],
   "All done": [
     "web/src/app/habits/HabitDeck.tsx"
@@ -7896,7 +7897,8 @@
   ],
   "Events": [
     "web/src/app/CaldavPanel.tsx",
-    "web/src/app/WebhooksPanel.tsx"
+    "web/src/app/WebhooksPanel.tsx",
+    "web/src/app/palette/entries.ts"
   ],
   "Events from other calendars are stored unencrypted on the server.": [
     "web/src/lib/settingsCopy.ts"

@@ -207,3 +207,16 @@ export function showEvents(): Promise<boolean> {
 export function setShowEvents(on: boolean): Promise<void> {
   return setMeta(SHOW_KEY, on)
 }
+
+/**
+ * Search's range (calendar-event-search): 30 days back and the rest of a year ahead, the
+ * server's own window. Fetched only when the device already keeps events and the cache lies inside it, so a stretch the Calendar
+ * is showing elsewhere is never replaced while Search is open.
+ */
+export async function ensureSearchEvents(today: string, back = 30, ahead = MAX_WINDOW_DAYS - 31): Promise<void> {
+  const want = { from: addDaysISO(today, -back), to: addDaysISO(today, ahead) }
+  const win = await cachedWindow()
+  // Nothing is asked on a device that never fetched events (calendars off or never opened).
+  if (!win || (!covers(win, want) && (win.from < want.from || win.to > want.to))) return
+  await ensureEventsFor(want)
+}
