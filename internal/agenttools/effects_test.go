@@ -263,3 +263,26 @@ func TestTrackingListsAreCapped(t *testing.T) {
 		t.Fatalf("logs: %d, truncated %v", n, out["truncated"])
 	}
 }
+
+// PR 209 review: a log correction or removal cannot be undone once the
+// activity's project is kept away, neither previewed nor confirmed.
+func TestUndoActivityLogOfKeptAwayProject(t *testing.T) {
+	f := effectFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.put("u1", "project", "work", map[string]any{"name": "Work", "created_at": 1})
+	f.task("u1", "coffee", "Coffee", map[string]any{"habit": true, "habit_activity": true, "habit_unit": "cups", "habit_step": 1, "project_id": "work"})
+	const log = "3f2a1c7e-0000-4000-8000-000000000001"
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "coffee", "amount": 2, "date": "2026-10-12", "note": "with Sam", "log_id": log})
+	edited := f.mustCall(agent("u1"), "update_activity_log", map[string]any{"id": log, "note": "alone"})
+	removed := f.mustCall(agent("u1"), "remove_activity_log", map[string]any{"id": log})
+	if err := f.reg.exclusions.Set(t.Context(), "u1", "work", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]map[string]any{"update": edited, "remove": removed} {
+		for _, confirm := range []bool{false, true} {
+			if _, err := f.call(agent("u1"), "undo_write", map[string]any{"write_id": out["write_id"], "confirm": confirm}); err == nil || !strings.Contains(err.Error(), "kept away") {
+				t.Fatalf("%s: undo (confirm %v): %v", name, confirm, err)
+			}
+		}
+	}
+}
