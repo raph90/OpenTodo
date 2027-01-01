@@ -295,10 +295,11 @@ func (d *decrypter) encryptReading(args map[string]any) error {
 		return nil
 	}
 	id, _ := args["reading_id"].(string)
+	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
 		id = ids.New()
-		args["reading_id"] = id
 	}
+	args["reading_id"] = id
 	v, err := d.stamp.seal("goal_metric_entry", id, "note", note)
 	if err != nil {
 		return err
@@ -314,11 +315,13 @@ func (d *decrypter) encryptActivityLog(args map[string]any) error {
 	if !ok || note == "" {
 		return nil
 	}
+	// The server stores the id trimmed and lowercased; the note is sealed for that spelling.
 	id, _ := args["log_id"].(string)
+	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
 		id = ids.New()
-		args["log_id"] = id
 	}
+	args["log_id"] = id
 	v, err := d.stamp.seal("habit_tally", id, "note", note)
 	if err != nil {
 		return err

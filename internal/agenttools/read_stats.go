@@ -44,6 +44,9 @@ func init() {
 }
 
 type statData struct {
+	// keptTasks are the tasks, trashed ones included, in projects kept away
+	// from assistants (keptSources fills it): an effect from one is hidden.
+	keptTasks map[string]bool
 	md               *measureData
 	byID, effectByID map[string]opsync.Entity
 	cache            map[string]*statResult

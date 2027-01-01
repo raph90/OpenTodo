@@ -85,6 +85,9 @@ func (r *Registry) listEffects(ctx context.Context, userID string, a args) (map[
 	if err != nil {
 		return nil, err
 	}
+	if err := r.keptSources(ctx, userID, d); err != nil {
+		return nil, err
+	}
 	goals, err := r.goalTitles(ctx, userID)
 	if err != nil {
 		return nil, err
@@ -111,6 +114,25 @@ func (r *Registry) listEffects(ctx context.Context, userID string, a args) (map[
 	return map[string]any{"effects": out, "server_time": r.serverTime()}, nil
 }
 
+// keptSources reads, only when a project is kept away, every task of such a
+// project, the Trash included: an effect keeps pointing at a trashed task.
+func (r *Registry) keptSources(ctx context.Context, userID string, d *statData) error {
+	if len(d.md.snap.keptAway) == 0 {
+		return nil
+	}
+	all, err := r.list(ctx, userID, "task", true)
+	if err != nil {
+		return err
+	}
+	d.keptTasks = map[string]bool{}
+	for _, t := range all {
+		if d.md.snap.keptAway[t.String("project_id")] {
+			d.keptTasks[t.String("id")] = true
+		}
+	}
+	return nil
+}
+
 // keptAway: an effect whose source lies in a project kept away from AI
 // assistants, or is that project. It is neither listed nor changed; one whose
 // source is gone stays listed, so it can be removed.
@@ -118,7 +140,7 @@ func (d *statData) keptAway(e opsync.Entity) bool {
 	snap := d.md.snap
 	switch id := e.String("source_id"); e.String("source_kind") {
 	case "activity", "habit", "task":
-		return snap.keptTasks[id]
+		return d.keptTasks[id]
 	case "project":
 		return snap.keptAway[id]
 	}
@@ -324,6 +346,9 @@ func (r *Registry) planAddEffect(ctx context.Context, c Caller, a args, _ Change
 	if err != nil {
 		return Plan{}, err
 	}
+	if err := r.keptSources(ctx, c.UserID, d); err != nil {
+		return Plan{}, err
+	}
 	target, err := r.effectEnds(ctx, c, d, sk, sid, tk, tid)
 	if err != nil {
 		return Plan{}, err
@@ -408,6 +433,9 @@ func (r *Registry) planUpdateEffect(ctx context.Context, c Caller, a args, _ Cha
 	if err != nil {
 		return Plan{}, err
 	}
+	if err := r.keptSources(ctx, c.UserID, d); err != nil {
+		return Plan{}, err
+	}
 	cur := d.effectByID[id]
 	if cur == nil || cur.Deleted() || d.keptAway(cur) {
 		return Plan{}, notFound("effect", []string{id})
@@ -474,6 +502,9 @@ func (r *Registry) planRemoveEffects(ctx context.Context, c Caller, a args, _ Ch
 	}
 	d, err := r.loadStats(ctx, c.UserID, nil)
 	if err != nil {
+		return Plan{}, err
+	}
+	if err := r.keptSources(ctx, c.UserID, d); err != nil {
 		return Plan{}, err
 	}
 	var missing []string

@@ -139,6 +139,9 @@ func TestEffectsKeptAway(t *testing.T) {
 	f.task("u1", "secret", "Secret errand", map[string]any{"project_id": "private"})
 	f.put("u1", "effect", "hid", map[string]any{"source_kind": "task", "source_id": "secret", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
 	f.put("u1", "effect", "proj", map[string]any{"source_kind": "project", "source_id": "private", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 2, "created_at": 1})
+	// PR 209 review: a trashed task of the kept-away project hides its effect too.
+	f.task("u1", "binned", "Binned errand", map[string]any{"project_id": "private", "deleted_at": 5})
+	f.put("u1", "effect", "trashed", map[string]any{"source_kind": "task", "source_id": "binned", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
 	f.put("u1", "effect", "orphan", map[string]any{"source_kind": "task", "source_id": "gone", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
 	if err := f.reg.exclusions.Set(t.Context(), "u1", "private", true, nil); err != nil {
 		t.Fatal(err)
@@ -147,10 +150,10 @@ func TestEffectsKeptAway(t *testing.T) {
 	for _, e := range f.mustCall(agent("u1"), "list_effects", nil)["effects"].([]map[string]any) {
 		seen[e["id"].(string)] = true
 	}
-	if seen["hid"] || seen["proj"] || !seen["orphan"] {
+	if seen["hid"] || seen["proj"] || seen["trashed"] || !seen["orphan"] {
 		t.Fatalf("listed %v", seen)
 	}
-	for _, id := range []string{"hid", "proj"} {
+	for _, id := range []string{"hid", "proj", "trashed"} {
 		if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{id}}); toolCode(err) != "not_found" {
 			t.Fatalf("removed kept-away %s: %v", id, err)
 		}

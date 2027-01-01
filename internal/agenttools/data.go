@@ -59,9 +59,6 @@ type snapshot struct {
 	// keptAway holds the projects kept away from AI assistants (agent-planning-fields
 	// D9); they and everything in them are already dropped from the snapshot.
 	keptAway map[string]bool
-	// keptTasks are the tasks dropped with them: a reference to one is hidden,
-	// not dangling (an effect's source, mcp-tracking-writes).
-	keptTasks map[string]bool
 	// idx indexes tasks by id (built on first lookup, reset by apply).
 	idx map[string]opsync.Entity
 	// bySeries groups the tasks pointing at each series (built on first use,
@@ -191,7 +188,6 @@ func (r *Registry) loadWith(ctx context.Context, userID string, tasks taskReader
 		}
 		snap.tasks = live
 	}
-	snap.keptTasks = hidden
 	entries, err := r.list(ctx, userID, "time_entry", false)
 	if err != nil {
 		return nil, err
