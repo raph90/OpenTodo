@@ -87,3 +87,17 @@ it('on touch, tapping a hint shows its text under the label and a second tap hid
     await r.unmount()
   } finally { vi.unstubAllGlobals() }
 })
+
+it('a touch press on a hint shows its text even where the primary pointer is fine (a touch laptop)', async () => {
+  const r = await render(<StatForm onClose={() => {}} />)
+  const row = document.querySelector('[data-bands-label]')!
+  const hint = row.querySelector<HTMLElement>('[data-field-hint]')!
+  await act(async () => { hint.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })) })
+  await click(hint)
+  expect(row.querySelector('[data-field-hint-text]')).not.toBeNull()
+  // A mouse click leaves the text to the tooltip.
+  await act(async () => { hint.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' })) })
+  await click(hint)
+  expect(row.querySelector('[data-field-hint-text]')).not.toBeNull()
+  await r.unmount()
+})

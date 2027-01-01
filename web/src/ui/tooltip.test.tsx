@@ -44,21 +44,53 @@ describe('Tooltip', () => {
     expect(tip()!.querySelector('kbd')!.textContent).toBe('Shift+S')
     expect(button.getAttribute('aria-describedby')).toBe(tip()!.id)
     await pointer(button, 'pointerleave')
+    await advance(150)
     expect(tip()).toBeNull()
     expect(button.getAttribute('aria-describedby')).toBeNull()
     await r.unmount()
   })
 
+  it('stays open while the pointer moves onto the tip and rests there, and closes when it leaves the tip (WCAG 1.4.13)', async () => {
+    const r = await render(<Tooltip label="A long explanation"><button>?</button></Tooltip>)
+    const button = r.container.querySelector('button')!
+    await pointer(button, 'pointerenter')
+    await advance(400)
+    await pointer(button, 'pointerleave')
+    await pointer(tip()!, 'pointerenter')
+    await advance(1000)
+    expect(tip()).toBeTruthy()
+    await pointer(tip()!, 'pointerleave')
+    expect(tip()).toBeNull()
+    await r.unmount()
+  })
+
   it('inside an overlay, the first Escape closes only the tip and the next one the overlay', async () => {
     const onEscape = vi.fn()
-    const overlay = pushOverlay(onEscape)
+    let panel: Element | null = null
+    const overlay = pushOverlay(onEscape, undefined, () => panel)
     try {
       const r = await render(<Tooltip label="Notifications"><button>Bell</button></Tooltip>)
+      panel = r.container
       await focus(r.container.querySelector('button')!, 'focus')
       expect(tip()).toBeTruthy()
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
       expect(tip()).toBeNull()
       expect(onEscape).not.toHaveBeenCalled()
+      // Held down: its repeats close nothing.
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true })) })
+      expect(onEscape).not.toHaveBeenCalled()
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', bubbles: true })) })
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
+      expect(onEscape).toHaveBeenCalledTimes(1)
+    } finally { overlay.pop() }
+  })
+
+  it('an overlay without a panel (an inline rename) keeps its Escape from an open tip', async () => {
+    const onEscape = vi.fn()
+    const overlay = pushOverlay(onEscape)
+    try {
+      const r = await render(<Tooltip label="Notifications"><button>Bell</button></Tooltip>)
+      await focus(r.container.querySelector('button')!, 'focus')
       await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })) })
       expect(onEscape).toHaveBeenCalledTimes(1)
     } finally { overlay.pop() }

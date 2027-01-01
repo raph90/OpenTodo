@@ -28,6 +28,9 @@ export function claimEscape(close: () => void, anchor: () => Element | null): ()
   return () => { escapeClaims.delete(close) }
 }
 
+let escapeHeld = false
+function onKeyUp(e: KeyboardEvent) { if (e.key === 'Escape') escapeHeld = false }
+
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Escape' || composing(e)) return
   const top = stack[stack.length - 1]
@@ -35,11 +38,19 @@ function onKey(e: KeyboardEvent) {
   // A field whose own suggestion list is open closes that list first (data-claims-escape).
   if (e.target instanceof Element && e.target.closest('[data-claims-escape]')) return
   const panel = top.panel?.()
-  const tips = [...escapeClaims].filter(([, anchor]) => { const a = anchor(); return !!a && (!panel || panel.contains(a)) })
+  // Only a tip inside the topmost overlay's own panel: an entry without one (an inline rename) keeps its Escape.
+  const tips = [...escapeClaims].filter(([, anchor]) => { const a = anchor(); return !!a && !!panel && panel.contains(a) })
   if (tips.length) {
     e.preventDefault()
     e.stopPropagation()
     for (const [close] of tips) close()
+    escapeHeld = true
+    return
+  }
+  // Escape held down after it closed a tip: its repeats close nothing until it is let go.
+  if (e.repeat && escapeHeld) {
+    e.preventDefault()
+    e.stopPropagation()
     return
   }
   // Capture phase on window: the topmost overlay wins over every other Escape
@@ -56,6 +67,7 @@ export function pushOverlay(onEscape: () => void, target: Pick<Window, 'addEvent
   notifyDepth()
   if (!listening && target) {
     target.addEventListener('keydown', onKey as EventListener, true)
+    target.addEventListener('keyup', onKeyUp as EventListener, true)
     listening = true
   }
   return {

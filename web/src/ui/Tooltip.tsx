@@ -37,6 +37,9 @@ export function coarsePointer(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 }
 
+/** How long a tip stays after the pointer leaves its control, to reach the tip. */
+const LEAVE_MS = 150
+
 const CONTROL = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], [role="option"]'
 
 /** Whether a tap on the element already does something: it is a control, or sits inside one. */
@@ -61,6 +64,12 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
   const hide = useCallback(() => {
     clearTimeout(timer.current)
     setOpen(false)
+  }, [])
+  // Leaving the control closes the tip a moment later, so the pointer can move onto it and rest
+  // there to read it (WCAG 1.4.13); entering the tip keeps it, leaving the tip closes it.
+  const leave = useCallback(() => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setOpen(false), LEAVE_MS)
   }, [])
 
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -112,7 +121,7 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
     // check (ux-audit-three-widths M10) finds the full text of a cut name here.
     'data-tip': !disabled && typeof label === 'string' ? label : undefined,
     onPointerEnter: (e: PointerEvent) => { (child.props.onPointerEnter as ((e: PointerEvent) => void) | undefined)?.(e); if (e.pointerType !== 'touch' && !coarsePointer()) show(false) },
-    onPointerLeave: (e: PointerEvent) => { (child.props.onPointerLeave as ((e: PointerEvent) => void) | undefined)?.(e); hide() },
+    onPointerLeave: (e: PointerEvent) => { (child.props.onPointerLeave as ((e: PointerEvent) => void) | undefined)?.(e); if (e.pointerType === 'touch') hide(); else leave() },
     onPointerDown: (e: PointerEvent) => { (child.props.onPointerDown as ((e: PointerEvent) => void) | undefined)?.(e); wasOpen.current = open; hide() },
     // By touch a tip has no hover. On something that is not a control (a word, a time, a badge) a tap would do
     // nothing, so it opens the tip, and a second tap closes it; a control keeps its tap for what it does (tooltip-tap).
@@ -128,7 +137,8 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
 
   const tipNode = open ? (
     <div ref={tip} id={id} role="tooltip" data-tooltip
-      className="overlay-fade-in pointer-events-none fixed z-tooltip max-w-64 [overflow-wrap:anywhere] rounded-chip border border-strong bg-pop px-2 py-1 text-meta text-default shadow-2"
+      onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={hide}
+      className="overlay-fade-in fixed z-tooltip max-w-64 [overflow-wrap:anywhere] rounded-chip border border-strong bg-pop px-2 py-1 text-meta text-default shadow-2"
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}>
       <span>{label}</span>
       {shortcut && <span data-kbd-hint><span className="mx-1 text-muted"> · </span><KeySequence keys={shortcut} /></span>}
