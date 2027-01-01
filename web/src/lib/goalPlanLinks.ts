@@ -44,10 +44,6 @@ export interface LinkedPlan {
   circles: PlanCircle[]
   /** Keyed by the week's first day (ISO week) or the month "YYYY-MM". */
   sector: SectorItem[]
-  /** Ids of the tasks of linked projects and labels, for the Undated source. */
-  taskIds: Set<string>
-  /** Habits with circles: their planned check-ins are counted by the circles, not their day. */
-  circleHabits: Set<string>
 }
 
 export interface LinkInput {
@@ -107,11 +103,9 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
   }
   const items: PlanItem[] = []
   const sector: SectorItem[] = []
-  const taskIds = new Set<string>()
   for (const t of tasks) {
     if (!plainTask(t)) continue
     if (!(t.project_id && projects.has(t.project_id)) && !t.labels?.some((l) => labels.has(l))) continue
-    taskIds.add(t.id)
     const due = planDay(t)
     const start = startDay(t)
     if (inWindow(w, due)) items.push({ task: t, day: due, status: planStatus(t, ctx), linked: true })
@@ -122,16 +116,24 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     }
   }
   const records = recordsOf(tasks, new Set(habits.map((h) => h.id)))
+  // A finite habit's last occurrence can be completed on the series itself, with no record (PR 202 review).
+  const terminal = new Set<string>()
+  for (const h of habits) {
+    const last = h.completed_at && h.due?.date
+    if (!last || records.get(h.id)?.has(last)) continue
+    const done = { ...standIn(h, last), completed_at: h.completed_at } as Task
+    terminal.add(done.id)
+    if (!records.has(h.id)) records.set(h.id, new Map())
+    records.get(h.id)!.set(last, done)
+  }
   const circles: PlanCircle[] = []
-  const circleHabits = new Set<string>()
   for (const h of habits) {
     const target = habitTarget(h)
     if (target) {
-      circleHabits.add(h.id)
       circles.push(...habitCircles(h, target.target, target.period, records.get(h.id) ?? new Map(), input, family, ctx))
-    } else items.push(...habitDays(h, records.get(h.id) ?? new Map(), w, ctx))
+    } else items.push(...habitDays(h, records.get(h.id) ?? new Map(), w, ctx, terminal))
   }
-  return { items, circles, sector, taskIds, circleHabits }
+  return { items, circles, sector }
 }
 
 /** Each habit's records by date. */
@@ -151,13 +153,17 @@ function recordsOf(tasks: readonly Task[], habits: ReadonlySet<string>): Map<str
 function habitSpan(h: Task, w: PlanWindow, ctx: PlanContext): PlanWindow | null {
   const created = ctx.dayOf(h.created_at)
   const from = created > w.from ? created : w.from
+  // An ended habit stops at its end; a graduated one at its schedule's last day (PR 202 review).
   const ended = h.completed_at ? ctx.dayOf(h.completed_at) : null
-  const to = ended && ended < w.to ? ended : w.to
+  const until = habitRule(h)?.until ?? null
+  let to = w.to
+  if (ended && ended < to) to = ended
+  if (until && until < to) to = until
   return from <= to ? { from, to } : null
 }
 
 /** A habit on fixed days: its check-in on each scheduled day (D4), its record when it has one. */
-function habitDays(h: Task, records: ReadonlyMap<string, Task>, w: PlanWindow, ctx: PlanContext): PlanItem[] {
+function habitDays(h: Task, records: ReadonlyMap<string, Task>, w: PlanWindow, ctx: PlanContext, terminal: ReadonlySet<string>): PlanItem[] {
   const rule = habitRule(h)
   const span = habitSpan(h, w, ctx)
   if (!rule || rule.afterCompletion || !span) return []
@@ -166,7 +172,7 @@ function habitDays(h: Task, records: ReadonlyMap<string, Task>, w: PlanWindow, c
     const record = records.get(d)
     if (!record && !scheduled(rule, h.due?.date ?? null, d)) continue
     const task = record ?? standIn(h, d)
-    out.push({ task, day: d, status: record ? planStatus({ ...record, due: { ...record.due, date: d } } as Task, ctx) : standInStatus(h, d, ctx), linked: true, ...(record ? {} : { standIn: true }) })
+    out.push({ task, day: d, status: record ? planStatus({ ...record, due: { ...record.due, date: d } } as Task, ctx) : standInStatus(h, d, ctx), linked: true, ...(record && !terminal.has(record.id) ? {} : { standIn: true }) })
   }
   return out
 }

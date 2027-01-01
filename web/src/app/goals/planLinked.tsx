@@ -80,9 +80,10 @@ export function PeriodCircles({ circles, goalId, days, today }: { circles: reado
   return (
     <ul className="mb-1 flex flex-col gap-1 px-2" data-plan-circles>
       {[...bySeries.values()].map((list) => (
-        <li key={list[0].series.id} className="flex min-h-10 items-center gap-3" data-plan-circle-habit={list[0].series.id}>
-          <span className="min-w-0 flex-1 truncate text-body text-default">{list[0].series.title}</span>
-          <span className="flex shrink-0 items-start gap-1.5" data-hue={habitHue(list[0].series)}>
+        // The circles wrap under the title when they do not fit beside it: a month can ask for 31 (PR 202 review).
+        <li key={list[0].series.id} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 py-1" data-plan-circle-habit={list[0].series.id}>
+          <span className="min-w-32 flex-1 truncate text-body text-default">{list[0].series.title}</span>
+          <span className="flex min-w-0 flex-wrap items-start gap-1.5" data-hue={habitHue(list[0].series)}>
             {list.map((c) => <Circle key={c.index} circle={c} goalId={goalId} days={days.filter((d) => c.from <= d && d <= c.to)} today={today} />)}
           </span>
         </li>

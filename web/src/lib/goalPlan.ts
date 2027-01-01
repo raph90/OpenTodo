@@ -149,6 +149,16 @@ export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanC
   return out
 }
 
+/**
+ * Whether a planned check-in is counted by circles shown with it instead of its own row: only
+ * where those circles, of its habit, cover its day (PR 202 review).
+ */
+function coveredBy(circles: readonly PlanCircle[]): (task: Task, day: string | null) => boolean {
+  if (!circles.length) return () => false
+  return (task, day) => !!day && !!task.series_id && isOccurrenceRecord(task)
+    && circles.some((c) => c.series.id === task.series_id && c.from <= day && day <= c.to)
+}
+
 /** Anything scored on a plan: items (start rows and circle-counted check-ins aside), circles and sector tasks. */
 type Scored = Pick<PlanItem, 'status' | 'start' | 'uncounted'>
 
@@ -165,8 +175,11 @@ function tally(items: readonly Scored[]) {
  * week holding the end date. `weekStartOf` gives the first day of a date's week.
  */
 export function goalPlan(endDate: string, tasks: readonly Task[], ctx: PlanContext, weekStartOf: (iso: string) => string, linked?: LinkedPlan): GoalPlanView {
-  const planned = tasks.map((task): PlanItem => ({ task, day: planDay(task), status: planStatus(task, ctx),
-    ...(task.series_id && linked?.circleHabits.has(task.series_id) && isOccurrenceRecord(task) ? { uncounted: true } : {}) }))
+  const covered = coveredBy(linked?.circles ?? [])
+  const planned = tasks.map((task): PlanItem => {
+    const day = planDay(task)
+    return { task, day, status: planStatus(task, ctx), ...(covered(task, day) ? { uncounted: true } : {}) }
+  })
   // A planned item wins over its linked twin: it shows once, with its menu (goal-plan-linked-items D3).
   const ids = new Set(tasks.map((t) => t.id))
   const items = [...planned, ...(linked?.items.filter((i) => i.start || !ids.has(i.task.id)) ?? [])]
@@ -179,7 +192,11 @@ export function goalPlan(endDate: string, tasks: readonly Task[], ctx: PlanConte
   const earlier = (day: string) => { if (day <= lastDay && weekStartOf(day) < first) first = weekStartOf(day) }
   for (const i of items) if (i.day) earlier(i.day)
   for (const c of circles) if (c.period === 'week') earlier(c.from)
-  for (const s of sectorItems) if (s.key.length === 10) earlier(s.key)
+  // Monthly circles and month sector tasks too, so an earlier month keeps its own heading (PR 202 review).
+  // A month's heading is over the weeks starting in it: the first of those, not the week its first day is in.
+  const monthWeek = (first: string) => { const w = weekStartOf(first); return w < first ? addDaysISO(w, 7) : w }
+  for (const c of circles) if (c.period === 'month') earlier(monthWeek(c.from))
+  for (const s of sectorItems) earlier(s.key.length === 10 ? s.key : monthWeek(`${s.key}-01`))
   const byDay = new Map<string, PlanItem[]>()
   for (const i of items) {
     if (!i.day) continue
@@ -306,8 +323,6 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   const perGoal = new Map<string, PlanItem[]>()
   const all = new Map<string, PlanItem>()
   const planned = new Set<string>()
-  const circleHabits = new Set<string>()
-  for (const l of links?.byGoal.values() ?? []) for (const h of l.circleHabits) circleHabits.add(h)
   const add = (g: string, item: PlanItem) => {
     const key = itemKey(item)
     const shared = all.get(key) ?? item
@@ -322,8 +337,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
     if (!goals.length) continue
     planned.add(task.id)
-    const uncounted = !!task.series_id && circleHabits.has(task.series_id) && isOccurrenceRecord(task)
-    const item: PlanItem = { task, day, status: planStatus(task, ctx), ...(uncounted ? { uncounted } : {}) }
+    const item: PlanItem = { task, day, status: planStatus(task, ctx) }
     for (const g of goals) add(g, item)
   }
   const extras = new Map<string, { circles: PlanCircle[]; sector: SectorItem[] }>()
@@ -331,7 +345,8 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   for (const g of goalIds) {
     const l = links?.byGoal.get(g)
     if (!l) continue
-    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to && (i.start || !planned.has(i.task.id))) add(g, i)
+    // A planned copy wins where there is one: `add` keeps the planned item under this goal too (PR 202 review).
+    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to) add(g, i)
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false
@@ -341,15 +356,17 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     })
     if (circles.length || sector.length) extras.set(g, { circles, sector })
   }
-  const count = (items: readonly Scored[]) => {
-    const scored = items.filter((i) => !i.start && !i.uncounted)
+  // A planned check-in counts on its row unless circles shown with it cover its day (PR 202 review).
+  const count = (items: readonly (Scored | PlanItem)[], circles: readonly PlanCircle[] = []) => {
+    const covered = coveredBy(circles)
+    const scored = items.filter((i) => !i.start && !i.uncounted && !('task' in i && covered(i.task, i.day)))
     const kept = scored.filter((i) => i.status === 'kept').length
     return { kept, counted: kept + scored.filter((i) => i.status === 'missed').length, pending: scored.filter((i) => i.status === 'pending').length }
   }
   const goals = goalIds.flatMap((goalId) => {
     const items = perGoal.get(goalId)?.sort(byDay) ?? []
     const x = extras.get(goalId) ?? { circles: [], sector: [] }
-    return items.length || x.circles.length || x.sector.length ? [{ goalId, items, ...x, ...count([...items, ...x.circles, ...x.sector]) }] : []
+    return items.length || x.circles.length || x.sector.length ? [{ goalId, items, ...x, ...count([...items, ...x.circles, ...x.sector], x.circles) }] : []
   })
   const list = [...all.values()].sort(byDay)
   const days: PlanPeriodView['days'] = []
@@ -362,7 +379,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   const uniq = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()]
   const circles = uniq([...extras.values()].flatMap((x) => x.circles), (c) => `${c.series.id}|${c.from}|${c.index}`)
   const sector = uniq([...extras.values()].flatMap((x) => x.sector), (x) => x.task.id)
-  return { goals, days, ...count([...list, ...circles, ...sector]), total: list.length + circles.length + sector.length }
+  return { goals, days, ...count([...list, ...circles, ...sector], circles), total: list.length + circles.length + sector.length }
 }
 
 /** A period's weeks (goal-plan-tab D2): each week from `weekStartOf`, cut at the period's edges. */

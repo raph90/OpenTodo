@@ -135,11 +135,11 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     const sector = keep(g.sector, (x) => `s:${x.task.id}`)
     return <Fragment key={`x:${g.goalId}`}><PeriodCircles circles={circles} goalId={g.goalId} days={rangeDays} today={today} /><SectorList items={sector} days={rangeDays} today={today} /></Fragment>
   }
-  const dayList = (block: PlanRange, v: PlanPeriodView) => {
+  const dayList = (block: PlanRange, v: PlanPeriodView, withExtras = true) => {
     const items = new Map(v.days.map((d) => [d.date, d.items]))
     const dates = planning ? periodDays(block) : v.days.map((d) => d.date)
     const seen = new Set<string>()
-    return [...v.goals.map((g) => extras(g, seen)), ...dates.map((date) => {
+    return [...(withExtras ? v.goals.map((g) => extras(g, seen)) : []), ...dates.map((date) => {
       const list = items.get(date) ?? []
       return (
         <section key={date} className={`rounded-control data-[drop-active]:bg-selected ${list.length ? 'mb-4' : 'mb-1'}`} data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
@@ -149,13 +149,13 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
       )
     })]
   }
-  const goalList = (v: PlanPeriodView) => v.goals.map((g) => (
+  const goalList = (v: PlanPeriodView, withExtras = true) => v.goals.map((g) => (
     <section key={g.goalId} className="mb-4" data-plan-goal={g.goalId}>
       <h4 className="mb-1 flex items-baseline gap-3 border-b border-default px-2 pb-2">
         <button type="button" className="min-w-0 truncate text-body font-medium text-strong hover:underline" onClick={() => navigate({ view: 'goals', id: g.goalId })}>{names.get(g.goalId)}</button>
         <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-plan-goal-tally><Tally kept={g.kept} counted={g.counted} pending={g.pending} /></span>
       </h4>
-      {extras(g)}
+      {withExtras && extras(g)}
       <ul>{g.items.map((i) => row(i, dayName(i.day!, length, today)))}</ul>
     </section>
   ))
@@ -182,9 +182,11 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
         ? <EmptyState title={t('Nothing planned')} />
         : <>
           {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary><Tally kept={view.kept} counted={view.counted} pending={view.pending} /></p>}
+          {/* A month's circles and sector tasks, whose periods no week holds, once above its weeks (PR 202 review). */}
+          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.map((g) => extras(g, byDay ? seen : undefined)) })()}</div>}
           {blocks.map((block) => {
             const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links)
-            if (!planning && v.total === 0) return null
+            if (!planning && v.days.length === 0 && (blocks.length > 1 || v.total === 0)) return null
             if (blocks.length === 1) return <Fragment key={block.from}>{byDay ? dayList(block, v) : goalList(v)}</Fragment>
             const open = isOpen(block)
             return (
@@ -197,7 +199,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
                     <span className="ms-auto font-normal tabular-nums text-muted" data-plan-week-tally><Tally kept={v.kept} counted={v.counted} pending={v.pending} /></span>
                   </button>
                 </h3>
-                {open && <div className="mt-2">{byDay ? dayList(block, v) : goalList(v)}</div>}
+                {open && <div className="mt-2">{byDay ? dayList(block, v, false) : goalList({ ...v, goals: v.goals.filter((g) => g.items.length) }, false)}</div>}
               </section>
             )
           })}

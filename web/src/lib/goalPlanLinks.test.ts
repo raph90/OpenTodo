@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
-import { goalPlan, planMonths, type PlanContext } from './goalPlan'
+import { goalPlan, planMonths, planPeriod, type PlanContext } from './goalPlan'
 import { goalFamily, linkedPlan, planWindow, type LinkInput } from './goalPlanLinks'
 import { occurrenceId } from './ids'
 import type { GoalLink, Project, Task } from './types'
@@ -105,5 +105,55 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     expect([...goalFamily('g', new Map([['a', ['g']], ['b', ['a']], ['c', ['x']]]))]).toEqual(['g', 'a', 'b'])
     expect(planWindow({ start_date: null, target_date: '2027-02-01', created_at: noon('2026-12-20') }, dayOf, monday)).toEqual({ from: '2026-12-14', to: '2027-02-01' })
     expect(planWindow({ start_date: null, target_date: null, created_at: 1 }, dayOf)).toBeNull()
+  })
+
+  // PR 202 review.
+  it('counts a planned check-in of a target habit where no circle covers its day', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const after = record('swim', '2027-01-13', { plan_goal_id: 'g', completed_at: noon('2027-01-13') })
+    const view = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim, after], window: { from: '2027-01-04', to: '2027-01-10' } }), { ...ctx, today: '2027-01-14' })
+    const plan = goalPlan('2027-01-17', [after], { ...ctx, today: '2027-01-14' }, monday, view)
+    const row = plan.weeks.flatMap((w) => w.days).find((d) => d.date === '2027-01-13')!.items[0]
+    expect(row.uncounted).toBeUndefined()
+    expect(plan.weeks[1].kept).toBe(1)
+  })
+
+  it('starts the plan at the earliest month with monthly items', () => {
+    const read = task('read', { habit: true, habit_target: 2, habit_period: 'month', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const march = { ...ctx, today: '2027-03-10' }
+    const view = linkedPlan(input({ links: [link('habit', 'read')], tasks: [read], window: { from: '2027-01-04', to: '2027-03-31' } }), march)
+    const plan = goalPlan('2027-03-31', [], march, monday, view)
+    const months = planMonths(plan.weeks, plan.monthCircles, plan.monthSector)
+    expect(months.map((m) => [m.month, m.circles.length])).toEqual([['2027-01', 2], ['2027-02', 2], ['2027-03', 2]])
+  })
+
+  it('shows a task planned on one goal under another goal that links it, counted there', () => {
+    const band = task('band', { project_id: 'w', due: { date: '2027-01-07' }, plan_goal_id: 'a' })
+    const b = linkedPlan(input({ goalId: 'b', links: [link('project', 'w', 'b')], projects: [project('w')], tasks: [band] }), ctx)
+    const view = planPeriod({ from: '2027-01-04', to: '2027-01-10' }, ['a', 'b'], [band], ctx, { byGoal: new Map([['b', b]]), weekStartOf: monday })
+    expect(view.goals.map((g) => [g.goalId, g.items.length, g.pending])).toEqual([['a', 1, 1], ['b', 1, 1]])
+    expect(view.total).toBe(1)
+  })
+
+  it('counts a planned check-in on the Plan tab when its circles are not in the range', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const done = record('swim', '2027-01-05', { plan_goal_id: 'g', completed_at: noon('2027-01-05') })
+    const l = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim, done], window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    const day = planPeriod({ from: '2027-01-05', to: '2027-01-05' }, ['g'], [done], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
+    expect([day.kept, day.counted]).toEqual([1, 1])
+    const week = planPeriod({ from: '2027-01-04', to: '2027-01-10' }, ['g'], [done], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
+    expect([week.kept, week.counted]).toEqual([1, 1])
+  })
+
+  it('keeps a finite habit\'s last day completed on the series', () => {
+    const gym = task('gym', { habit: true, recurrence: 'every day', due: { date: '2027-01-05' }, completed_at: noon('2027-01-05') } as Partial<Task>)
+    const view = linkedPlan(input({ links: [link('habit', 'gym')], tasks: [gym] }), ctx)
+    expect(view.items.map((i) => [i.day, i.status])).toEqual([['2027-01-04', 'missed'], ['2027-01-05', 'kept']])
+  })
+
+  it('stops a graduated target habit\'s circles at its schedule\'s end', () => {
+    const swim = task('swim', { habit: true, habit_target: 1, habit_period: 'week', recurrence: 'every day until 2027-01-10', due: { date: '2027-01-04' } } as Partial<Task>)
+    const view = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim] }), ctx)
+    expect(view.circles.map((c) => c.from)).toEqual(['2027-01-04'])
   })
 })

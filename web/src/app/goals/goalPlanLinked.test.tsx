@@ -166,3 +166,26 @@ it('shows a goal\'s linked task on the Plan tab', async () => {
   expect(q('[data-plan-goal]')!.textContent).toContain('Wedding ready')
   await page.unmount()
 })
+
+// PR 202 review.
+it('shows a monthly habit\'s circles above the weeks of the Plan tab\'s month', async () => {
+  const g = await goal()
+  const read = await habit('Read a chapter', { habit_target: 4, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'month circles')
+  await page.unmount()
+})
+
+it('opens a linked habit\'s note without a record to write through, so the day is created', async () => {
+  const { checkInItems } = await import('./planCheckIn')
+  const { dayNote } = await import('../habits/dayNoteStore')
+  const series = { id: 'gym', title: 'Gym', habit: true } as never
+  const standIn = { id: occurrenceId('gym', today), series_id: 'gym', occurrence_date: today, due: { date: today } } as never
+  const items = checkInItems({ mark: 'open', series }, { task: standIn, day: today, status: 'pending', linked: true, standIn: true }, today)
+  const note = items.find((i) => i.id === 'note') as { onSelect: () => void }
+  note.onSelect()
+  expect(dayNote.get()).toEqual({ seriesId: 'gym', date: today, occurrenceDate: today })
+})
