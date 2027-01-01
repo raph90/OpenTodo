@@ -85,4 +85,19 @@ func TestMCPBridgeTrackingWrites(t *testing.T) {
 			t.Fatalf("the server received %q", leak)
 		}
 	}
+	// PR 209 review: the trash tools' titles open, though the rows are in the Trash once the calls land.
+	code, lines, errb = h.bridge([]string{"--decrypt"},
+		toolCall("trash_stat", map[string]any{"id": "nutr0001"}),
+		toolCall("trash_measure", map[string]any{"id": "meas0002"}),
+		toolCall("trash_activity", map[string]any{"id": "act00001"}),
+	)
+	if code != 0 || len(lines) != 3 {
+		t.Fatalf("trash bridge: %d %d lines %s", code, len(lines), errb)
+	}
+	for i, want := range []string{"Nutrition", "Sweets spend", "Chocolate"} {
+		out, _ := json.Marshal(lines[i])
+		if !bytes.Contains(out, []byte(want)) || bytes.Contains(out, []byte(e2ee.Placeholder)) || bytes.Contains(out, []byte("enc:v1:")) {
+			t.Fatalf("trash reply %d: %s", i, out)
+		}
+	}
 }

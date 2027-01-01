@@ -286,3 +286,30 @@ func TestUndoActivityLogOfKeptAwayProject(t *testing.T) {
 		}
 	}
 }
+
+// PR 209 review: a connection from a habit that has since finished can still
+// be corrected; a new one still needs an open habit.
+func TestUpdateEffectOfFinishedHabit(t *testing.T) {
+	f := effectFixture(t)
+	f.put("u1", "effect", "kept", map[string]any{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 5, "created_at": 1})
+	f.put("u1", "task", "salad", map[string]any{"completed_at": 5})
+	f.mustCall(agent("u1"), "update_effect", map[string]any{"id": "kept", "amount": 3})
+	if got := f.effect("u1", "kept").Number("amount"); got != 3 {
+		t.Fatalf("amount = %v", got)
+	}
+	if _, err := f.call(agent("u1"), "add_effect", map[string]any{"source_kind": "habit", "source_id": "salad", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 1}); !isArgErr(err) {
+		t.Fatalf("new connection from a finished habit: %v", err)
+	}
+}
+
+// PR 209 review: a stat reads only a number the habit has.
+func TestStatHabitNumberMustExist(t *testing.T) {
+	f := effectFixture(t)
+	for _, n := range []string{"amount", "value"} {
+		_, err := f.call(agent("u1"), "create_stat", map[string]any{"title": "Salad", "kind": "measured", "measure_id": "habit:salad:" + n, "zero": 0, "hundred": 10})
+		if !isArgErr(err) {
+			t.Fatalf("%s: %v", n, err)
+		}
+	}
+	f.mustCall(agent("u1"), "create_stat", map[string]any{"title": "Salad", "kind": "measured", "measure_id": "habit:salad:streak", "zero": 0, "hundred": 10})
+}

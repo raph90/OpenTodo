@@ -199,13 +199,15 @@ func (r *Registry) goalTitles(ctx context.Context, userID string) (map[string]st
 	return out, nil
 }
 
-// effectEnds checks that a source and a target exist and are live, and returns the stat or measure targeted.
-func (r *Registry) effectEnds(ctx context.Context, c Caller, d *statData, sk, sid, tk, tid string) (opsync.Entity, error) {
+// effectEnds checks that a source and a target exist and are live, and returns the stat or measure targeted;
+// adding (add_effect) also asks for an open habit, activity or task.
+func (r *Registry) effectEnds(ctx context.Context, c Caller, d *statData, sk, sid, tk, tid string, adding bool) (opsync.Entity, error) {
 	snap := d.md.snap
 	switch sk {
 	case "activity", "habit", "task":
 		t := snap.task(sid)
-		ok := t != nil && snap.visible(t, false) && opsync.IsNull(t["completed_at"])
+		// A new connection needs an open source; an existing one stays editable once its habit is finished.
+		ok := t != nil && snap.visible(t, false) && (!adding || opsync.IsNull(t["completed_at"]))
 		switch sk {
 		case "activity":
 			ok = ok && habits.IsListedActivity(t)
@@ -383,7 +385,7 @@ func (r *Registry) planAddEffect(ctx context.Context, c Caller, a args, _ Change
 	if err := r.keptSources(ctx, c.UserID, d); err != nil {
 		return Plan{}, err
 	}
-	target, err := r.effectEnds(ctx, c, d, sk, sid, tk, tid)
+	target, err := r.effectEnds(ctx, c, d, sk, sid, tk, tid, true)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -478,7 +480,7 @@ func (r *Registry) planUpdateEffect(ctx context.Context, c Caller, a args, _ Cha
 	if sk == "stat" {
 		return Plan{}, argErr("id: a stat's member changes with update_stat")
 	}
-	target, err := r.effectEnds(ctx, c, d, sk, cur.String("source_id"), tk, cur.String("target_id"))
+	target, err := r.effectEnds(ctx, c, d, sk, cur.String("source_id"), tk, cur.String("target_id"), false)
 	if err != nil {
 		return Plan{}, err
 	}

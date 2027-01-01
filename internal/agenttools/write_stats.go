@@ -375,8 +375,9 @@ func (d *statData) measureSettings(cur opsync.Entity, a args, p map[string]json.
 	}
 	id := next.String("measure_id")
 	if ref, ok := measures.ParseHabitRef(id); ok {
-		if h := d.md.snap.task(ref.SeriesID); h == nil || !d.md.snap.visible(h, false) || !habits.IsHabit(h) {
-			return argErr("measure_id: no habit number has this id")
+		// Only the numbers the habit has (list_measures lists them): a check-in habit has no amount or value.
+		if h := d.md.snap.task(ref.SeriesID); h == nil || !d.md.snap.visible(h, false) || !habits.IsHabit(h) || !slices.Contains(measures.HabitNumbersOf(h), ref.Number) {
+			return argErr("measure_id: no habit number has this id (see list_measures)")
 		}
 		return nil
 	}

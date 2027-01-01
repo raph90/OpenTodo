@@ -88,8 +88,19 @@ func (r *Registry) planTrashStat(ctx context.Context, c Caller, a args, _ Change
 	if s == nil {
 		return Plan{}, notFound("stat", []string{id})
 	}
-	item := map[string]any{"id": id, "untrusted_text": map[string]any{"title": e2ee.Display(s.String("title"))}, "status": "trashed"}
+	item := trashedItem("stat", id, s.String("title"), e2ee.Display(s.String("title")))
 	return Plan{Changes: ChangeSet{trashChange("stat", s, r.now().UnixMilli())}, Count: 1, Result: result("trash_stat", []map[string]any{item}, 1)}, nil
+}
+
+// trashedItem is a trash tool's reply item, with its kind. An encrypted title
+// also travels sealed, for `ot mcp --decrypt` to open: the row is in the
+// Trash once the call lands (mcp-tracking-writes, PR 209 review).
+func trashedItem(kind, id, stored, shown string) map[string]any {
+	item := map[string]any{"id": id, "kind": kind, "untrusted_text": map[string]any{"title": shown}, "status": "trashed"}
+	if e2ee.IsCiphertext(stored) {
+		item["encrypted_title"] = stored
+	}
+	return item
 }
 
 func (r *Registry) planTrashMeasure(ctx context.Context, c Caller, a args, _ ChangeSet) (Plan, error) {
@@ -108,7 +119,7 @@ func (r *Registry) planTrashMeasure(ctx context.Context, c Caller, a args, _ Cha
 	if m == nil {
 		return Plan{}, notFound("measure", []string{id})
 	}
-	item := map[string]any{"id": id, "untrusted_text": map[string]any{"title": measureText(m, "title")}, "status": "trashed"}
+	item := trashedItem("measure", id, m.String("title"), measureText(m, "title"))
 	return Plan{Changes: ChangeSet{trashChange("measure", m, r.now().UnixMilli())}, Count: 1, Result: result("trash_measure", []map[string]any{item}, 1)}, nil
 }
 
@@ -142,7 +153,7 @@ func (r *Registry) planTrashActivity(ctx context.Context, c Caller, a args, over
 		}
 	}
 	cs = append(cs, trashChange("task", t, now))
-	item := map[string]any{"id": id, "untrusted_text": map[string]any{"title": habitText(t, "title")}, "status": "trashed"}
+	item := trashedItem("activity", id, t.String("title"), habitText(t, "title"))
 	return Plan{Changes: cs, Count: 1, Result: result("trash_activity", []map[string]any{item}, 1)}, nil
 }
 
