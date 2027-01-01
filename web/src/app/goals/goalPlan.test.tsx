@@ -375,6 +375,28 @@ it('the plan\'s and each week\'s percentage has a pie beside it (goal-plan-pie)'
   await page.unmount()
 })
 
+// goal-plan-pie-planned: a week planned ahead reads 0 of 3 by an empty pie while folded, and fills as items are kept.
+it('a week planned ahead shows 0 of 3 and an empty pie, then 1 of 3 once one is done (goal-plan-pie-planned)', async () => {
+  const today = logicalToday()
+  const day = addDaysISO(today, 7)
+  const id = await createGoal({ title: 'Run a 10k', start_date: today, target_date: addDaysISO(today, 27) })
+  const runs: string[] = []
+  for (const title of ['Intervals', 'Long run', 'Easy run']) {
+    const task = await createTask({ title })
+    await updateTask(task, { due: { date: day }, plan_goal_id: id })
+    runs.push(task)
+  }
+  const page = await render(<GoalPage id={id} />)
+  const week = () => [...document.querySelectorAll<HTMLElement>('[data-plan-week]')].find((w) => w.querySelector('[data-group-detail]')?.textContent?.includes('of 3'))
+  await waitFor(() => !!week(), 'the planned week')
+  expect(week()!.querySelector('[data-plan-item]')).toBeNull()
+  expect(week()!.querySelector('[data-group-detail]')!.textContent).toContain('0 of 3 · 0%')
+  expect(week()!.querySelector('[data-group-detail] [data-plan-pie] [data-progress-pie]')).not.toBeNull()
+  await updateTask(runs[0], { completed_at: Date.now() })
+  await waitFor(() => !!week()?.querySelector('[data-group-detail]')?.textContent?.includes('1 of 3 · 33%'), 'one kept')
+  await page.unmount()
+})
+
 // PR 192 review: with no word beside rows, a task's tick still shows a missed day: a grey tick when
 // done after its day, a dashed red circle when its day passed open.
 it('a task done after its planned day has a grey tick, and one left open a dashed red circle (goal-plan-check-ins)', async () => {

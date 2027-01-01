@@ -191,7 +191,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
           {showMonths && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} picking={picking} goalId={goal.id} />}
-          <WeekGroup week={w} level={showMonths ? 4 : 3} open={open(w.start) || dragOpens(drag, w.start, w.end)} onToggle={() => toggle(w.start)} future={w.start > current} picking={picking} goalId={goal.id}>
+          <WeekGroup week={w} level={showMonths ? 4 : 3} open={open(w.start) || dragOpens(drag, w.start, w.end)} onToggle={() => toggle(w.start)} picking={picking} goalId={goal.id}>
             {w.days.map((d) => (
               <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)} picking={picking}>
                 {deadlines.get(d.date)?.map((x) => <DeadlineRow key={x.id} deadline={x} />)}
@@ -255,13 +255,11 @@ function DeadlineRow({ deadline }: { deadline: PlanDeadline }) {
   )
 }
 
-function WeekGroup({ week, open, onToggle, future, level, picking, goalId, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; level: 3 | 4; picking: Picking; goalId: string; children: React.ReactNode }) {
-  const planned = week.days.reduce((n, d) => n + d.items.length, 0) + week.circles.length + week.sector.length
+function WeekGroup({ week, open, onToggle, level, picking, goalId, children }: { week: PlanWeek; open: boolean; onToggle: () => void; level: 3 | 4; picking: Picking; goalId: string; children: React.ReactNode }) {
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
-  const detail = future && week.counted === 0
-    ? (planned ? t('{range} · {n} planned', { range, n: planned }) : range)
-    : week.score === null ? range
-      : <>{t('{range} · {kept} of {counted} · ', { range, kept: week.kept, counted: week.counted })}<PlanScore score={week.score} /></>
+  // Anything planned counts from the start (goal-plan-pie-planned): a week planned ahead reads "0 of 3" by an empty pie.
+  const detail = week.score === null ? range
+    : <>{t('{range} · {kept} of {counted} · ', { range, kept: week.kept, counted: week.counted })}<PlanScore score={week.score} /></>
   return (
     <div data-plan-week={week.start}>
       <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} actionsAlwaysVisible
