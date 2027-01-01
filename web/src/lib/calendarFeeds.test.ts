@@ -15,7 +15,7 @@ vi.mock('./api', () => ({
   },
 }))
 
-import { cachedWindow, covers, ensureEventsFor, eventsStatus, fetchRange, refreshEvents, requestRanges, setShowEvents, showEvents } from './calendarFeeds'
+import { cachedWindow, covers, ensureEventsFor, ensureSearchEvents, eventsStatus, fetchRange, refreshEvents, requestRanges, setShowEvents, showEvents } from './calendarFeeds'
 import { clearLocalData, db, useDatabase } from './db'
 
 let n = 0
@@ -101,7 +101,7 @@ describe('calendar events cache (5.1, 5.2)', () => {
   it('fetches a year (the Year view) in pieces the server accepts, keeping an event in two pieces once', async () => {
     const year = { from: '2026-01-01', to: '2026-12-31' }
     expect(fetchRange(year)).toEqual(year)
-    expect(fetchRange({ from: '2026-01-01', to: '2027-06-30' })).toEqual({ from: '2026-01-01', to: '2027-01-08' })
+    expect(fetchRange({ from: '2026-01-01', to: '2027-06-30' })).toEqual({ from: '2026-01-01', to: '2027-01-31' })
     expect(requestRanges(year)).toEqual([
       { from: '2026-01-01', to: '2026-04-02' }, { from: '2026-04-03', to: '2026-07-03' },
       { from: '2026-07-04', to: '2026-10-03' }, { from: '2026-10-04', to: '2026-12-31' },
@@ -111,5 +111,23 @@ describe('calendar events cache (5.1, 5.2)', () => {
     // The mock answers every piece with the same event: it is stored once.
     expect(await db.calendarEvents.count()).toBe(1)
     expect(covers(await cachedWindow(), year)).toBe(true)
+  })
+})
+
+describe('Search tops the cache up (calendar-event-search)', () => {
+  it('fetches 30 days back to a full year ahead, only on a device that keeps events and shows them', async () => {
+    await ensureSearchEvents('2027-01-01')
+    expect(calendarEvents).not.toHaveBeenCalled()
+    await ensureEventsFor({ from: '2027-01-01', to: '2027-01-07' })
+    calendarEvents.mockClear()
+    await setShowEvents(false)
+    await ensureSearchEvents('2027-01-01')
+    expect(calendarEvents).not.toHaveBeenCalled()
+    await setShowEvents(true)
+    await ensureSearchEvents('2027-01-01')
+    const asked = calendarEvents.mock.calls
+    expect(asked[0][0]).toBe('2026-12-02')
+    expect(asked.at(-1)![1]).toBe('2028-01-01')
+    expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2028-01-01' })).toBe(true)
   })
 })

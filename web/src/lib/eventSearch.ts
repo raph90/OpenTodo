@@ -10,24 +10,28 @@ import type { CalendarEvent } from './types'
 /** The event Search opened: the first of its blocks to mount opens its details. */
 export const revealedEvent = createStore<string | null>('revealedEvent', null)
 
-/** An event's local day. */
-export const eventDay = (ev: CalendarEvent, zone?: string): string => localDueOf({ date: ev.start.date, time: ev.start.time, tz: ev.start.tz }, zone).date
+/** An occurrence's local day and time, as the viewer sees it ('' for an all-day one, which sorts first). */
+const localStart = (ev: CalendarEvent, zone?: string) => {
+  const at = localDueOf({ date: ev.start.date, time: ev.start.time, tz: ev.start.tz }, zone)
+  return { day: at.date, key: `${at.date} ${ev.allDay ? '' : at.time ?? ''}` }
+}
 
-/** One occurrence per series, of the calendars shown, with a title to find it by. */
-export function searchableEvents(events: readonly CalendarEvent[], hidden: ReadonlySet<string>, today: string, zone?: string): { ev: CalendarEvent; day: string }[] {
-  const best = new Map<string, { ev: CalendarEvent; day: string }>()
+/** One occurrence per series of the events given (already filtered as the Calendar draws them), with a title to find it by. */
+export function searchableEvents(events: readonly CalendarEvent[], today: string, zone?: string): { ev: CalendarEvent; day: string }[] {
+  const best = new Map<string, { ev: CalendarEvent; day: string; key: string }>()
   for (const ev of events) {
-    if (!ev.summary.trim() || hidden.has(ev.subscriptionId)) continue
-    const day = eventDay(ev, zone)
-    const key = seriesKey(ev)
-    const had = best.get(key)
-    // The next one from today wins; with none ahead, the latest.
+    if (!ev.summary.trim()) continue
+    const { day, key } = localStart(ev, zone)
+    const had = best.get(seriesKey(ev))
+    // The earliest from today wins; with none ahead, the latest, both by the viewer's local time.
     const better = !had
-      || (day >= today && (had.day < today || day < had.day || (day === had.day && (ev.start.time ?? '') < (had.ev.start.time ?? ''))))
-      || (day < today && had.day < today && day > had.day)
-    if (better) best.set(key, { ev, day })
+      || (day >= today && (had.day < today || key < had.key))
+      || (day < today && had.day < today && key > had.key)
+    if (better) best.set(seriesKey(ev), { ev, day, key })
   }
-  return [...best.values()].sort((a, b) => (a.day >= today) === (b.day >= today) ? (a.day >= today ? a.day.localeCompare(b.day) : b.day.localeCompare(a.day)) : a.day >= today ? -1 : 1)
+  const upcoming = [...best.values()].filter((x) => x.day >= today).sort((a, b) => a.key.localeCompare(b.key))
+  const past = [...best.values()].filter((x) => x.day < today).sort((a, b) => b.key.localeCompare(a.key))
+  return [...upcoming, ...past].map(({ ev, day }) => ({ ev, day }))
 }
 
 /** Search's second line for an event: its day and time, and its calendar. */

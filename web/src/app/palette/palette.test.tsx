@@ -110,6 +110,9 @@ describe('calendar events (calendar-event-search)', () => {
     const { revealedEvent } = await import('../../lib/eventSearch')
     const day = '2030-03-04'
     await db.calendarSubscriptions.put({ id: 's1', name: 'Work', color: '#3b82f6', enabled: true, lastSuccessAt: 0 } as never)
+    // A calendar turned off: the Calendar draws none of its events, so Search lists none.
+    await db.calendarSubscriptions.put({ id: 's2', name: 'Old', color: '#64748b', enabled: false, lastSuccessAt: 0 } as never)
+    await db.calendarEvents.put({ id: 'off', subscriptionId: 's2', uid: 'x', summary: 'Dentist (old)', location: '', start: { date: day }, end: { date: day }, allDay: true, free: false })
     await db.calendarEvents.bulkPut([
       { id: 'e1', subscriptionId: 's1', uid: 'dentist', summary: 'Dentist', location: 'High St', start: { date: day, time: '09:00' }, end: { date: day, time: '10:00' }, allDay: false, free: false },
       { id: 'e2', subscriptionId: 's1', uid: 'dentist', summary: 'Dentist', location: 'High St', start: { date: '2030-03-11', time: '09:00' }, end: { date: '2030-03-11', time: '10:00' }, allDay: false, free: false },

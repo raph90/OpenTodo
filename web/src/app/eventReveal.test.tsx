@@ -21,4 +21,23 @@ describe('revealing an event', () => {
     expect(revealedEvent.get()).toBeNull()
     await r.unmount()
   })
+
+  it('opens one dialog for a multi-day event drawn on two days', async () => {
+    const r = await render(<><EventChip ev={ev} /><EventChip ev={ev} /></>)
+    await act(async () => { revealedEvent.set('e1') })
+    await waitFor(() => !!document.querySelector('[role="dialog"]'), 'its details')
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    await r.unmount()
+  })
+
+  it('opens the details in a dialog when no block of the event is drawn', async () => {
+    const { RevealedEventFallback } = await import('./CalendarEvents')
+    const sub = { id: 's1', name: 'Work', color: '#2563eb', enabled: true, lastSuccessAt: 0 }
+    const r = await render(<RevealedEventFallback events={[ev]} subMap={new Map([['s1', sub]])} />)
+    await act(async () => { revealedEvent.set('e1') })
+    await waitFor(() => !!document.querySelector('[data-revealed-event]'), 'its details')
+    expect(document.querySelector('[data-revealed-event]')!.textContent).toContain('High St')
+    expect(revealedEvent.get()).toBeNull()
+    await r.unmount()
+  })
 })

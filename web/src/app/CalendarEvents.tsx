@@ -3,7 +3,7 @@
 // popover with the summary, time, location and calendar name; for an event of a connected
 // calendar the popover holds the editor or says why it cannot be changed (loaded on open,
 // outside the first load). The grid's event blocks are calendar/EventBlock.tsx.
-import { hueFor, Icon, Popover } from '../ui'
+import { Dialog, hueFor, Icon, Popover } from '../ui'
 import { Suspense, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { lazy } from '../lib/lazy'
 import { formatTime as toHHMM } from '../lib/calendar'
@@ -73,7 +73,8 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
   const close = () => setOpen(false)
   const reveal = revealedEvent.use()
   useEffect(() => {
-    if (reveal !== ev.id) return
+    // Claimed once: every mounted block of a multi-day event sees the request, the first takes it.
+    if (reveal !== ev.id || revealedEvent.get() !== ev.id) return
     revealedEvent.set(null)
     ref.current?.scrollIntoView?.({ block: 'center' })
     setOpen(true)
@@ -165,5 +166,30 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
       </button>
       {details.popover}
     </>
+  )
+}
+
+/**
+ * The details of the event Search opened when none of its blocks is drawn (an all-day strip past
+ * its cap, a folded strip, an overflowed day): claimed after the blocks, whose effects run first.
+ */
+export function RevealedEventFallback({ events, subMap, zone }: { events: readonly CalendarEvent[]; subMap: Map<string, CalendarSubscription>; zone?: string }) {
+  const reveal = revealedEvent.use()
+  const [shown, setShown] = useState<CalendarEvent | null>(null)
+  const ev = reveal ? events.find((e) => e.id === reveal) : undefined
+  useEffect(() => {
+    if (!ev) return
+    const frame = requestAnimationFrame(() => {
+      if (revealedEvent.get() !== ev.id) return
+      revealedEvent.set(null)
+      setShown(ev)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [ev])
+  if (!shown) return null
+  return (
+    <Dialog title={shown.summary || t('Event')} onClose={() => setShown(null)} data-revealed-event>
+      <EventDetails ev={shown} sub={subMap.get(shown.subscriptionId)} zone={zone} onDone={() => setShown(null)} />
+    </Dialog>
   )
 }

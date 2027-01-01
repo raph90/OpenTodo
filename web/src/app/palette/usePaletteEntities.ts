@@ -4,7 +4,7 @@
 import { useEffect, useMemo } from 'react'
 import { ensureSearchEvents } from '../../lib/calendarFeeds'
 import { eventSecondary, searchableEvents } from '../../lib/eventSearch'
-import { useCalendarEvents, useCalendarSubscriptions, useHiddenCalendars, useShowEvents } from '../../lib/liveData'
+import { useShowEvents, useVisibleCalendarEvents } from '../../lib/liveData'
 import { usePersonRows, useWorkspaceState } from '../../lib/localData'
 import { usePeopleEnabled } from '../../lib/peoplePrefs'
 import type { Label, Project, Task, User, View } from '../../lib/types'
@@ -53,17 +53,15 @@ export function prepareEntry(e: Entry): void {
  */
 function usePaletteEvents(today: string) {
   const show = useShowEvents()
-  const all = useCalendarEvents()
-  const subs = useCalendarSubscriptions()
-  const { hidden } = useHiddenCalendars()
+  // What the Calendar draws: enabled calendars not hidden here, less hidden events and series.
+  const { events, subMap } = useVisibleCalendarEvents()
   const zone = useViewerZone()
   useEffect(() => { if (show) void ensureSearchEvents(today) }, [show, today])
   return useMemo(() => {
-    if (!show || !hidden) return []
-    const names = new Map(subs.map((s) => [s.id, s.name]))
-    return searchableEvents(all, hidden, today, zone).map(({ ev, day }) => {
-      const calendar = names.get(ev.subscriptionId)
+    if (!show) return []
+    return searchableEvents(events, today, zone).map(({ ev, day }) => {
+      const calendar = subMap.get(ev.subscriptionId)?.name
       return { ev, day, calendar, secondary: eventSecondary(ev, day, today, calendar, zone) }
     })
-  }, [show, all, subs, hidden, today, zone])
+  }, [show, events, subMap, today, zone])
 }

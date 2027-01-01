@@ -16,8 +16,8 @@ export const STALE_MS = 10 * 60 * 1000
 export const PAD_DAYS = 28
 /** The server's bound on one request. */
 export const MAX_DAYS = 92
-/** The widest window a device fetches (a year, as the Year view shows, and a week). */
-export const MAX_WINDOW_DAYS = 373
+/** The widest window a device fetches: the server's whole window, 30 days back, today and a year ahead (Search reads it all). */
+export const MAX_WINDOW_DAYS = 396
 
 export interface EventsWindow {
   from: string
@@ -209,11 +209,13 @@ export function setShowEvents(on: boolean): Promise<void> {
 }
 
 /**
- * Search's range (calendar-event-search): 30 days back and the rest of a year ahead, the
+ * Search's range (calendar-event-search): 30 days back and a year ahead, the
  * server's own window. Fetched only when the device already keeps events and the cache lies inside it, so a stretch the Calendar
  * is showing elsewhere is never replaced while Search is open.
  */
-export async function ensureSearchEvents(today: string, back = 30, ahead = MAX_WINDOW_DAYS - 31): Promise<void> {
+export async function ensureSearchEvents(today: string, back = 30, ahead = 365): Promise<void> {
+  // The device's own switch, read here: the palette's first render assumes it on.
+  if (!(await showEvents())) return
   const want = { from: addDaysISO(today, -back), to: addDaysISO(today, ahead) }
   const win = await cachedWindow()
   // Nothing is asked on a device that never fetched events (calendars off or never opened).
