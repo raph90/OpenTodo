@@ -63,3 +63,28 @@ func TestCheckInActivitiesOfEndedAndChangedDays(t *testing.T) {
 		t.Fatalf("skipped day = %+v", days)
 	}
 }
+
+// PR 218 review: a tied log of an activity kept away from assistants stays out of
+// get_habit, and a plain recurring task is no habit to log inside.
+func TestCheckInActivitiesKeptAwayAndNotHabits(t *testing.T) {
+	f := activityFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.task("u1", "salad", "Salad bar", map[string]any{"habit": true, "recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.task("u1", "fish", "Fish", map[string]any{"habit": true, "habit_activity": true, "habit_unit": "g", "habit_step": 100, "position": 4})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "salad", "date": "2026-10-12", "state": "done"})
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "fish", "amount": 150, "habit": "salad"})
+	f.put("u1", "project", "private", map[string]any{"name": "Private", "created_at": 1})
+	f.put("u1", "task", "fish", map[string]any{"project_id": "private"})
+	if err := f.reg.exclusions.Set(t.Context(), "u1", "private", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	days := f.mustCall(agent("u1"), "get_habit", map[string]any{"id": "salad"})["days"].([]habits.DayOut)
+	if len(days) == 0 || len(days[0].Activities) != 0 {
+		t.Fatalf("kept-away activity listed: %+v", days)
+	}
+	f.task("u1", "bins", "Put the bins out", map[string]any{"recurrence": "every day", "due": map[string]any{"date": "2026-10-12"}})
+	f.mustCall(agent("u1"), "complete_tasks", map[string]any{"ids": []string{"bins"}})
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "choc", "amount": 5, "habit": "bins"}); toolCode(err) != "not_a_habit" {
+		t.Fatalf("recurring task as habit: %v", err)
+	}
+}

@@ -453,7 +453,7 @@ func (d *activityData) checkinOf(habitID, date string) (string, error) {
 	if row == nil || !d.snap.visible(row, true) {
 		return "", notFound("task", []string{habitID})
 	}
-	if _, ok := habits.Rule(row); !ok || habits.IsActivity(row) {
+	if _, ok := habits.Rule(row); !ok || !habits.IsHabit(row) || habits.IsActivity(row) {
 		return "", toolErr("not_a_habit", "habit: the task is not a habit; nothing was changed")
 	}
 	checkin := habits.KeptRecord(habitID, row, d.snap.tasks, date)

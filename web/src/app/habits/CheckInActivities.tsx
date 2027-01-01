@@ -46,7 +46,8 @@ export function CheckInActivities({ record, date, tasks, today }: { record: Task
       )}
       {adding
         ? <AddActivity activities={activities} date={date} recordId={record.id} today={today} onDone={() => setAdding(false)} />
-        : activities.length > 0 && <Button size="sm" variant="ghost" icon="plus" onClick={() => setAdding(true)} data-checkin-add-activity>{t('Add activity')}</Button>}
+        // A future day's check-in takes no logs yet: a log is never dated after today.
+        : activities.length > 0 && date <= today && <Button size="sm" variant="ghost" icon="plus" onClick={() => setAdding(true)} data-checkin-add-activity>{t('Add activity')}</Button>}
       {editing && editingActivity && <LogDialog activity={editingActivity} mode={{ kind: 'entry', entry: editing }} today={today} onClose={() => setEditing(null)} />}
     </section>
   )
@@ -63,7 +64,9 @@ function AddActivity({ activities, date, recordId, today, onDone }: { activities
     e.preventDefault()
     if (!valid) return
     act(logActivity(id, { add: value }, { date, today, note: note.trim() || undefined, checkin: recordId }).then((r) => {
-      if (r?.entry) showUndoToast(r.label, r.entry.id)
+      // Closes only once logged, so what was typed is never lost.
+      if (!r?.entry) return
+      showUndoToast(r.label, r.entry.id)
       onDone()
     }))
   }

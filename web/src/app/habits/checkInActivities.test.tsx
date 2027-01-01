@@ -17,6 +17,7 @@ import { bulkToast, hideBulkToast } from '../bulk/toastStore'
 import { resetPanel } from '../panel'
 import { ActivityPage } from './activities/ActivityPage'
 import { useActivitiesModel } from './activities/useActivitiesModel'
+import { CheckInActivities } from './CheckInActivities'
 import { closeNote } from './checkInNoteStore'
 import { dayNote, openDayNote } from './dayNoteStore'
 import HabitsScreen from './HabitsScreen'
@@ -134,6 +135,19 @@ describe('activities inside a check-in', () => {
     await page.unmount()
     toast.action!.run()
     await waitFor(async () => (await live(record)).length === 0, 'removed')
+  })
+
+  it('a future day\'s check-in offers no Add activity (PR 218 review)', async () => {
+    const fish = await createActivity({ title: 'Fish', unit: 'g', serving: 100 })
+    const tasks = [(await db.tasks.get(fish))!]
+    const record = { id: 'r1', series_id: 'salad' } as never
+    const r = await render(<CheckInActivities record={record} date="2026-11-13" tasks={tasks} today={today} />)
+    await waitFor(() => !!q('[data-checkin-activities]'), 'the section')
+    expect(q('[data-checkin-add-activity]')).toBeNull()
+    await r.unmount()
+    const now = await render(<CheckInActivities record={record} date={today} tasks={tasks} today={today} />)
+    await waitFor(() => !!q('[data-checkin-add-activity]'), 'today offers it')
+    await now.unmount()
   })
 
   it('a check-in without activities keeps the plain Undo toast', async () => {

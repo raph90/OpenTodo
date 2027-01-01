@@ -80,10 +80,13 @@ func CheckInActivities(records map[string]bool, tallies, tasks []opsync.Entity, 
 	for _, x := range rows {
 		aid := x.String("series_id")
 		o := DayActivity{ID: aid, LogID: x.String("id"), Amount: x.Number("count")}
-		var at ActivityText
-		if i := slices.IndexFunc(tasks, func(t opsync.Entity) bool { return t.String("id") == aid }); i >= 0 {
-			at.Title, at.Unit = text(tasks[i], "title"), text(tasks[i], "habit_unit")
+		// Only logs of an activity the caller can see (PR 218 review): one kept away from assistants is left out.
+		i := slices.IndexFunc(tasks, func(t opsync.Entity) bool { return t.String("id") == aid })
+		if i < 0 {
+			continue
 		}
+		var at ActivityText
+		at.Title, at.Unit = text(tasks[i], "title"), text(tasks[i], "habit_unit")
 		at.Note = text(x, "note")
 		if at != (ActivityText{}) {
 			o.Untrusted = &at
