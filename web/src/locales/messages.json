@@ -5251,6 +5251,9 @@
   "Copies of the whole server, where they go, and how to restore one.": [
     "web/src/app/SettingsView.tsx"
   ],
+  "Copies the goal’s start and target as zero and 100, and clears Floor so the estimate fades to zero. Later changes to the goal are not copied.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "Copy": [
     "web/src/app/ConnectApp.tsx",
     "web/src/app/NotificationChannels.tsx",
@@ -6037,6 +6040,9 @@
   ],
   "Day part": [
     "web/src/app/bulk/BulkActions.tsx"
+  ],
+  "Day reads the daily average; Week multiplies it by seven.": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Day reopened": [
     "web/src/lib/review.ts"
@@ -7137,6 +7143,9 @@
   "Each change an AI connector asks for shows here before it is written.": [
     "web/src/lib/settingsCopy.ts"
   ],
+  "Each change fades in two halves. One loses half its value in about five days; this sets how long the other half takes.": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
   "Each check adds": [
     "web/src/app/habits/HabitForm.tsx"
   ],
@@ -7406,6 +7415,9 @@
     "web/src/app/task-detail/useTaskFacts.tsx"
   ],
   "Effort": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
+  "Effort adds up points from what you do and fades back to where it rests. Measured scores a reading, such as your weight, a habit’s streak or how often you log an activity: you choose the readings that score 0 and 100, and a better reading can score above 100. Composite mixes other stats by weight.": [
     "web/src/app/goals/StatForm.tsx"
   ],
   "Effort lasts": [
@@ -7851,6 +7863,9 @@
   "Estimate removed": [
     "web/src/lib/assistant.ts",
     "web/src/lib/undoActions.ts"
+  ],
+  "Estimate starts at your latest reading and fades without a new one. 7-day average smooths your readings.": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "Estimate {from} min → {to} min": [
     "web/src/lib/assistant.ts"
@@ -10224,6 +10239,9 @@
   "How do you work?": [
     "web/src/app/Setup.tsx"
   ],
+  "How fast the estimate falls towards the floor after seven days without a reading or a holding action.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "How good are my estimates?": [
     "web/src/app/review/StatsView.tsx"
   ],
@@ -10235,6 +10253,9 @@
   ],
   "How many": [
     "web/src/lib/rules/sentence.ts"
+  ],
+  "How many days of logs the average covers.": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "How many items a list has": [
     "web/src/lib/rules/sentence.ts"
@@ -21848,6 +21869,7 @@
     "web/src/app/LinkOption.tsx",
     "web/src/app/goals/GoalForm.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
+    "web/src/app/goals/StatForm.tsx",
     "web/src/app/goals/StatPage.tsx",
     "web/src/app/goals/goalsTabs.ts",
     "web/src/app/task-detail/TaskEffectsEditor.tsx"
@@ -23482,6 +23504,12 @@
   "The quick brown fox jumps over the lazy dog": [
     "web/src/app/themes/EditorSections.tsx"
   ],
+  "The reading that scores 0. If lower is better, this is the higher number.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
+  "The reading that scores 100. A reading past it scores above 100.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "The recording goes to {host}, the speech service of this server.": [
     "web/src/app/notes/TranscribeDialog.tsx"
   ],
@@ -23540,6 +23568,12 @@
   ],
   "The saved view shown here was deleted.": [
     "web/src/app/DashboardView.tsx"
+  ],
+  "The score where each band begins; below Bad’s number the stat is Very bad. The stat shows its band’s name and colour.": [
+    "web/src/app/goals/StatForm.tsx"
+  ],
+  "The score with no effort, from 0 to 100. Points move it up or down, and it fades back here.": [
+    "web/src/app/goals/StatForm.tsx"
   ],
   "The screenshot could not be handed over. Allow the extension to reach your server in its options, then try again.": [
     "web/src/app/ShareCapture.tsx"
@@ -27246,6 +27280,9 @@
   "What the day is": [
     "web/src/app/people/DateLine.tsx"
   ],
+  "What the score reads: a measure, a habit’s number (streak, strength, rate or amount) or an activity’s logs.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "What they are to {name}": [
     "web/src/app/people/PersonTies.tsx"
   ],
@@ -27339,6 +27376,9 @@
   "Where the agent works. Its tasks can be assigned to it there.": [
     "web/src/app/AgentAccountsSection.tsx"
   ],
+  "Where the estimate fades to without a new reading. Empty: the zero value.": [
+    "web/src/app/goals/StatMeasure.tsx"
+  ],
   "Where the palette comes from, as text; never opened.": [
     "web/src/app/themes/templateText.ts"
   ],
@@ -27411,6 +27451,9 @@
   "With": [
     "web/src/app/surfaces/taskSheetView.ts",
     "web/src/app/task-detail/WithLine.tsx"
+  ],
+  "With a habit, only days marked Done count, as zero when nothing was logged; a Tiny check-in does not count. With No habit, finished days count, and today once you log it.": [
+    "web/src/app/goals/StatMeasure.tsx"
   ],
   "With encryption, events are titled “Encrypted item”; calendar renames are not applied.": [
     "web/src/lib/settingsCopy.ts"

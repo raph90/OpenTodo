@@ -5,13 +5,16 @@
 import { useState } from 'react'
 import { IconButton } from './Button'
 import { coarsePointer } from './Tooltip'
+import { useTouchPress } from './touchPress'
 
 export function FieldHint({ text }: { text: string }) {
   const [shown, setShown] = useState(false)
+  // A tap shows the text on any screen, a touch laptop with a mouse as its primary pointer too.
+  const press = useTouchPress()
   return (
     <>
       <IconButton icon="circle-help" label={text} size="sm" className="-my-1 text-faint" data-field-hint
-        onClick={() => { if (coarsePointer()) setShown((v) => !v) }} />
+        onPointerDown={press.down} onClick={() => { if (press.byTouch() || coarsePointer()) setShown((v) => !v) }} />
       {shown && <span className="basis-full text-meta text-muted" data-field-hint-text>{text}</span>}
     </>
   )
