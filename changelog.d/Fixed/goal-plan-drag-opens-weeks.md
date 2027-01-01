@@ -1,0 +1,1 @@
+A month's or quarter's task under From this time sector, and a monthly habit's circle, can be dragged onto any day of its period: its folded weeks open while it drags, and the week it lands in stays open.

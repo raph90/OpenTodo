@@ -153,10 +153,13 @@ export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanC
  * Whether a planned check-in is counted by circles shown with it instead of its own row: only
  * where those circles, of its habit, cover its day (PR 202 review).
  */
+/** A circle's identity across goals: its lineage's root, not the piece a goal's window starts in (PR 203 review). */
+export const circleKey = (c: PlanCircle) => `${c.lineage[0]?.id ?? c.series.id}|${c.period}|${c.from}|${c.index}`
+
 function coveredBy(circles: readonly PlanCircle[]): (task: Task, day: string | null) => boolean {
   if (!circles.length) return () => false
   return (task, day) => !!day && !!task.series_id && isOccurrenceRecord(task)
-    && circles.some((c) => c.series.id === task.series_id && c.from <= day && day <= c.to)
+    && circles.some((c) => c.from <= day && day <= c.to && c.lineage.some((p) => p.id === task.series_id))
 }
 
 /** Anything scored on a plan: items (start rows and circle-counted check-ins aside), circles and sector tasks. */
@@ -318,11 +321,19 @@ export interface PeriodLinks { byGoal: ReadonlyMap<string, LinkedPlan>; weekStar
 const itemKey = (i: PlanItem) => `${i.task.id}|${i.day}|${i.start ? 's' : ''}`
 
 /** Every listed goal's planned and linked items in a period (goal-plan-tab D2), judged by `planStatus`. */
-export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: Iterable<Task>, ctx: PlanContext, links?: PeriodLinks): PlanPeriodView {
+/**
+ * `extrasIn` is where circles and sector tasks are taken from when it differs from the days'
+ * range: a week of Month cut by the month keeps its whole week's (PR 202 review).
+ */
+export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: Iterable<Task>, ctx: PlanContext, links?: PeriodLinks, extrasIn: PlanRange = range): PlanPeriodView {
   const listed = new Set(goalIds)
   const perGoal = new Map<string, PlanItem[]>()
   const all = new Map<string, PlanItem>()
   const planned = new Set<string>()
+  // Each goal's planned tasks, wherever their day: a check-in moved on the Calendar keeps its
+  // occurrence day as its linked twin's day, so the twin is matched by id (PR 202 review).
+  const plannedAny = new Set<string>()
+  const plannedItems = new Map<string, PlanItem>()
   const add = (g: string, item: PlanItem) => {
     const key = itemKey(item)
     const shared = all.get(key) ?? item
@@ -333,20 +344,34 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   }
   for (const task of tasks) {
     const day = planDay(task)
-    if (task.deleted_at || !day || day < range.from || day > range.to) continue
+    if (task.deleted_at || !task.plan_goal_id) continue
     const goals = planGoals(task, ctx.parents).filter((g) => listed.has(g))
-    if (!goals.length) continue
+    if (goals.length) plannedAny.add(task.id)
+    if (!goals.length || !day || day < range.from || day > range.to) continue
     planned.add(task.id)
     const item: PlanItem = { task, day, status: planStatus(task, ctx) }
+    plannedItems.set(task.id, item)
     for (const g of goals) add(g, item)
   }
   const extras = new Map<string, { circles: PlanCircle[]; sector: SectorItem[] }>()
-  const within = (from: string, to: string) => range.from <= from && to <= range.to
+  const within = (from: string, to: string) => extrasIn.from <= from && to <= extrasIn.to
   for (const g of goalIds) {
     const l = links?.byGoal.get(g)
     if (!l) continue
-    // A planned copy wins where there is one: `add` keeps the planned item under this goal too (PR 202 review).
-    for (const i of l.items) if (i.day && i.day >= range.from && i.day <= range.to) add(g, i)
+    // A task planned on any listed goal shows once, on its planned day: a goal that links it
+    // lists the planned item, wherever that day is (PR 202 and PR 203 reviews).
+    // The planned copy is found before the day is checked: its day, not the occurrence's, counts.
+    for (const i of l.items) {
+      const p = !i.start && plannedAny.has(i.task.id) ? plannedItems.get(i.task.id) ?? null : i
+      if (p?.day && p.day >= range.from && p.day <= range.to) add(g, p)
+    }
+    // A check-in planned on another goal and moved here from a day outside the window has no
+    // linked copy to replace: it still belongs to each goal drawing its habit by day (PR 203 review).
+    const drawn = new Map(l.habits.map((h) => [h.id, h]))
+    for (const p of plannedItems.values()) {
+      const h = p.task.series_id ? drawn.get(p.task.series_id) : undefined
+      if (h && p.day && p.day >= h.from && p.day <= h.to) add(g, p)
+    }
     const circles = l.circles.filter((c) => within(c.from, c.to))
     const sector = l.sector.filter((s) => {
       if (planned.has(s.task.id)) return false
@@ -377,7 +402,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
   }
   // A circle or sector task on two goals' plans is one thing to do: counted once over the period.
   const uniq = <T,>(xs: T[], key: (x: T) => string) => [...new Map(xs.map((x) => [key(x), x])).values()]
-  const circles = uniq([...extras.values()].flatMap((x) => x.circles), (c) => `${c.series.id}|${c.from}|${c.index}`)
+  const circles = uniq([...extras.values()].flatMap((x) => x.circles), circleKey)
   const sector = uniq([...extras.values()].flatMap((x) => x.sector), (x) => x.task.id)
   return { goals, days, ...count([...list, ...circles, ...sector], circles), total: list.length + circles.length + sector.length }
 }

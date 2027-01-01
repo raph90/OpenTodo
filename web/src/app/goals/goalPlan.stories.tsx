@@ -26,7 +26,7 @@ export const Empty: StoryObj = { render: () => <GoalPlan goal={goal} tasks={[]} 
 const week = periodDays({ from: weekStartOf(today), to: addDaysISO(weekStartOf(today), 6) })
 const swim = { id: 'swim', title: 'Swim', habit: true, habit_color: 'blue' } as unknown as Task
 const circle = (index: number, day: string | null, filled: boolean): PlanCircle =>
-  ({ series: swim, period: 'week', from: week[0], to: week[6], index, day, filled, status: filled ? 'kept' : 'pending' })
+  ({ series: swim, period: 'week', from: week[0], to: week[6], index, day, filled, status: filled ? 'kept' : 'pending', lineage: [{ id: 'swim', start: null }] })
 const sector: SectorItem[] = [
   { task: task('Write the speech', 0), key: week[0], quarter: null, status: 'pending' },
   { task: task('Order the flowers', 0), key: week[0], quarter: 1, status: 'pending' },

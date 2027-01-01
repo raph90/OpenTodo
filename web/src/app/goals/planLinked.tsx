@@ -3,13 +3,15 @@
 // month, and a period's "From this time sector" tasks. Dragging a circle onto a day plans
 // that day's check-in; dragging a sector task onto a day sets its due date.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { formatDateHeading, formatDateParts } from '../../lib/dates'
-import type { PlanItem } from '../../lib/goalPlan'
-import type { PlanCircle, SectorItem } from '../../lib/goalPlanLinks'
+import { addDaysISO, formatDateHeading, formatDateParts } from '../../lib/dates'
+import type { PlanItem, PlanRange } from '../../lib/goalPlan'
+import { pieceOn, type PlanCircle, type SectorItem } from '../../lib/goalPlanLinks'
 import { completePlanned, movePlanned, planOnDays, setLinkedDay, setTaskDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
+import { monthEnd } from '../../lib/month'
 import { isOccurrenceRecord } from '../../lib/recurring'
+import { createStore } from '../../lib/store'
 import { ActionMenu, ComboboxPanel, Icon, Popover } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -25,10 +27,40 @@ const PLAN_DAY = 'plan-day:'
 type Result = { label: string; entry?: { id: string } | null } | null
 const toast = (r: Result) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }
 
-/** Drag onto a day of the plan. */
-function dragOnto(e: ReactPointerEvent, label: string, onDay: (date: string) => void) {
+/** The period whose days a circle or sector task is being dragged onto: its folded weeks open meanwhile. */
+export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod', null)
+
+/** The day a drag just landed on: the plan showing it opens that week in its own folds, then clears it. */
+export const planLanded = createStore<string | null>('goalPlanLanded', null)
+
+/** Whether a week overlaps the period being dragged onto. */
+export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
+
+/** Drag onto a day of `period`, whose weeks open while it drags. */
+function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void) {
   if (e.button !== 0) return
-  beginDrag(e.nativeEvent, { label, onDrop: (target) => { swallowNextClick(); if (target.startsWith(PLAN_DAY)) onDay(target.slice(PLAN_DAY.length)) } })
+  let dropped: string | null = null
+  beginDrag(e.nativeEvent, {
+    label,
+    onStart: () => planDragPeriod.set(period),
+    // The week it lands in is opened in the plan's own folds, so what was dropped is seen on its day.
+    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set(dropped) },
+    onDrop: (target) => {
+      swallowNextClick()
+      if (!target.startsWith(PLAN_DAY)) return
+      dropped = target.slice(PLAN_DAY.length)
+      onDay(dropped)
+    },
+  })
+}
+
+/** A sector task's period: its week, its month, or its quarter's three months from the key's month. */
+function sectorPeriod(s: SectorItem): PlanRange {
+  if (s.key.length === 10) return { from: s.key, to: addDaysISO(s.key, 6) }
+  const from = `${s.key}-01`
+  if (!s.quarter) return { from, to: monthEnd(from) }
+  const end = Math.ceil(Number(s.key.slice(5, 7)) / 3) * 3
+  return { from, to: monthEnd(`${s.key.slice(0, 4)}-${String(end).padStart(2, '0')}-01`) }
 }
 
 /** Tick or untick an item: a linked habit's day without a record is written as Habits writes it. */
@@ -76,7 +108,7 @@ const circleDay = (c: PlanCircle) => c.day && (c.period === 'week' ? formatDateP
 export function PeriodCircles({ circles, goalId, days, today }: { circles: readonly PlanCircle[]; goalId: string; days: readonly string[]; today: string }) {
   if (!circles.length) return null
   const bySeries = new Map<string, PlanCircle[]>()
-  for (const c of circles) bySeries.set(c.series.id, [...(bySeries.get(c.series.id) ?? []), c])
+  for (const c of circles) { const k = c.lineage[0]?.id ?? c.series.id; bySeries.set(k, [...(bySeries.get(k) ?? []), c]) }
   return (
     <ul className="mb-1 flex flex-col gap-1 px-2" data-plan-circles>
       {[...bySeries.values()].map((list) => (
@@ -84,7 +116,7 @@ export function PeriodCircles({ circles, goalId, days, today }: { circles: reado
         <li key={list[0].series.id} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 py-1" data-plan-circle-habit={list[0].series.id}>
           <span className="min-w-32 flex-1 truncate text-body text-default">{list[0].series.title}</span>
           <span className="flex min-w-0 flex-wrap items-start gap-1.5" data-hue={habitHue(list[0].series)}>
-            {list.map((c) => <Circle key={c.index} circle={c} goalId={goalId} days={days.filter((d) => c.from <= d && d <= c.to)} today={today} />)}
+            {list.map((c) => <Circle key={`${c.from}:${c.index}`} circle={c} goalId={goalId} days={days.filter((d) => c.from <= d && d <= c.to)} today={today} />)}
           </span>
         </li>
       ))}
@@ -109,11 +141,11 @@ function Circle({ circle: c, goalId, days, today }: { circle: PlanCircle; goalId
       : c.status === 'missed' ? t('{title}: missed', { title }) : t('Plan {title} on a day', { title })
   // A filled or placed circle says what it holds; an empty one takes a day, by drag or from its list.
   if (c.filled || c.day || c.status === 'missed' || !days.length) return <span role="img" aria-label={label} data-plan-circle={c.status} data-plan-circle-day={c.day ?? undefined}>{mark}</span>
-  const plan = (date: string) => { if (days.includes(date)) act(planOnDays(goalId, { kind: 'habit', id: c.series.id }, [date]).then(toast)) }
+  const plan = (date: string) => { if (days.includes(date)) act(planOnDays(goalId, { kind: 'habit', id: pieceOn(c, date) }, [date]).then(toast)) }
   return (
     <>
       <button ref={anchor} type="button" aria-label={label} className="rounded-full" data-plan-circle="empty" data-drag-id="goal-plan-circle"
-        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, plan)}>
+        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan)}>
         {mark}
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('Plan {title} on', { title })} width="sm:w-64">
@@ -135,15 +167,17 @@ export function SectorList({ items, days, today }: { items: readonly SectorItem[
   )
 }
 
-function SectorRow({ item, days, today }: { item: SectorItem; days: readonly string[]; today: string }) {
+function SectorRow({ item, days: all, today }: { item: SectorItem; days: readonly string[]; today: string }) {
   const task = item.task
+  const period = sectorPeriod(item)
+  const days = all.filter((d) => period.from <= d && d <= period.to)
   const [menu, setMenu] = useState(false)
   const done = !!task.completed_at
   const move = (date: string) => act(setTaskDay(task.id, date).then(toast))
   return (
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-sector-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-sector"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, move) }}>
+      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, period, move) }}>
       <button type="button" onClick={() => act(completePlanned(task.id, { done: !done }).then(toast))} aria-pressed={done}
         aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')}`} data-plan-tick={item.status}>
