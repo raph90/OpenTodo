@@ -28,6 +28,8 @@ A folded project includes its sub-projects in these figures; an unfolded one cou
 
 ## Several at once
 
+A row's **+** or menu adds a sub-project under it.
+
 Tick rows with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+click, <kbd>Shift</kbd>+click or <kbd>Space</kbd> (on a phone, **Select projects** in **⋯**), then **Archive** or **Move to Trash**: sub-projects go too, with one **Undo**.
 
 ## Health
@@ -60,4 +62,4 @@ Using the keyboard:
 - <kbd>←</kbd> folds a project, or moves to its parent; <kbd>→</kbd> unfolds it.
 - <kbd>Enter</kbd> opens the project.
 
-On a narrow window, the columns at the end give way. A phone shows each project's name and health. There the reason beside the health word ("1 late", the task past its deadline, "9 days") is left out, so the word tells you instead: point at it or focus it to see the reason in a tooltip, or tap it to show the reason under the word and tap again to hide it. Screen readers always read the reason.
+On a narrow window, the columns at the end give way. A phone shows each project's name and health. There the reason beside the health word ("1 late", "9 days") shows in a tooltip on focus, or under the word on a tap. Screen readers always read it.
