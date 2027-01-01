@@ -40,12 +40,12 @@ describe('planPeriod', () => {
     const v = planPeriod(week, ['mind', 'fit'], [run, gym, read, outside], ctx)
     expect(v.goals.map((g) => [g.goalId, g.items.map((i) => i.task.id), g.kept, g.counted, g.pending])).toEqual([
       ['mind', [read.id], 0, 1, 0],
-      ['fit', [gym.id, run.id], 1, 1, 1],
+      ['fit', [gym.id, run.id], 1, 2, 1],
     ])
     expect(v.days.map((d) => [d.date, d.items.map((i) => i.task.id)])).toEqual([
       ['2026-01-12', [gym.id]], ['2026-01-13', [read.id]], ['2026-01-16', [run.id]],
     ])
-    expect([v.kept, v.counted, v.pending, v.total]).toEqual([1, 2, 1, 3])
+    expect([v.kept, v.counted, v.pending, v.total]).toEqual([1, 3, 1, 3])
   })
 
   it('an item on two plans shows under each goal and counts once', () => {

@@ -60,14 +60,18 @@ export function checkInMark(task: Task, ctx: Pick<PlanContext, 'habits' | 'avoid
   return recordOutcome(task, ctx.avoid?.has(task.series_id))
 }
 
-/** Kept ÷ (kept + missed) as a whole percentage, or null while nothing is counted. */
+/**
+ * Kept ÷ everything planned (kept, missed and still to come) as a whole percentage, or null
+ * while nothing is planned (goal-plan-pie-planned): a week planned ahead starts at 0%.
+ */
 export function planScore(statuses: readonly PlanStatus[]): number | null {
-  let kept = 0, missed = 0
+  let kept = 0, counted = 0
   for (const s of statuses) {
+    if (s === 'excluded') continue
+    counted++
     if (s === 'kept') kept++
-    else if (s === 'missed') missed++
   }
-  return kept + missed ? Math.round((kept / (kept + missed)) * 100) : null
+  return counted ? Math.round((kept / counted) * 100) : null
 }
 
 export interface PlanItem {
@@ -168,7 +172,7 @@ type Scored = Pick<PlanItem, 'status' | 'start' | 'uncounted'>
 function tally(items: readonly Scored[]) {
   const statuses = items.filter((i) => !i.start && !i.uncounted).map((i) => i.status)
   const kept = statuses.filter((s) => s === 'kept').length
-  const counted = kept + statuses.filter((s) => s === 'missed').length
+  const counted = statuses.filter((s) => s !== 'excluded').length
   return { kept, counted, score: planScore(statuses) }
 }
 
@@ -386,7 +390,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     const covered = coveredBy(circles)
     const scored = items.filter((i) => !i.start && !i.uncounted && !('task' in i && covered(i.task, i.day)))
     const kept = scored.filter((i) => i.status === 'kept').length
-    return { kept, counted: kept + scored.filter((i) => i.status === 'missed').length, pending: scored.filter((i) => i.status === 'pending').length }
+    return { kept, counted: scored.filter((i) => i.status !== 'excluded').length, pending: scored.filter((i) => i.status === 'pending').length }
   }
   const goals = goalIds.flatMap((goalId) => {
     const items = perGoal.get(goalId)?.sort(byDay) ?? []
