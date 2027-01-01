@@ -68,4 +68,17 @@ describe('the Breakdown', () => {
     expect(location.pathname).toBe(`/goals/measures/${weight}`)
     await r.unmount()
   })
+
+  it('opens the habit a goal\'s number reads', async () => {
+    await setGoalsOn(true)
+    const gym = await createTask({ title: 'Gym', recurrence: 'every day', due: { date: '2026-02-01' } })
+    await updateTask(gym, { habit: true })
+    const goal = await createGoal({ start_date: '2026-01-01', target_date: '2026-06-30', title: 'Stronger', metric_kind: 'latest', metric_target: 80, metric_measure_id: `habit:${gym}:strength` })
+    const r = await render(<GoalPage id={goal} />)
+    const name = () => document.querySelector<HTMLButtonElement>('[data-goal-breakdown-open]')
+    await waitFor(() => !!name(), 'the number named')
+    await click(name()!)
+    expect(location.pathname).toBe(`/habits/${gym}`)
+    await r.unmount()
+  })
 })

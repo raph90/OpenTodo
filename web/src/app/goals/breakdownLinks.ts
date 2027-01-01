@@ -4,7 +4,8 @@
 // goal itself has nowhere else to go: its history is on this page.
 import type { AverageSettings } from '../../lib/goalAverage'
 import type { GoalItemScore } from '../../lib/goals'
-import { isHabitNumber, statIdOf } from '../../lib/measures'
+import { parseHabitRef } from '../../lib/habitNumbers'
+import { statIdOf } from '../../lib/measures'
 import type { Goal } from '../../lib/types'
 import { openTaskPanel } from '../panel'
 import { navigate } from '../router'
@@ -24,7 +25,8 @@ export function breakdownAction(item: GoalItemScore, goal: Goal, average: Averag
       const ref = goal.metric_measure_id
       const stat = statIdOf(ref)
       if (stat) return () => navigate({ view: 'goals', tab: 'stats', stat })
-      if (isHabitNumber(ref)) return () => navigate({ view: 'habits', id: ref!.slice('habit:'.length) })
+      const number = parseHabitRef(ref)
+      if (number) return () => navigate({ view: 'habits', id: number.seriesId })
       if (ref && isMeasure(ref)) return () => navigate({ view: 'goals', tab: 'measures', measure: ref })
       return null
     }
