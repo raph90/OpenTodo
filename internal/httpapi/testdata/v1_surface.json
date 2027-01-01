@@ -3926,6 +3926,21 @@
       },
       "kind": "write"
     },
+    "add_effect": {
+      "arguments": {
+        "amount": "number?",
+        "cap": "number|null?",
+        "holds": "boolean?",
+        "preset": "number?",
+        "source_id": "string",
+        "source_kind": "string",
+        "target_id": "string",
+        "target_kind": "string",
+        "threshold": "number?",
+        "trigger": "string?"
+      },
+      "kind": "write"
+    },
     "add_reminders": {
       "arguments": {
         "client_request_id": "string?",
@@ -4134,14 +4149,23 @@
     "create_stat": {
       "arguments": {
         "activity_id": "string?",
+        "bands": "array?",
+        "baseline": "number?",
+        "color": "string?",
         "confirmation_habit_id": "string?",
+        "fade": "string?",
+        "floor": "number|null?",
         "hundred": "number?",
+        "icon": "string|null?",
         "id": "string?",
         "kind": "string",
+        "lasts": "string?",
+        "measure_id": "string?",
         "members": "array?",
         "members[].id": "string",
         "members[].weight": "number",
         "rate_period": "string?",
+        "read": "string?",
         "title": "string",
         "window_days": "integer?",
         "zero": "number?"
@@ -4357,12 +4381,33 @@
         "server_time": "string"
       }
     },
+    "list_activity_logs": {
+      "arguments": {
+        "from": "string?",
+        "id": "string",
+        "timezone": "string?",
+        "to": "string?"
+      },
+      "kind": "read"
+    },
     "list_calendar_events": {
       "arguments": {
         "from": "string",
         "to": "string"
       },
       "kind": "read"
+    },
+    "list_effects": {
+      "arguments": {
+        "source_id": "string?",
+        "target_id": "string?"
+      },
+      "kind": "read",
+      "result": {
+        "_notice": "string",
+        "effects": "array",
+        "server_time": "string"
+      }
     },
     "list_frames": {
       "arguments": {
@@ -4657,7 +4702,9 @@
         "amount": "number?",
         "date": "string?",
         "id": "string?",
+        "log_id": "string?",
         "name": "string?",
+        "note": "string?",
         "set_total": "number?",
         "timezone": "string?"
       },
@@ -4728,6 +4775,24 @@
         "reading_id": "string?",
         "timezone": "string?",
         "value": "string"
+      },
+      "kind": "write"
+    },
+    "remove_activity_log": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
+    "remove_effects": {
+      "arguments": {
+        "ids": "array"
+      },
+      "kind": "write"
+    },
+    "remove_measure_reading": {
+      "arguments": {
+        "id": "string"
       },
       "kind": "write"
     },
@@ -4913,7 +4978,19 @@
         "waiting_time_sensitive": "array"
       }
     },
+    "trash_activity": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
     "trash_frame": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
+    "trash_measure": {
       "arguments": {
         "id": "string"
       },
@@ -4943,6 +5020,12 @@
       },
       "kind": "write"
     },
+    "trash_stat": {
+      "arguments": {
+        "id": "string"
+      },
+      "kind": "write"
+    },
     "trash_tasks": {
       "arguments": {
         "ids": "array"
@@ -4966,6 +5049,14 @@
       },
       "kind": "write"
     },
+    "update_activity_log": {
+      "arguments": {
+        "amount": "number?",
+        "id": "string",
+        "note": "string?"
+      },
+      "kind": "write"
+    },
     "update_calendar_event": {
       "arguments": {
         "all_day": "boolean?",
@@ -4981,6 +5072,17 @@
         "start.time": "string?",
         "start.tz": "string?",
         "summary": "string?"
+      },
+      "kind": "write"
+    },
+    "update_effect": {
+      "arguments": {
+        "amount": "number?",
+        "cap": "number|null?",
+        "id": "string",
+        "preset": "number|null?",
+        "threshold": "number?",
+        "trigger": "string?"
       },
       "kind": "write"
     },
@@ -5006,6 +5108,32 @@
         "updates[].id": "string",
         "updates[].name": "string?",
         "updates[].position": "number?"
+      },
+      "kind": "write"
+    },
+    "update_measure": {
+      "arguments": {
+        "auto_match": "string?",
+        "auto_scope_id": "string?",
+        "auto_scope_kind": "string?",
+        "auto_source": "string?",
+        "auto_target_id": "string?",
+        "direction": "string?",
+        "format": "string?",
+        "id": "string",
+        "places": "integer?",
+        "title": "string?",
+        "unit": "string?"
+      },
+      "kind": "write"
+    },
+    "update_measure_reading": {
+      "arguments": {
+        "date": "string?",
+        "id": "string",
+        "note": "string?",
+        "timezone": "string?",
+        "value": "string?"
       },
       "kind": "write"
     },
@@ -5138,13 +5266,22 @@
     "update_stat": {
       "arguments": {
         "activity_id": "string?",
+        "bands": "array?",
+        "baseline": "number?",
+        "color": "string?",
         "confirmation_habit_id": "string?",
+        "fade": "string?",
+        "floor": "number|null?",
         "hundred": "number?",
+        "icon": "string|null?",
         "id": "string",
+        "lasts": "string?",
+        "measure_id": "string?",
         "members": "array?",
         "members[].id": "string",
         "members[].weight": "number",
         "rate_period": "string?",
+        "read": "string?",
         "title": "string?",
         "window_days": "integer?",
         "zero": "number?"

@@ -66,4 +66,4 @@ Each serving can add or subtract [stat](stats.md) points. Deleting an activity r
 
 ## Assistants, the API and the command line
 
-[MCP](mcp.md) offers `list_activities`, `create_activity` and `log_activity`. See also the [REST API](api.md#activities) and [`ot log`](cli.md#activities). Use a positive amount, a date through today and an unambiguous name. With end-to-end encryption, log by ID.
+[MCP](mcp.md) adds, logs and corrects activities and their logs. See also the [REST API](api.md#activities) and [`ot log`](cli.md#activities). Use a positive amount, a date through today and an unambiguous name. With end-to-end encryption, log by ID.

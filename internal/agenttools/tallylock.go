@@ -18,7 +18,9 @@ func (l *tallyLock) lock() func() {
 }
 
 // tallyTools are the write tools that read a tally and write it back.
-var tallyTools = map[string]bool{"log_habit": true, "log_activity": true, "complete_tasks": true}
+var tallyTools = map[string]bool{"log_habit": true, "log_activity": true, "complete_tasks": true,
+	// A log corrected or removed bumps its log_revision from the one read (PR 209 review).
+	"update_activity_log": true, "remove_activity_log": true}
 
 // projectDatesLock serialises the writes that check a project's dates against
 // its parent and sub-projects and then write them (OpenSpec change
