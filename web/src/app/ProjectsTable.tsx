@@ -284,16 +284,19 @@ export function ProjectsTable({ rows, summaries, memberships, dimmed, folded, fo
                 <td className={`${cellOf('updated')} px-2 text-meta text-muted`}>
                   {s?.updated ? updatedLabel(s.updated, now, today, (iso) => dt.formatDate(iso, 'compact')) : ''}
                 </td>
-                <td className="pe-1 text-end whitespace-nowrap">
+                <td className="pe-1 whitespace-nowrap">
+                  {/* One row, centred: the + and the menu's dots sit on the same line. */}
+                  <div className="flex items-center justify-end">
                   {addSub && (
                     <Tooltip label={t('Add sub-project')}>
                       <button type="button" tabIndex={-1} aria-label={t('Add a sub-project to {name}', { name: p.name })} onClick={addSub} data-add-subproject={n.id}
-                        className="hover-reveal touch-target inline-flex h-6 w-6 items-center justify-center rounded-control align-middle text-faint hover:bg-sunken hover:text-default pointer-coarse:hidden dark:hover:bg-raised">
+                        className="hover-reveal touch-target inline-flex h-6 w-6 items-center justify-center rounded-control text-faint hover:bg-sunken hover:text-default pointer-coarse:hidden dark:hover:bg-raised">
                         <Icon name="plus" size="xs" />
                       </button>
                     </Tooltip>
                   )}
                   <ProjectRowMenu project={p} movable={canMove(n)} edges={edges(n)} onAddSub={addSub} className="hover-reveal" />
+                  </div>
                 </td>
               </tr>
             )
