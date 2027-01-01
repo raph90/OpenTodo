@@ -8,7 +8,7 @@
 // src/lib/shellBridge.fixture.test.ts` rewrites them.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shellGeofences } from './geofences'
 import { ackCaptures, addToPhone, allowUrgentAlarms, announcePainted, appLock, backgroundDone, forgetShellData, onRootBack, openAlarmSettings, ROOT_BACK_EVENT, setSystemBars, shellHaptic, shellVisible, takeOverPull, readCaptures, type OpenTodoShell, type ShellCapability, type ShellCapture, type ShellGeofencePayload, type ShellHaptic, type ShellPlace } from './shell'
 import { fileChunks } from './saveFile'
@@ -1072,11 +1072,15 @@ async function captureQueue() {
 }
 
 afterEach(() => {
+  vi.useRealTimers()
   delete window.opentodoShell
 })
 
 describe('Android bridge fixtures', () => {
   it('are current (mobile/contract/fixtures)', async () => {
+    // The fixtures show October as past dates in the same year, not as Today or Tomorrow.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 15, 12))
     const want: Record<string, string> = { 'app-lock.json': text(await appLockCalls()), 'actions.json': text(actions()), 'external-links.json': text(externalLinks()), 'app-links.json': text(appLinks()), 'system-bars.json': text(systemBars()), 'save-file.json': text(saveFileCalls()), 'haptics.json': text(haptics()), 'capabilities.json': text(capabilities()), 'pull.json': text(pull()), 'painted.json': text(painted()), 'push-bridge.json': text(pushBridge()), 'apple-push-bridge.json': text(applePushBridge()), 'scroll-top.json': text(scrollTop()), 'root-back.json': text(rootBack()), 'quick-add-notification.json': text(quickAdd()), 'capture-queue.json': text(await captureQueue()), 'add-to-phone.json': text(await addToPhoneCalls()) }
     for (const [name, f] of Object.entries({ ...fixtures(), ...focusFixtures(), ...countsFixtures(), ...todayFixtures(), ...listFixtures(), ...quickAddFixtures(), ...taskSheetFixtures(), ...sidebarFixtures(), ...findFixtures(), ...channelFixtures(), ...themeFixtures() })) want[name] = text(f)
     if (update) {

@@ -24,6 +24,7 @@ import { flatRow, subProjectLead } from '../lib/listGroups'
 import { canEditProject, canEditTasks, roleOf } from '../lib/sharing'
 import { LOGBOOK_PAGE } from '../lib/logbook'
 import { setCompletedDisplay } from '../lib/completedDisplay'
+import { withHabitSlots } from '../lib/rowSlots'
 import type { AccountRole, Task } from '../lib/types'
 import { frameKind, hueFor, PAGE_FRAME, Skeleton, useFinePointer } from '../ui'
 import { UrgencyContext } from './useUrgency'
@@ -105,13 +106,14 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     // Each sub-project's dates follow its own role (PR 162 review), not the parent's task permission.
     return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id)), (id) => canEditProject(roleOf(id, m.memberMap))) }
   }, [timeline, currentProject, m.projects, m.projectMap, m.memberMap])
-  const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, m.slotsOff, route.view) // timed habits and events among Today's tasks (fork: today-timeline)
+  const slotsOff = useMemo(() => route.view === 'today' ? withHabitSlots(m.slotsOff, groups) : m.slotsOff, [route.view, m.slotsOff, groups])
+  const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, slotsOff, route.view)
   const fine = useFinePointer()
   const renderRow = useRowRenderer({
     view: route.view, labelId: route.view === 'label' ? route.id : undefined, withSubProjectsOf: m.withSubProjects ? projectId ?? undefined : undefined, userId, projectMap: m.projectMap, labelMap: m.labelMap, memberMap: m.memberMap, selectedId, progress: m.progress, blocked: m.blocked, flow: m.flow,
     habits: m.habits, asHabitRow: m.asHabitRow, isReadOnly, board, manual, ownOrder: !!ownOrder, dayOrderIds, treeView: m.treeView || m.nested, dropAt: drag.dropAt, draggingId: drag.draggingId, ticked: selection.ticked,
     showCheckbox: selectMode || (fine && selection.ticked.size > 0), selectMode, fieldColumns: m.fieldColumns, projectFieldDefs: m.projectFieldDefs, siblingPos: m.siblingPos,
-    timeColumn: m.timeColumn, slotsOff: m.slotsOff, rowLayout: m.display?.rowLayout, hidden: m.rowHidden, actions: rowActions, ...useAddLines(rows, ui), edgeOf, cardNotes, cardCovers,
+    timeColumn: m.timeColumn, slotsOff, rowLayout: m.display?.rowLayout, hidden: m.rowHidden, actions: rowActions, ...useAddLines(rows, ui), edgeOf, cardNotes, cardCovers,
     inlineId: inline?.id ?? null, renderInline, expandedId, swipe: useListSwipe(listRoot, !fine && selection.ticked.size === 0 && !selectMode && !board, rows.length),
     editInPlace: !board && !timeline,
   })
