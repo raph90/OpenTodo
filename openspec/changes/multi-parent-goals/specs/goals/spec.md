@@ -31,7 +31,7 @@ Personal goal links SHALL support habits, projects, labels, tasks and goals. Eac
 - **THEN** both devices agree on the visible relationships after sync, both goals remain reachable and scores finish computing
 
 ### Requirement: Derived progress calculation
-Each linked item SHALL score 0–100% locally: habits by share of completed periods kept (no carry-over, current period excluded); projects and labels by `completed / (completed + open)`; tasks by completion; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and contributing sub-goals by child progress for the respective parent's period under the existing period rules. Each parent SHALL average its direct inputs once per relationship using their weights, capped at 100%, or use 0%/100% by `done_at` when unlinked. Metric modes that exclude links SHALL continue to exclude them. Charts and calculations SHALL agree offline and converge from synced records.
+Each linked item SHALL score 0–100% locally: habits by share of completed periods kept (no carry-over, current period excluded); projects by `completed / (completed + open)` over the tasks of the project and of each of its live sub-projects, at every depth; labels by `completed / (completed + open)`; tasks by completion; metrics by movement from start to target (`total` or `latest`) or periods kept vs threshold (`running_average`); and contributing sub-goals by child progress for the respective parent's period under the existing period rules. Each parent SHALL average its direct inputs once per relationship using their weights, capped at 100%, or use 0%/100% by `done_at` when unlinked. Metric modes that exclude links SHALL continue to exclude them. Charts and calculations SHALL agree offline and converge from synced records.
 
 #### Scenario: Habit progress does not reward bunching
 - **WHEN** a "3 times a week" habit has 3 check-ins in week 1 and 1 check-in in week 2
@@ -44,6 +44,10 @@ Each linked item SHALL score 0–100% locally: habits by share of completed peri
 #### Scenario: A common ancestor
 - **WHEN** both parents contribute equally to Health and are its only inputs
 - **THEN** Health averages the two parent scores without adding Run as a third input
+
+#### Scenario: A project with sub-projects
+- **WHEN** the goal is linked to Wedding, which holds 10 tasks (8 done) and whose sub-projects hold 190 more (40 done)
+- **THEN** the project scores 48 of 200, 24%
 
 ### Requirement: Sub-goals in the sidebar
 The sidebar and Goals list SHALL show each open goal under every open parent, indented by depth in goal order. An open goal SHALL appear at the top level only if no open parent remains. Each occurrence SHALL open the same goal. Completed and pinned lists SHALL show each goal once. These views SHALL work offline and converge as relationships sync. The chevron and Left and Right keys SHALL fold and unfold parents. Folds SHALL default to open, remain local to the device and agree between views. Opening a goal SHALL temporarily reveal its ancestors without changing saved folds.

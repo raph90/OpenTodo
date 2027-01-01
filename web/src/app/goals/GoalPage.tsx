@@ -32,6 +32,12 @@ import { GoalNote } from './GoalNote'
 import { HabitValues } from './HabitValues'
 import { MetricHistory } from './MetricHistory'
 import { useGoalsModel } from './useGoalsModel'
+import { createPersistedStore } from '../../lib/deviceStorage'
+
+/** Whether a goal page's linked items are open, on this device (goal-plan-linked-items D9): open until folded. */
+const storedBreakdown = createPersistedStore<boolean>('goalBreakdownOpen', 'ot.goal.breakdown-open', {
+  parse: (raw) => raw !== '0', serialize: (v) => (v ? '1' : '0'),
+})
 
 const PERIODS: { id: GoalPeriod; label: () => string }[] = [
   { id: 'week', label: () => t('Week') },
@@ -52,6 +58,7 @@ export function GoalPage({ id }: { id: string }) {
   const [linkTarget, setLinkTarget] = useState('')
   const [linkWeight, setLinkWeight] = useState('1')
   const [linking, setLinking] = useState(false)
+  const breakdownOpen = storedBreakdown.use()
   const liveTasks = useLiveTasks()
   const planPanel = useGoalPlanPanel(id, goal?.target_date)
   // The Add to plan panel docks beside the page from 1024 px (goal-plans D7).
@@ -171,15 +178,19 @@ export function GoalPage({ id }: { id: string }) {
         <GoalChart key={period} chart={chart} />
       </section>
 
-      {/* The chart first, then the plan (goal-plan-months; was plan first, goal-plans D7). */}
-      <GoalPlan goal={goal} tasks={model.ctx.allTasks ?? liveTasks ?? []} sourceTasks={liveTasks ?? []} today={today} />
-
-      <section className="mb-6" aria-label={t('Breakdown')}>
+      {/* The linked items above the plan, folding; the fold is kept on the device (goal-plan-linked-items D9). */}
+      <section className="mb-6" aria-label={t('Breakdown')} data-goal-breakdown={breakdownOpen ? 'open' : 'folded'}>
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="text-meta font-medium text-muted">{t('Breakdown')}</h2>
-          {!linking && <Button size="sm" variant="ghost" onClick={() => setLinking(true)} data-goal-link-open>{t('Link…')}</Button>}
+          <h2 className="text-meta font-medium text-muted">
+            <button type="button" aria-expanded={breakdownOpen} onClick={() => storedBreakdown.set(!breakdownOpen)} data-goal-breakdown-fold
+              className="-ms-1 flex items-center gap-1 rounded-control px-1 hover:bg-hover hover:text-default">
+              <Icon name={breakdownOpen ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" />
+              {t('Breakdown')}
+            </button>
+          </h2>
+          {breakdownOpen && !linking && <Button size="sm" variant="ghost" onClick={() => setLinking(true)} data-goal-link-open>{t('Link…')}</Button>}
         </div>
-        {ev.items.length > 0 && (
+        {breakdownOpen && ev.items.length > 0 && (
           <ul className="mb-3 space-y-2">
             {ev.items.map((item) => (
               <li key={item.id} className="surface-card flex items-center justify-between gap-3 px-3 py-2">
@@ -203,7 +214,7 @@ export function GoalPage({ id }: { id: string }) {
             ))}
           </ul>
         )}
-        {linking && <form
+        {breakdownOpen && linking && <form
           onSubmit={(e) => {
             e.preventDefault()
             if (!validTarget) return
@@ -240,6 +251,9 @@ export function GoalPage({ id }: { id: string }) {
           <Button type="button" size="sm" variant="ghost" onClick={() => { setLinking(false); setLinkTarget(''); setLinkWeight('1') }}>{t('Cancel')}</Button>
         </form>}
       </section>
+
+      {/* The chart, the linked items, then the plan (goal-plan-linked-items; goal-plan-months). */}
+      <GoalPlan goal={goal} tasks={model.ctx.allTasks ?? liveTasks ?? []} sourceTasks={liveTasks ?? []} today={today} />
 
       {average?.source === 'habit'
         ? <HabitValues key={goal.id} goal={goal} habit={fromHabit} result={metricItem?.average?.result} today={today} />

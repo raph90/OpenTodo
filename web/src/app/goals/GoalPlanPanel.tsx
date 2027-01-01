@@ -5,7 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateHeading } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
-import { useGoalRows, useLabels } from '../../lib/localData'
+import { useGoalLinkRows, useGoalRows, useLabels, useProjectsOfEveryWorkspace } from '../../lib/localData'
+import { goalRelationships } from '../../lib/goalRelationships'
+import { undatedTasks } from '../../lib/goalPlanLinks'
 import type { Goal } from '../../lib/types'
 import { t } from '../../lib/i18n'
 import { useTasksOfEveryWorkspace } from '../../lib/liveTasks'
@@ -20,9 +22,9 @@ export const GOAL_PLAN_PANEL = 'goal-plan'
 
 /** The panel's source on this device, apart from the Calendar's (goal-plan-sources). */
 const SOURCE_KEY = 'opentodo.goalPlan.source'
-const HABITS = 'habits', ACTIVITIES = 'activities'
+const HABITS = 'habits', ACTIVITIES = 'activities', UNDATED = 'undated'
 const KIND_ICON: Record<PlanSourceKind, IconName> = { list: 'inbox', project: 'folder', label: 'tag', view: 'filter' }
-const LIST_ICON: Record<string, IconName> = { [HABITS]: 'repeat', [ACTIVITIES]: 'activity', inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass' }
+const LIST_ICON: Record<string, IconName> = { [HABITS]: 'repeat', [ACTIVITIES]: 'activity', [UNDATED]: 'calendar-days', inbox: 'inbox', nodate: 'calendar-days', overdue: 'hourglass' }
 const iconOf = (s: ListSource): IconName => (s.kind === 'list' ? LIST_ICON[s.key] ?? 'inbox' : KIND_ICON[s.kind])
 
 /** The Plan action: opens the panel, or closes it when it is open. */
@@ -55,6 +57,9 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
   const goal = goalRows.find((g) => g.id === goalId && !g.deleted_at)
   const [choosing, setChoosing] = useState(false)
   const goalAnchor = useRef<HTMLButtonElement>(null)
+  const goalLinks = useGoalLinkRows()
+  const allProjects = useProjectsOfEveryWorkspace()
+  const parents = useMemo(() => goalRelationships(goalRows, goalLinks).parents, [goalRows, goalLinks])
   const [query, setQuery] = useState('')
   const [key, setKey] = useState(() => readString(SOURCE_KEY) ?? HABITS)
   const [picking, setPicking] = useState(false)
@@ -62,6 +67,8 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
   const sources = useMemo<ListSource[]>(() => [
     { key: HABITS, kind: 'list', label: t('Habits') },
     { key: ACTIVITIES, kind: 'list', label: t('Activities') },
+    // The goal's linked projects' and labels' tasks with no date at all (goal-plan-linked-items D8).
+    { key: UNDATED, kind: 'list', label: t('Undated') },
     // The plan's own Activities source comes first; the calendar's is the same list.
     ...calendarSources({ projects, labels, views }).filter((s) => s.key !== ACTIVITIES),
   ], [projects, labels, views])
@@ -71,10 +78,14 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
       const group = chosen.key === HABITS ? t('Habits') : t('Activities')
       return planSources(tasks, goalId).filter((s) => s.group === group)
     }
-    // The find field filters before the source's limit, so it reaches every task the source holds.
     const q = query.trim()
+    if (chosen.key === UNDATED) {
+      return undatedTasks(goalId, goalLinks, tasks, allProjects, parents).filter((x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0))
+        .sort((a, b) => a.title.localeCompare(b.title)).map(taskRow)
+    }
+    // The find field filters before the source's limit, so it reaches every task the source holds.
     return planSourceTasks(chosen, { projects, labels, views, tasks, today, ctx }, (x) => plannableTask(x, goalId) && (!q || match(q, x.title).tier > 0)).map(taskRow)
-  }, [chosen, tasks, goalId, projects, labels, views, today, ctx, query])
+  }, [chosen, tasks, goalId, projects, labels, views, today, ctx, query, goalLinks, allProjects, parents])
   const shown = query.trim() ? rows.filter((s) => match(query, s.title).tier > 0) : rows
   // The keyboard's days are the plan's own: every day it lists, earlier weeks included.
   const plan = useGoalPlan(goal ?? ({ id: goalId, target_date: null } as unknown as Goal), useTasksOfEveryWorkspace() ?? tasks, today)

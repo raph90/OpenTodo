@@ -4939,6 +4939,7 @@
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/planCheckIn.tsx",
+    "web/src/app/goals/planLinked.tsx",
     "web/src/app/notes/NoteTasks.tsx",
     "web/src/app/palette/registry.ts",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -8603,6 +8604,9 @@
   "Find a colour…": [
     "web/src/app/menus/stylePickers.tsx"
   ],
+  "Find a day…": [
+    "web/src/app/goals/planLinked.tsx"
+  ],
   "Find a flow…": [
     "web/src/app/menus/flowMenu.ts"
   ],
@@ -9202,6 +9206,9 @@
   ],
   "From this server · Server default": [
     "web/src/app/ThemeRow.tsx"
+  ],
+  "From this time sector": [
+    "web/src/app/goals/planLinked.tsx"
   ],
   "From your notes": [
     "web/src/app/notes/NotesHome.tsx"
@@ -12848,7 +12855,8 @@
   ],
   "Menu for {title}": [
     "web/src/app/goals/GoalPlan.tsx",
-    "web/src/app/goals/PlanTab.tsx"
+    "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/planLinked.tsx"
   ],
   "Merge": [
     "web/src/app/LabelsView.tsx",
@@ -13236,6 +13244,7 @@
   "Move to": [
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/planLinked.tsx",
     "web/src/app/menus/projectMenu.tsx"
   ],
   "Move to Trash": [
@@ -13302,6 +13311,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/planLinked.tsx",
     "web/src/app/task-detail/OccurrenceScope.tsx"
   ],
   "Move under task": [
@@ -16063,6 +16073,8 @@
     "web/src/app/TriageBar.tsx",
     "web/src/app/calendar/habitBlockMenu.tsx",
     "web/src/app/calendar/occurrenceMenu.tsx",
+    "web/src/app/goals/GoalPlan.tsx",
+    "web/src/app/goals/planLinked.tsx",
     "web/src/app/habits/HabitRow.tsx",
     "web/src/app/habits/partners/PartnerPage.tsx",
     "web/src/app/notes/VoiceNoteDialog.tsx",
@@ -17278,6 +17290,12 @@
   "Plan {title}": [
     "web/src/app/review/SectorReview.tsx"
   ],
+  "Plan {title} on": [
+    "web/src/app/goals/planLinked.tsx"
+  ],
+  "Plan {title} on a day": [
+    "web/src/app/goals/planLinked.tsx"
+  ],
   "Plan {title} on…": [
     "web/src/app/goals/GoalPlanPanel.tsx"
   ],
@@ -18084,6 +18102,9 @@
   ],
   "Quote\nOrdered\nDone": [
     "web/src/app/FieldsDialog.tsx"
+  ],
+  "Q{n}": [
+    "web/src/app/goals/planLinked.tsx"
   ],
   "Q{n} {year}": [
     "web/src/app/QuarterView.tsx",
@@ -25946,6 +25967,9 @@
   "Unavailable offline": [
     "web/src/app/rules/RuleFields.tsx"
   ],
+  "Undated": [
+    "web/src/app/goals/GoalPlanPanel.tsx"
+  ],
   "Under 30 min": [
     "web/src/lib/filters.ts"
   ],
@@ -32891,6 +32915,9 @@
   "{title} left today’s focus.": [
     "web/src/lib/focusEdit.ts"
   ],
+  "{title} starts": [
+    "web/src/app/goals/planLinked.tsx"
+  ],
   "{title} today at": [
     "web/src/app/habits/HabitPlace.tsx"
   ],
@@ -32927,10 +32954,20 @@
   "{title}: done": [
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
-    "web/src/app/goals/planCheckIn.tsx"
+    "web/src/app/goals/planCheckIn.tsx",
+    "web/src/app/goals/planLinked.tsx"
+  ],
+  "{title}: done on {day}": [
+    "web/src/app/goals/planLinked.tsx"
   ],
   "{title}: failed": [
     "web/src/app/goals/planCheckIn.tsx"
+  ],
+  "{title}: missed": [
+    "web/src/app/goals/planLinked.tsx"
+  ],
+  "{title}: planned on {day}": [
+    "web/src/app/goals/planLinked.tsx"
   ],
   "{title}: skipped": [
     "web/src/app/goals/planCheckIn.tsx"

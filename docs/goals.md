@@ -16,7 +16,7 @@ Choose **Progress** when creating a goal. To **Reach a target**, choose a [measu
 
 To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.
 
-For **Linked items**, open **Breakdown** and choose **Link…**. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed.
+For **Linked items**, open **Breakdown** and choose **Link…**. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed, its sub-projects' tasks included. Choose **Breakdown** to fold the linked items away; the page remembers it.
 
 Select **Choose icon** beside the title when you create or edit a goal. To replace or remove it, select the icon and choose another one or **No icon**. Save the goal to keep your choice.
 
@@ -63,11 +63,19 @@ A goal with an end date has a **Plan** below its breakdown. Each week has a row,
 
 Put the things that get you there on days:
 
-- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
+- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, **Undated** (the linked projects' and labels' tasks with no date at all), a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
 - To plan the same thing on several days, tick them: tick a week's or a month's heading for its days from today on, or Shift-tick for a run of days. Choose **Plan…** in the bar that appears, or drop a row onto a ticked day. A task goes on the first day with a copy on each of the others.
 
 When the goal is linked to a project, the plan shows that project's deadline, and its sub-projects', on their days; choose one to open the project.
+
+The plan also shows what the goal's links ask for, from the goal's start to its end date:
+
+- A linked habit shows on each of its days. A habit done a number of times a week or a month shows that many circles under the week's or the month's heading; each check-in fills one, marked with its day. Drag an empty circle onto a day, or choose it and pick a day, to plan that day's check-in.
+- A task of a linked project (its sub-projects included) or label shows on its do date, and on its start date with a start icon instead of a tick.
+- A task in a time sector, with no dates, shows under its week or month in **From this time sector** (a quarter's under its first month, marked with the quarter). Drag it onto a day, or use its menu, to give it that do date.
+
+These count in the score like planned items; start dates do not. A circle still empty when its week or month ends is missed. An item on the plan both ways shows once. To take a linked item off, unlink it or move the task out of the project or label.
 
 A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other, with a flag and the goal's name under them. Plan the same item for another goal and it is on both plans, with both names. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off this goal's plan (it stays on the others) and a task keeps its date.
 

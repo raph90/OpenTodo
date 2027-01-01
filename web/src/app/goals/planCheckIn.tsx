@@ -4,7 +4,7 @@
 // and the Plan tab. Each choice writes that day's record, as Habits does.
 import { createContext, use, useMemo, type ReactNode } from 'react'
 import { checkInMark, type CheckInMark, type PlanItem } from '../../lib/goalPlan'
-import { setPlannedDay } from '../../lib/goalPlanActions'
+import { setLinkedDay, setPlannedDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
 import type { DayState } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -78,11 +78,13 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
   // The day shown, and the record's own day for its note: a check-in moved on the Calendar keeps its occurrence date (PR 192 review).
   const day = item.day ?? item.task.occurrence_date ?? today
   const occurrence = item.task.occurrence_date ?? day
-  const pick = (choice: Parameters<typeof setPlannedDay>[1]) => act(setPlannedDay(item.task.id, choice, { today }).then((r) => {
+  // A linked habit's day without a record is written as Habits writes a day (goal-plan-linked-items).
+  const write = (choice: Parameters<typeof setPlannedDay>[1]) => item.standIn ? setLinkedDay(c.series.id, day, choice, today) : setPlannedDay(item.task.id, choice, { today })
+  const pick = (choice: Parameters<typeof setPlannedDay>[1]) => act(write(choice).then((r) => {
     if (r) showUndoToast(r.label, r.entry?.id ?? null)
   }))
   const state = c.mark === 'open' ? 'pending' : c.mark
-  const items = dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, recordId: item.task.id }), undefined, isAvoidHabit(c.series))
+  const items = dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, ...(item.standIn ? {} : { recordId: item.task.id }) }), undefined, isAvoidHabit(c.series))
   return futureAvoid(c, item, today) ? items.filter((i) => i.id === 'clear') : items
 }
 

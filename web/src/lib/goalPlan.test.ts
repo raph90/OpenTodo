@@ -68,7 +68,7 @@ describe('the plan', () => {
 
 describe('planMonths (goal-plan-months)', () => {
   const week = (n: number, start: string, end: string, kept: number, counted: number): PlanWeek =>
-    ({ n, start, end, days: [], kept, counted, score: counted ? Math.round((kept / counted) * 100) : null })
+    ({ n, start, end, days: [], circles: [], sector: [], kept, counted, score: counted ? Math.round((kept / counted) * 100) : null })
 
   it('sums each month over its weeks, unequal counts included; a week crossing months counts in the month it starts in', () => {
     const weeks = [
