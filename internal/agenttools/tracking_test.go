@@ -88,6 +88,18 @@ func TestMeasureAndReadingEdits(t *testing.T) {
 	if _, err := f.call(agent("u2"), "update_measure_reading", map[string]any{"id": "a1", "value": 1}); toolCode(err) != "not_found" {
 		t.Fatalf("u2 reached u1's reading: %v", err)
 	}
+	// PR 209 review: a reading logged on a goal, with or without its measure, is corrected like any other.
+	f.put("u1", "goal", "lose", map[string]any{"title": "Lose weight", "metric_measure_id": "weight", "start_date": "2026-10-01", "target_date": "2026-12-31", "created_at": 1})
+	f.put("u1", "goal_metric_entry", "viaGoal", map[string]any{"goal_id": "lose", "date": "2026-10-09", "value": 83, "created_at": 1})
+	f.put("u1", "goal_metric_entry", "both", map[string]any{"goal_id": "lose", "measure_id": "weight", "date": "2026-10-08", "value": 84, "created_at": 1})
+	f.mustCall(agent("u1"), "update_measure_reading", map[string]any{"id": "viaGoal", "value": 82.8})
+	if f.row("u1", "goal_metric_entry", "viaGoal").Number("value") != 82.8 {
+		t.Fatal("goal reading not corrected")
+	}
+	f.mustCall(agent("u1"), "remove_measure_reading", map[string]any{"id": "both"})
+	if !f.row("u1", "goal_metric_entry", "both").Deleted() {
+		t.Fatal("goal reading not removed")
+	}
 	f.mustCall(agent("u1"), "trash_measure", map[string]any{"id": "spend"})
 	if !f.row("u1", "measure", "spend").Deleted() {
 		t.Fatal("measure not trashed")
@@ -138,12 +150,20 @@ func TestActivityLogsOneByOne(t *testing.T) {
 func TestTrashActivityStopsItsTimer(t *testing.T) {
 	f := effectFixture(t)
 	f.put("u1", "time_entry", "run", map[string]any{"task_id": "chores", "user_id": "u1", "started_at": 1000, "ended_at": nil})
-	f.mustCall(agent("u1"), "trash_activity", map[string]any{"id": "chores"})
+	out := f.mustCall(agent("u1"), "trash_activity", map[string]any{"id": "chores"})
 	if !f.get("u1", "chores").Deleted() {
 		t.Fatal("activity not trashed")
 	}
 	if e := f.row("u1", "time_entry", "run"); e["ended_at"] == nil || opsync.IsNull(e["ended_at"]) {
 		t.Fatalf("timer still runs: %v", e)
+	}
+	// PR 209 review: Undo brings the activity back and leaves its timer stopped.
+	f.mustCall(agent("u1"), "undo_write", map[string]any{"write_id": out["write_id"], "confirm": true})
+	if f.get("u1", "chores").Deleted() {
+		t.Fatal("undo left the activity in the Trash")
+	}
+	if e := f.row("u1", "time_entry", "run"); e["ended_at"] == nil || opsync.IsNull(e["ended_at"]) {
+		t.Fatalf("undo restarted the timer: %v", e)
 	}
 	if _, err := f.call(agent("u1"), "trash_activity", map[string]any{"id": "call"}); toolCode(err) != "not_found" {
 		t.Fatalf("a plain task trashed as an activity: %v", err)
@@ -151,3 +171,19 @@ func TestTrashActivityStopsItsTimer(t *testing.T) {
 }
 
 func resultID(out map[string]any) string { return out["results"].([]map[string]any)[0]["id"].(string) }
+
+// PR 209 review: log_activity takes a chosen log id, so a note can be sealed for that log; a taken id is a conflict.
+func TestLogActivityChosenID(t *testing.T) {
+	f := effectFixture(t)
+	const lid = "0b6f1e2a-3c4d-4e5f-8a9b-0c1d2e3f4a5b"
+	f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "takeaway", "amount": 1, "note": "pizza", "log_id": lid})
+	if e := f.row("u1", "habit_tally", lid); e.String("series_id") != "takeaway" || e.String("note") != "pizza" {
+		t.Fatalf("log = %v", e)
+	}
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "takeaway", "amount": 1, "log_id": lid}); toolCode(err) != "conflict" {
+		t.Fatalf("taken id: %v", err)
+	}
+	if _, err := f.call(agent("u1"), "log_activity", map[string]any{"id": "takeaway", "amount": 1, "log_id": "nope"}); !isArgErr(err) {
+		t.Fatalf("bad id: %v", err)
+	}
+}

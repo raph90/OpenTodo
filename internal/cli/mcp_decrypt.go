@@ -64,8 +64,14 @@ var contentArgs = map[string]struct {
 	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
 	"update_activity": {entity: "task", fields: []string{"title", "unit"}, as: map[string]string{"unit": "habit_unit"}},
 	"create_stat":     {entity: "stat", fields: []string{"title"}, create: true},
-	"update_stat":     {entity: "stat", fields: []string{"title"}},
-	"update_note":     {entity: "note", fields: []string{"title", "description"}},
+	// Tracking writes (mcp-tracking-writes): a measure's names, a reading's note
+	// and an activity log's note, under their ids; log_activity's note is sealed
+	// by encryptActivityLog for the log id it chooses.
+	"update_measure":         {entity: "measure", fields: []string{"title", "unit", "auto_match"}},
+	"update_measure_reading": {entity: "goal_metric_entry", fields: []string{"note"}},
+	"update_activity_log":    {entity: "habit_tally", fields: []string{"note"}},
+	"update_stat":            {entity: "stat", fields: []string{"title"}},
+	"update_note":            {entity: "note", fields: []string{"title", "description"}},
 }
 
 // displayTools are the MCP Apps display tools (mcp-blocks), whose text content
@@ -194,6 +200,9 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 	if name == "record_measure" {
 		return d.encryptReading(args)
 	}
+	if name == "log_activity" {
+		return d.encryptActivityLog(args)
+	}
 	spec, ok := contentArgs[name]
 	if !ok {
 		return nil
@@ -291,6 +300,26 @@ func (d *decrypter) encryptReading(args map[string]any) error {
 		args["reading_id"] = id
 	}
 	v, err := d.stamp.seal("goal_metric_entry", id, "note", note)
+	if err != nil {
+		return err
+	}
+	args["note"] = v
+	return nil
+}
+
+// encryptActivityLog seals log_activity's note for the new log, under a
+// log_id chosen here when the call has none.
+func (d *decrypter) encryptActivityLog(args map[string]any) error {
+	note, ok := args["note"].(string)
+	if !ok || note == "" {
+		return nil
+	}
+	id, _ := args["log_id"].(string)
+	if id == "" {
+		id = ids.New()
+		args["log_id"] = id
+	}
+	v, err := d.stamp.seal("habit_tally", id, "note", note)
 	if err != nil {
 		return err
 	}
@@ -462,6 +491,12 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		return
 	}
 	id, _ := obj["id"].(string)
+	if ok, handled := d.fixTracking(ctx, obj, u, id); handled {
+		if _, has := obj["encrypted"]; has && ok {
+			obj["encrypted"] = false
+		}
+		return
+	}
 	all := true
 	switch {
 	case (obj["sparkline"] != nil || obj["share"] != nil && obj["weight"] != nil) && u["title"] != nil: // a stat (list_stats, stat_summary)
@@ -596,6 +631,50 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 			obj["encrypted"] = false
 		}
 	}
+}
+
+// fixTracking answers the tracking reads (mcp-tracking-writes): list_effects'
+// ends, list_activity_logs' activity and its logs' notes, which travel sealed
+// in the row. handled is false for any other object.
+func (d *decrypter) fixTracking(ctx context.Context, obj, u map[string]any, id string) (all, handled bool) {
+	all = true
+	switch {
+	case isEndpoint(obj["source"]) && isEndpoint(obj["target"]) && u["source"] != nil: // list_effects: both ends' names
+		for _, end := range []string{"source", "target"} {
+			e, _ := obj[end].(map[string]any)
+			kind, _ := e["kind"].(string)
+			eid, _ := e["id"].(string)
+			entity, field := kind, "title"
+			switch kind {
+			case "label", "project":
+				field = "name"
+			case "activity", "habit", "task":
+				entity = "task"
+			}
+			all = d.replace(ctx, u, end, entity, eid, field) && all
+		}
+	case obj["logs"] != nil && obj["from"] != nil && u["title"] != nil: // list_activity_logs: the activity
+		all = d.replace(ctx, u, "title", "task", id, "title") && all
+		all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
+	case obj["amount"] != nil && obj["date"] != nil && u["note"] != nil && obj["task_id"] == nil: // an activity log, its note sealed in the row
+		if sealed, ok := obj["encrypted_note"].(string); ok {
+			if pt, err := crypt.Open(d.key, "habit_tally", id, "note", sealed); err == nil {
+				u["note"] = pt
+				delete(obj, "encrypted_note")
+			} else {
+				all = false
+			}
+		}
+	default:
+		return true, false
+	}
+	return all, true
+}
+
+// isEndpoint: an effect's end in list_effects, {kind, id}.
+func isEndpoint(v any) bool {
+	m, ok := v.(map[string]any)
+	return ok && m["kind"] != nil && m["id"] != nil
 }
 
 // openLocation puts an encrypted task's location back: coordinates and the

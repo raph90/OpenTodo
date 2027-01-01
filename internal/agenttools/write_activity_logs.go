@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/OpenTodoApp/opentodo/internal/e2ee"
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
@@ -92,6 +93,11 @@ func (r *Registry) listActivityLogs(ctx context.Context, userID string, a args) 
 	for _, x := range logs {
 		row := map[string]any{"id": x.String("id"), "date": x.String("date"), "amount": x.Number("count"),
 			"untrusted_text": map[string]any{"note": habitText(x, "note")}}
+		// An encrypted note travels sealed, for `ot mcp --decrypt` to open: no
+		// REST collection serves a log's row (mcp-tracking-writes, PR 209 review).
+		if n := x.String("note"); e2ee.IsCiphertext(n) {
+			row["encrypted_note"] = n
+		}
 		if c := x.Number("created_at"); c > 0 {
 			row["created_at"] = time.UnixMilli(int64(c)).UTC().Format(time.RFC3339)
 		}

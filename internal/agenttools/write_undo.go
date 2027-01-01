@@ -146,9 +146,21 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 		}
 		byEntity[k] = append(byEntity[k], o)
 	}
+	// A write that trashed an activity stopped its timer first (trash_activity);
+	// the stop stays, as in the app: restarting it could leave two timers running.
+	trashedTask := false
+	for _, o := range ops {
+		if o.Entity == "task" && o.Field == "deleted_at" && !opsync.IsNull(o.Value) {
+			trashedTask = true
+		}
+	}
 	var fields []undoField
 	var cs ChangeSet
 	for _, k := range order {
+		if k.entity == "time_entry" && trashedTask {
+			fields = append(fields, undoField{Entity: k.entity, EntityID: k.id, Field: "ended_at", Status: "not_undoable", Untrusted: undoValue{Current: json.RawMessage("null")}})
+			continue
+		}
 		cur, err := r.get(ctx, c.UserID, k.entity, k.id)
 		if err != nil {
 			return Plan{}, err

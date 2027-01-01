@@ -17,7 +17,8 @@ func effectFixture(t *testing.T) *fixture {
 	f.put("u1", "stat", "nutrition", map[string]any{"title": "Nutrition", "kind": "effort", "baseline": 50, "lasts": "weeks", "created_at": 1})
 	f.put("u1", "stat", "lean", map[string]any{"title": "Lean", "kind": "measured", "measure_id": "weight", "zero": 90, "hundred": 75, "created_at": 1})
 	f.put("u1", "stat", "health", map[string]any{"title": "Health", "kind": "composite", "created_at": 1})
-	f.put("u1", "goal", "g1", map[string]any{"title": "Eat well", "start_date": "2026-10-01", "target_date": "2026-12-31", "created_at": 1})
+	f.put("u1", "goal", "g1", map[string]any{"title": "Eat well", "start_date": "2026-10-01", "target_date": "2026-12-31", "metric_kind": "average", "metric_source": "activities", "created_at": 1})
+	f.put("u1", "goal", "g2", map[string]any{"title": "Read more", "start_date": "2026-10-01", "target_date": "2026-12-31", "created_at": 1})
 	return f
 }
 
@@ -74,6 +75,11 @@ func TestAddEffectPairs(t *testing.T) {
 		{"source_kind": "activity", "source_id": "salad", "target_kind": "measure", "target_id": "spend", "amount": 1},
 		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nope", "amount": 1},
 		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "nutrition", "amount": 1, "cap": -1},
+		// PR 209 review: pairs the app's editors never make, which would move nothing.
+		{"source_kind": "activity", "source_id": "choc", "target_kind": "goal", "target_id": "g2", "amount": 1},
+		{"source_kind": "activity", "source_id": "choc", "target_kind": "measure", "target_id": "weight", "amount": 1},
+		{"source_kind": "measure", "source_id": "weight", "target_kind": "stat", "target_id": "lean", "holds": true},
+		{"source_kind": "activity", "source_id": "takeaway", "target_kind": "stat", "target_id": "lean", "amount": 5},
 	}
 	for _, a := range bad {
 		if _, err := add(a); !isArgErr(err) {
@@ -122,5 +128,38 @@ func TestListUpdateRemoveEffects(t *testing.T) {
 	f.put("u1", "effect", "m1", map[string]any{"source_kind": "stat", "source_id": "nutrition", "target_kind": "stat", "target_id": "health", "weight": 1, "created_at": 1})
 	if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{"m1"}}); !isArgErr(err) {
 		t.Fatalf("member removed: %v", err)
+	}
+}
+
+// PR 209 review: an effect from a project kept away from assistants is neither listed nor removed; one whose source is gone still is.
+func TestEffectsKeptAway(t *testing.T) {
+	f := effectFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.put("u1", "project", "private", map[string]any{"name": "Private", "created_at": 1})
+	f.task("u1", "secret", "Secret errand", map[string]any{"project_id": "private"})
+	f.put("u1", "effect", "hid", map[string]any{"source_kind": "task", "source_id": "secret", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
+	f.put("u1", "effect", "proj", map[string]any{"source_kind": "project", "source_id": "private", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 2, "created_at": 1})
+	f.put("u1", "effect", "orphan", map[string]any{"source_kind": "task", "source_id": "gone", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
+	if err := f.reg.exclusions.Set(t.Context(), "u1", "private", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, e := range f.mustCall(agent("u1"), "list_effects", nil)["effects"].([]map[string]any) {
+		seen[e["id"].(string)] = true
+	}
+	if seen["hid"] || seen["proj"] || !seen["orphan"] {
+		t.Fatalf("listed %v", seen)
+	}
+	for _, id := range []string{"hid", "proj"} {
+		if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{id}}); toolCode(err) != "not_found" {
+			t.Fatalf("removed kept-away %s: %v", id, err)
+		}
+		if _, err := f.call(agent("u1"), "update_effect", map[string]any{"id": id, "amount": 3}); toolCode(err) != "not_found" {
+			t.Fatalf("updated kept-away %s: %v", id, err)
+		}
+	}
+	f.mustCall(agent("u1"), "remove_effects", map[string]any{"ids": []string{"orphan"}})
+	if !f.effect("u1", "orphan").Deleted() || f.effect("u1", "hid").Deleted() {
+		t.Fatal("orphan not removed, or the hidden one was")
 	}
 }

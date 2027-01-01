@@ -31,9 +31,9 @@ var statTriggers = map[string][]string{
 func init() {
 	register(tool{def: func(Caller) Definition {
 		return writeDef("add_effect", "Connect two things",
-			"Add an effect, as the app adds one. Pairs: an activity onto a measure, goal or stat (amount per unit logged, not zero); "+
+			"Add an effect, as the app adds one. Pairs: an activity onto a counted measure, a goal that averages activities, or a stat (amount per unit logged, not zero); "+
 				"onto a stat, a habit (trigger done, tiny or missed), a task, a label or project (trigger done or overdue) or a measure (trigger over or under a threshold), "+
-				"with non-zero points and an optional daily cap; any of those as a holding action of a measured stat (holds true, no amount); "+
+				"with non-zero points and an optional daily cap, onto an effort stat; an activity, habit, task, label or project as a holding action of a measured stat (holds true, no amount); "+
 				"a habit onto a read or counted measure, asked at check-in, with an optional suggested value (preset).",
 			object([]string{"source_kind", "source_id", "target_kind", "target_id"}, map[string]any{
 				"source_kind": map[string]any{"type": "string", "enum": effectSources},
@@ -103,12 +103,26 @@ func (r *Registry) listEffects(ctx context.Context, userID string, a args) (map[
 	}
 	out := []map[string]any{}
 	for _, e := range d.effects {
-		if e.Deleted() || e.String("source_kind") == "stat" || (src != "" && e.String("source_id") != src) || (tgt != "" && e.String("target_id") != tgt) {
+		if e.Deleted() || e.String("source_kind") == "stat" || d.keptAway(e) || (src != "" && e.String("source_id") != src) || (tgt != "" && e.String("target_id") != tgt) {
 			continue
 		}
 		out = append(out, effectRow(e, name))
 	}
 	return map[string]any{"effects": out, "server_time": r.serverTime()}, nil
+}
+
+// keptAway: an effect whose source lies in a project kept away from AI
+// assistants, or is that project. It is neither listed nor changed; one whose
+// source is gone stays listed, so it can be removed.
+func (d *statData) keptAway(e opsync.Entity) bool {
+	snap := d.md.snap
+	switch id := e.String("source_id"); e.String("source_kind") {
+	case "activity", "habit", "task":
+		return snap.keptTasks[id]
+	case "project":
+		return snap.keptAway[id]
+	}
+	return false
 }
 
 func effectRow(e opsync.Entity, name func(kind, id string) string) map[string]any {
@@ -191,12 +205,16 @@ func (r *Registry) effectEnds(ctx context.Context, c Caller, d *statData, sk, si
 			return m, nil
 		}
 	case "goal":
-		goals, err := r.goalTitles(ctx, c.UserID)
+		g, err := r.get(ctx, c.UserID, "goal", tid)
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := goals[tid]; ok {
-			return nil, nil
+		if g != nil && !g.Deleted() {
+			// Only an average of activities takes activity effects, as the app offers goals.
+			if g.String("metric_kind") != "average" || g.String("metric_source") != "activities" {
+				return nil, argErr("target_id: this goal is not an average of activities, so no activity moves it")
+			}
+			return g, nil
 		}
 	default:
 		return nil, argErr("target_kind: expected stat, measure or goal")
@@ -220,6 +238,10 @@ func effectRules(sk, tk string, target, next opsync.Entity) error {
 		if sk != "activity" {
 			return argErr("only an activity moves a " + tk + "; a habit can ask for a measure's reading")
 		}
+		// Only a counted measure sums what is logged (loadMeasures derives no reading for another).
+		if tk == "measure" && target.String("kind") != measures.KindCounted {
+			return argErr("target_id: an activity moves a counted measure only")
+		}
 		if amount == 0 {
 			return argErr("amount: must not be zero")
 		}
@@ -233,7 +255,14 @@ func effectRules(sk, tk string, target, next opsync.Entity) error {
 		if target.String("kind") != "measured" {
 			return argErr("holds: only a measured stat has holding actions")
 		}
+		if sk == "measure" {
+			return argErr("holds: a measure cannot be a holding action; an activity, habit, task, label or project can")
+		}
 		return nil
+	}
+	// A measured stat reads its measure; points move an effort stat only.
+	if target.String("kind") != "effort" {
+		return argErr("target_id: points move an effort stat; a measured stat takes holding actions (holds true)")
 	}
 	if !slices.Contains(statTriggers[sk], next.String("trigger")) {
 		return argErr("trigger: a " + sk + " on a stat takes " + triggerList(statTriggers[sk]))
@@ -380,7 +409,7 @@ func (r *Registry) planUpdateEffect(ctx context.Context, c Caller, a args, _ Cha
 		return Plan{}, err
 	}
 	cur := d.effectByID[id]
-	if cur == nil || cur.Deleted() {
+	if cur == nil || cur.Deleted() || d.keptAway(cur) {
 		return Plan{}, notFound("effect", []string{id})
 	}
 	sk, tk := cur.String("source_kind"), cur.String("target_kind")
@@ -453,7 +482,7 @@ func (r *Registry) planRemoveEffects(ctx context.Context, c Caller, a args, _ Ch
 	now := stamp()
 	for _, id := range list {
 		cur := d.effectByID[id]
-		if cur == nil || cur.Deleted() {
+		if cur == nil || cur.Deleted() || d.keptAway(cur) {
 			missing = append(missing, id)
 			continue
 		}

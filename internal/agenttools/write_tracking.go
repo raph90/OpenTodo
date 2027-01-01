@@ -230,10 +230,15 @@ func (r *Registry) planUpdateMeasure(ctx context.Context, c Caller, a args, _ Ch
 // reading finds a live reading of a live, writable measure.
 func (d *measureData) reading(id string) (opsync.Entity, opsync.Entity, error) {
 	for _, e := range d.entries {
-		if e.String("id") != id || e.Deleted() || e.String("goal_id") != "" || e.String("measure_id") == "" {
+		if e.String("id") != id || e.Deleted() {
 			continue
 		}
-		m := d.measure(e.String("measure_id"))
+		// A reading logged on a goal without a measure is the goal's measure's, as get_measure lists it.
+		mid := e.String("measure_id")
+		if mid == "" {
+			mid = d.goalMeasure[e.String("goal_id")]
+		}
+		m := d.measure(mid)
 		if m == nil {
 			break
 		}

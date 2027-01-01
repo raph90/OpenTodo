@@ -4702,6 +4702,7 @@
         "amount": "number?",
         "date": "string?",
         "id": "string?",
+        "log_id": "string?",
         "name": "string?",
         "note": "string?",
         "set_total": "number?",

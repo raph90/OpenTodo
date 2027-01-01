@@ -48,6 +48,7 @@ func init() {
 				"amount":    map[string]any{"type": "number", "exclusiveMinimum": 0, "description": "Added to the day. Default: the usual serving."},
 				"set_total": map[string]any{"type": "number", "minimum": 0, "description": "The day's total, instead of adding."},
 				"note":      map[string]any{"type": "string", "maxLength": 2000, "description": "A note on the log (what it was: \"salmon at the salad bar\")."},
+				"log_id":    map[string]any{"type": "string", "description": "Optional id (a UUID) you choose for the new log; refused as conflict when anything already has it."},
 				"date":      map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
 				"timezone":  timezoneProp,
 			}), false, false, []string{"note"}, false)
@@ -260,8 +261,16 @@ func (d *activityData) resolveActivity(c Caller, id, name string) (opsync.Entity
 }
 
 func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "amount", "set_total", "date", "note", "timezone"); err != nil {
+	if err := a.only("", "id", "name", "amount", "set_total", "date", "note", "log_id", "timezone"); err != nil {
 		return Plan{}, err
+	}
+	// A chosen log id lets `ot mcp --decrypt` seal the note for that log before the call.
+	logID := ""
+	if lid, has := a["log_id"]; has {
+		var err error
+		if logID, err = (args{"id": lid}).chosenID("log_"); err != nil {
+			return Plan{}, err
+		}
 	}
 	note, _, err := a.contentText(c, "note", false, 2000)
 	if err != nil {
@@ -354,8 +363,13 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	}
 	var cs ChangeSet
 	for _, w := range writes {
-		if note != "" && w.Entity == "habit_tally" && w.Create {
-			w.Patch["note"] = raw(note)
+		if w.Entity == "habit_tally" && w.Create {
+			if note != "" {
+				w.Patch["note"] = raw(note)
+			}
+			if logID != "" {
+				w.ID = logID
+			}
 		}
 		ch := Change{Entity: w.Entity, EntityID: w.ID, Create: w.Create, Patch: w.Patch}
 		if cur := byID[w.ID]; cur != nil && !w.Create {
@@ -370,6 +384,11 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 			return Plan{}, err
 		}
 		cs = append(cs, extra...)
+	}
+	if logID != "" {
+		if err := r.claimIDs(ctx, c, cs, map[string]bool{logID: true}); err != nil {
+			return Plan{}, err
+		}
 	}
 	item := map[string]any{"id": aid, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
 		"serving": habits.Serving(t), "date": date, "total": sum, "status": "logged"}
