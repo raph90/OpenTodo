@@ -104,7 +104,8 @@ export function buildEntries(src: IndexSource): Entry[] {
     ...livePeople(src.people ?? []).map(personEntry),
     ...(src.events ?? []).map(({ ev, day, secondary, calendar }): Entry => ({
       kind: 'event', key: `event:${ev.id}`, label: ev.summary, secondary, keywords: [ev.location, calendar].filter(Boolean).join(' ') || undefined,
-      run: () => { navigate({ view: 'day', date: day }); revealedEvent.set({ id: ev.id, date: day }) },
+      // Published once the Day view is on its way: never ahead of a deferred navigation, never when a leave guard stops it.
+      run: () => navigate({ view: 'day', date: day }, { onNavigate: () => revealedEvent.set({ id: ev.id, date: day }) }),
     })),
     ...src.labels.filter((l) => !l.deleted_at).map((l): Entry => ({ kind: 'label', key: `label:${l.id}`, label: `@${l.name}`, run: () => navigate({ view: 'label', id: l.id }) })),
     ...src.views.filter((v) => !v.deleted_at).map((v): Entry => ({

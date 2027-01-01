@@ -217,8 +217,13 @@ export async function ensureSearchEvents(today: string, back = 30, ahead = 365):
   // The device's own switch, read here: the palette's first render assumes it on.
   if (!(await showEvents())) return
   const want = { from: addDaysISO(today, -back), to: addDaysISO(today, ahead) }
-  const win = await cachedWindow()
-  // Nothing is asked on a device that never fetched events (calendars off or never opened).
-  if (!win || (!covers(win, want) && (win.from < want.from || win.to > want.to))) return
-  await ensureEventsFor(want)
+  // A refresh already on its way is joined: it may be the Calendar's narrower one, so the
+  // window is checked again once it lands, and Search's range asked for if still missing.
+  for (let pass = 0; pass < 2; pass++) {
+    const win = await cachedWindow()
+    // Nothing is asked on a device that never fetched events (calendars off or never opened).
+    if (!win || (!covers(win, want) && (win.from < want.from || win.to > want.to))) return
+    if (pass > 0 && covers(win, want)) return
+    await ensureEventsFor(want)
+  }
 }

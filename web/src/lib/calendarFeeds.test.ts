@@ -130,4 +130,22 @@ describe('Search tops the cache up (calendar-event-search)', () => {
     expect(asked.at(-1)![1]).toBe('2028-01-01')
     expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2028-01-01' })).toBe(true)
   })
+
+  it('checks again after joining a narrower refresh already on its way', async () => {
+    const week = { from: '2027-01-01', to: '2027-01-07' }
+    await ensureEventsFor(week)
+    calendarEvents.mockClear()
+    // The narrower refresh's first request waits until Search has joined it.
+    let land = () => {}
+    const held = new Promise<void>((resolve) => { land = resolve })
+    const plain = calendarEvents.getMockImplementation()!
+    calendarEvents.mockImplementationOnce(async (from, to) => { await held; return plain(from, to) })
+    const narrower = refreshEvents(week)
+    const search = ensureSearchEvents('2027-01-01')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    land()
+    await narrower
+    await search
+    expect(covers(await cachedWindow(), { from: '2026-12-02', to: '2028-01-01' })).toBe(true)
+  })
 })
