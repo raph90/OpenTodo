@@ -214,7 +214,7 @@ func (r *Registry) effectEnds(ctx context.Context, c Caller, d *statData, sk, si
 		case "habit":
 			ok = ok && habits.IsHabit(t) && !habits.IsActivity(t)
 		default:
-			ok = t != nil && snap.visible(t, false) && !habits.IsHabit(t) && !habits.IsActivity(t)
+			ok = ok && !habits.IsHabit(t) && !habits.IsActivity(t)
 		}
 		if !ok {
 			return nil, argErr("source_id: no open " + sk + " has this id")

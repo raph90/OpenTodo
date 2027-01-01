@@ -316,6 +316,10 @@ func (d *decrypter) encryptReading(args map[string]any) error {
 // log_id chosen here when the call has none.
 func (d *decrypter) encryptActivityLog(args map[string]any) error {
 	note, ok := args["note"].(string)
+	if ok && note == "" {
+		// No note: an empty one would reach the server as plain text and be refused.
+		delete(args, "note")
+	}
 	if !ok || note == "" {
 		return nil
 	}

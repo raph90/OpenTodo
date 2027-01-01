@@ -313,3 +313,26 @@ func TestStatHabitNumberMustExist(t *testing.T) {
 	}
 	f.mustCall(agent("u1"), "create_stat", map[string]any{"title": "Salad", "kind": "measured", "measure_id": "habit:salad:streak", "zero": 0, "hundred": 10})
 }
+
+// PR 209 review: a finished plain task takes no new connection either.
+func TestAddEffectFromFinishedTask(t *testing.T) {
+	f := effectFixture(t)
+	f.mustCall(agent("u1"), "add_effect", map[string]any{"source_kind": "task", "source_id": "call", "target_kind": "stat", "target_id": "nutrition", "amount": 1})
+	f.put("u1", "task", "call", map[string]any{"completed_at": 5})
+	if _, err := f.call(agent("u1"), "add_effect", map[string]any{"source_kind": "task", "source_id": "call", "target_kind": "stat", "target_id": "nutrition", "amount": 1}); !isArgErr(err) {
+		t.Fatalf("new connection from a finished task: %v", err)
+	}
+}
+
+// PR 209 review: a measured stat whose measure went to the Trash still takes other edits.
+func TestUpdateStatOfTrashedSource(t *testing.T) {
+	f := effectFixture(t)
+	f.mustCall(agent("u1"), "trash_measure", map[string]any{"id": "weight"})
+	f.mustCall(agent("u1"), "update_stat", map[string]any{"id": "lean", "title": "Leaner"})
+	if got := f.row("u1", "stat", "lean").String("title"); got != "Leaner" {
+		t.Fatalf("title = %q", got)
+	}
+	if _, err := f.call(agent("u1"), "update_stat", map[string]any{"id": "lean", "measure_id": "weight"}); !isArgErr(err) {
+		t.Fatalf("set to a trashed measure: %v", err)
+	}
+}

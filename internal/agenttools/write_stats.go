@@ -373,6 +373,11 @@ func (d *statData) measureSettings(cur opsync.Entity, a args, p map[string]json.
 	if opsync.IsNull(next["zero"]) || opsync.IsNull(next["hundred"]) || next["zero"] == nil || next["hundred"] == nil || next.Number("zero") == next.Number("hundred") {
 		return argErr("zero and hundred must be distinct numbers")
 	}
+	// The source is checked when it is set: a stat whose measure or habit has since gone
+	// keeps taking other edits (title, icon, bands).
+	if cur != nil && !a.present("measure_id") {
+		return nil
+	}
 	id := next.String("measure_id")
 	if ref, ok := measures.ParseHabitRef(id); ok {
 		// Only the numbers the habit has (list_measures lists them): a check-in habit has no amount or value.

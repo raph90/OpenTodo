@@ -50,11 +50,13 @@ func TestMCPBridgeTrackingWrites(t *testing.T) {
 		toolCall("update_activity_log", map[string]any{"id": " tall0001", "note": "milk, after lunch"}),
 		toolCall("list_activity_logs", map[string]any{"id": "act00001"}),
 		toolCall("list_effects", map[string]any{}),
+		// PR 209 review: an empty note is left out, not sent as plain text.
+		toolCall("log_activity", map[string]any{"id": "act00001", "amount": 2, "note": ""}),
 	)
-	if code != 0 || len(lines) != 6 {
+	if code != 0 || len(lines) != 7 {
 		t.Fatalf("bridge: %d %d lines %s", code, len(lines), errb)
 	}
-	for i, l := range lines[:4] {
+	for i, l := range append(lines[:4:4], lines[6]) {
 		if structured(t, l)["results"] == nil {
 			t.Fatalf("write %d refused: %v", i, l)
 		}

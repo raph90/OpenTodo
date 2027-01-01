@@ -74,12 +74,19 @@ func (r *Registry) listActivityLogs(ctx context.Context, userID string, a args) 
 	}
 	rows := habits.EffectiveTallies(d.snap.tasks, d.effects, d.tallies)
 	series := map[string]string{}
+	created := map[string]json.RawMessage{}
 	for _, x := range d.tallies {
 		series[x.String("id")] = x.String("series_id")
+		created[x.String("id")] = x["created_at"]
 	}
 	var logs []opsync.Entity
 	for _, x := range rows {
 		if x.String("series_id") == id && x.Number("count") > 0 && x.String("date") >= from && x.String("date") <= to && !x.Deleted() {
+			// A linked log has no time of its own: it takes its source log's, so it sorts newest first too.
+			if src := x.String("linked_source"); src != "" && x["created_at"] == nil {
+				x = maps.Clone(x)
+				x["created_at"] = created[src]
+			}
 			logs = append(logs, x)
 		}
 	}

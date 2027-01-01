@@ -95,3 +95,17 @@ func TestLinkedActivityTotals(t *testing.T) {
 		t.Fatalf("another user sees %v", list)
 	}
 }
+
+// PR 209 review: a linked log takes its source log's time, so it is listed newest first.
+func TestLinkedLogsListedNewestFirst(t *testing.T) {
+	f := activityFixture(t)
+	f.put("u1", "effect", ids.NameID("activity-activity", "chores:takeaway"), map[string]any{
+		"source_kind": "activity", "source_id": "chores", "target_kind": "activity", "target_id": "takeaway", "amount": 1, "activity_link": `{}`,
+	})
+	f.put("u1", "habit_tally", "direct", map[string]any{"series_id": "takeaway", "date": "2026-10-12", "device": "phone:log:direct", "count": 1, "created_at": 100})
+	f.put("u1", "habit_tally", "later", map[string]any{"series_id": "chores", "date": "2026-10-12", "device": "phone:log:later", "count": 1, "created_at": 200})
+	logs := f.mustCall(agent("u1"), "list_activity_logs", map[string]any{"id": "takeaway", "from": "2026-10-12", "to": "2026-10-12"})["logs"].([]map[string]any)
+	if len(logs) != 2 || logs[0]["from_activity"] == nil || logs[0]["created_at"] == nil {
+		t.Fatalf("logs = %v", logs)
+	}
+}
