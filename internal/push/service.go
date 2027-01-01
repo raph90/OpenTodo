@@ -566,23 +566,24 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 }
 
 // A zoned occurrence can fall on a different logical day in the viewer's zone.
-// Match reminderOccurrence on the device, without assuming the due has not advanced.
-func reminderDay(task opsync.Entity, date string, loc *time.Location, dayStart int) string {
+// At rollback two series dates can share that day; check both for recorded outcomes.
+func reminderDays(task opsync.Entity, date string, loc *time.Location, dayStart int) []string {
 	due := zoned.DecodeDue(task["due"])
 	if due == nil || due.TZ == nil || due.Time == nil || habits.Goal(task) > 0 {
-		return date
+		return []string{date}
 	}
 	day, err := time.Parse(time.DateOnly, date)
 	if err != nil {
-		return date
+		return []string{date}
 	}
+	var dates []string
 	for _, offset := range []int{0, 1, -1, 2, -2} {
 		due.Date = day.AddDate(0, 0, offset).Format(time.DateOnly)
 		if at, ok := zoned.DueInstantMs(due, loc); ok && habits.LogicalToday(time.UnixMilli(at), loc, dayStart) == date {
-			return due.Date
+			dates = append(dates, due.Date)
 		}
 	}
-	return date
+	return dates
 }
 
 // instanceQuiet reports a habit time's reminder whose instance is done, skipped or moved that
@@ -609,12 +610,14 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 	}
 	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
 	// Done, failed and skipped days close the occurrence, including for one-offs.
-	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, reminderDay(t, date, loc, dayStart)))
-	if err != nil {
-		return false, err
-	}
-	if day != nil && !day.Deleted() && !opsync.IsNull(day["completed_at"]) {
-		return true, nil
+	for _, key := range reminderDays(t, date, loc, dayStart) {
+		day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, key))
+		if err != nil {
+			return false, err
+		}
+		if day != nil && !day.Deleted() && !opsync.IsNull(day["completed_at"]) {
+			return true, nil
+		}
 	}
 	var raw []string
 	if err := json.Unmarshal(t["habit_times"], &raw); err != nil {

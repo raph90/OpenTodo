@@ -621,8 +621,10 @@
         const minutes = start ? Number(start[1]) * 60 + Number(start[2]) : 0
         const dayStart = minutes <= 360 ? minutes : 0
         const date = badgeDay(data.fireAt, dayStart)
-        const day = await readTask(self.__opentodoReminderOccurrence(task, date, dayStart, localDue))
-        if (day && day.completed_at != null && !day.deleted_at) return
+        for (const id of self.__opentodoReminderOccurrences(task, date, dayStart, localDue)) {
+          const day = await readTask(id)
+          if (day && day.completed_at != null && !day.deleted_at) return
+        }
       }
       const text = due(task, data.title, prefs, data.due, data.fireAt)
       await self.registration.showNotification(text.title, {

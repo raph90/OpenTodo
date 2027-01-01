@@ -75,6 +75,26 @@ func TestInstanceReminderQuiet(t *testing.T) {
 	}
 }
 
+func TestZonedHabitRollback(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEnv(t)
+	s := e.service()
+	s.SetUserZone(func(context.Context, string) *time.Location { return loc })
+	*e.clock = time.UnixMilli(utc("2026-11-01 06:45"))
+	e.apply(t, "u1", map[string]map[string]any{
+		"user_prefs:me": {"day_start": "02:00"},
+		"task:h":        {"title": "Read", "habit": true, "recurrence": "every sunday", "due": map[string]string{"date": "2026-11-08", "time": "06:30", "tz": "UTC"}},
+		"task:" + ids.NameID("occurrence", "h:2026-11-01"): {"series_id": "h", "completed_at": 1},
+		"reminder:once": {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+	})
+	if got, err := s.dueReminders(context.Background(), e.clock.UnixMilli()); err != nil || len(got) != 0 {
+		t.Fatalf("Sunday completion missed during rollback: %v, %v", got, err)
+	}
+}
+
 func TestZonedHabitReminderDay(t *testing.T) {
 	e := newTestEnv(t)
 	s := e.service()

@@ -6,18 +6,20 @@ import type { Due, Reminder, Task } from './types'
 
 /** Invert habitViewDate for the firing day. The current due may already have
  * advanced. Amount habits keep their tally day even when their due is zoned. */
-export function reminderOccurrence(task: Task, day: string, dayStart: number, localDue: (due: Due) => Due): string {
+export function reminderOccurrences(task: Task, day: string, dayStart: number, localDue: (due: Due) => Due): string[] {
   const due = task.due
   const amount = (task.habit_amount ?? 0) > 0 && task.habit_mode !== 'avoid'
-  if (due?.tz && due.time && !amount) {
-    for (const offset of [0, 1, -1, 2, -2]) {
-      const date = addDaysISO(day, offset)
-      const local = localDue({ ...due, date })
-      const viewed = local.time && minutesOf(local.time) < dayStart ? addDaysISO(local.date, -1) : local.date
-      if (viewed === day) return occurrenceId(task.id, date)
-    }
+  if (!due?.tz || !due.time || amount) return [occurrenceId(task.id, day)]
+  // Two series dates can share a logical day at rollback. Only a recorded
+  // outcome settles it; the first matching date may not even be scheduled.
+  const ids: string[] = []
+  for (const offset of [0, 1, -1, 2, -2]) {
+    const date = addDaysISO(day, offset)
+    const local = localDue({ ...due, date })
+    const viewed = local.time && minutesOf(local.time) < dayStart ? addDaysISO(local.date, -1) : local.date
+    if (viewed === day) ids.push(occurrenceId(task.id, date))
   }
-  return occurrenceId(task.id, day)
+  return ids
 }
 
 /** How many more reminder times a habit takes beside Remind me (#2459). */

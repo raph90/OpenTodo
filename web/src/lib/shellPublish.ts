@@ -10,7 +10,7 @@ import { groupBy } from './collections'
 import { calendarTasks } from './calendar'
 import { habitsEnabled, isOpenHabit, restingHabitIds } from './habits'
 import { addDaysISO, currentDateTime, currentDayStart, localDueOf, logicalDay, logicalToday, onViewerZoneChange, viewedTask, viewerZone } from './dates'
-import { reminderOccurrence } from './habitReminders'
+import { reminderOccurrences } from './habitReminders'
 import { reminderBody } from './reminderBody'
 import { groupToday, groupUpcoming, todayList, upcomingList, withPicked, withoutArchived } from './dayLists'
 import { monthGrid } from './month'
@@ -87,7 +87,7 @@ export function shellReminders(reminders: readonly Reminder[], tasks: readonly T
     let fireAt: number | null = !instanceTime && stored.fire_at < now ? nextFireAt(stored, task, now) : stored.fire_at
     // A check-in can sync before the series advances. Keep the next open firing in the schedule.
     while (task.habit && fireAt != null && fireAt <= now + WEEK_MS &&
-      settledHabitDay(byId.get(reminderOccurrence(task, logicalDay(fireAt), currentDayStart(), localDueOf)))) {
+      reminderOccurrences(task, logicalDay(fireAt), currentDayStart(), localDueOf).some((id) => settledHabitDay(byId.get(id)))) {
       fireAt = instanceTime ? nextRepeatFireAt(stored, task, Math.max(fireAt, now - 1)) : nextFireAt(stored, task, fireAt)
     }
     if (fireAt == null || fireAt < now || fireAt > now + WEEK_MS) continue

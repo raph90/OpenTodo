@@ -12,7 +12,7 @@ import { setUserPref, type DateTimePrefs } from './userPrefs'
 import { setReminderSound } from './reminderSoundPref'
 import { applyReminderAction, handleShellUrl } from './shellActions'
 import { occurrenceId } from './ids'
-import { reminderOccurrence } from './habitReminders'
+import { reminderOccurrences } from './habitReminders'
 import source from '../push-sw.js?raw'
 import { MAINTAINED } from '../locales'
 
@@ -34,7 +34,7 @@ function loadWorker(opts: { windows?: { focused: boolean }[]; maxActions?: numbe
     postMessage: (m: unknown) => scope.messages.push(m), focus: async () => undefined,
   }))
   const self = {
-    __opentodoReminderOccurrence: reminderOccurrence,
+    __opentodoReminderOccurrences: reminderOccurrences,
     crypto: globalThis.crypto,
     location: { origin: 'https://todo.example.com' },
     Notification: opts.maxActions === undefined ? undefined : { maxActions: opts.maxActions },

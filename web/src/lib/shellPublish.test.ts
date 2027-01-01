@@ -8,6 +8,8 @@ import { progressMap } from './subtasks'
 import type { HabitInstance, Reminder, Task, Workspace, Label, Project, View } from './types'
 import { instanceId } from './habitInstances'
 import { occurrenceId } from './ids'
+import { refreshViewerZone, setDayStart } from './dates'
+import { platform } from './platform'
 import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import type { WorkspaceState } from './workspaces'
 
@@ -29,6 +31,25 @@ describe('reminders handed to the shell', () => {
     for (const now of [NOW - 4 * HOUR, NOW, NOW + 4 * HOUR]) {
       expect(shellReminders(times, [habit, done], now, { titles: false, encrypted: false }).map((r) => r.fireAt))
         .toEqual([NOW + 22 * HOUR, NOW + 27 * HOUR])
+    }
+  })
+
+  it('checks both possible series dates when clocks go back before the day starts', () => {
+    const zone = vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    setDayStart(120)
+    try {
+      const habit = task('h', { habit: true, recurrence: 'every sunday', due: { date: '2026-11-08', time: '06:30', tz: 'UTC' } })
+      const done = task(occurrenceId('h', '2026-11-01'), { series_id: 'h', completed_at: NOW })
+      const fire = new Date(2026, 10, 1, 1, 45).getTime()
+      const schedule = () => shellReminders([reminder('once', 'h', fire)], [habit, done], fire - HOUR, { titles: false, encrypted: false })
+      expect(schedule()).toHaveLength(0)
+      done.completed_at = null
+      expect(schedule()).toHaveLength(1)
+    } finally {
+      zone.mockRestore()
+      refreshViewerZone()
+      setDayStart(0)
     }
   })
 

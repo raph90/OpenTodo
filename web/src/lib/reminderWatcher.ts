@@ -7,7 +7,7 @@ import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
 import { currentDayStart, localDueOf, logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
-import { reminderOccurrence } from './habitReminders'
+import { reminderOccurrences } from './habitReminders'
 import { instanceQuiet, recordsBySeries } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
@@ -122,8 +122,10 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const due = dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
   const days = due.filter(({ task }) => task.habit)
   if (!days.length) return due
-  const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => reminderOccurrence(task, logicalDay(reminder.fire_at!), currentDayStart(), localDueOf)))
-  const quiet = new Set(days.filter((_, i) => settledHabitDay(records[i])))
+  const keys = days.map(({ task, reminder }) => reminderOccurrences(task, logicalDay(reminder.fire_at!), currentDayStart(), localDueOf))
+  const records = await db.tasks.bulkGet([...new Set(keys.flat())])
+  const settled = new Set(records.flatMap((r) => r && settledHabitDay(r) ? [r.id] : []))
+  const quiet = new Set(days.filter((_, i) => keys[i].some((id) => settled.has(id))))
   return due.filter((item) => !quiet.has(item))
 }
 
