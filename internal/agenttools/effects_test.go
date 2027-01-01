@@ -2,6 +2,8 @@ package agenttools
 
 import (
 	"context"
+	"maps"
+	"strings"
 	"testing"
 
 	"github.com/OpenTodoApp/opentodo/internal/ids"
@@ -164,5 +166,59 @@ func TestEffectsKeptAway(t *testing.T) {
 	f.mustCall(agent("u1"), "remove_effects", map[string]any{"ids": []string{"orphan"}})
 	if !f.effect("u1", "orphan").Deleted() || f.effect("u1", "hid").Deleted() {
 		t.Fatal("orphan not removed, or the hidden one was")
+	}
+}
+
+// PR 209 review: a kept-away project in the Trash keeps its effects, and its
+// tasks' effects, away from assistants.
+func TestEffectsKeptAwayTrashedProject(t *testing.T) {
+	f := effectFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.put("u1", "project", "old", map[string]any{"name": "Old", "created_at": 1})
+	f.task("u1", "oldtask", "Old errand", map[string]any{"project_id": "old"})
+	f.put("u1", "effect", "ofproj", map[string]any{"source_kind": "project", "source_id": "old", "target_kind": "stat", "target_id": "nutrition", "trigger": "done", "amount": 2, "created_at": 1})
+	f.put("u1", "effect", "oftask", map[string]any{"source_kind": "task", "source_id": "oldtask", "target_kind": "stat", "target_id": "nutrition", "amount": 2, "created_at": 1})
+	if err := f.reg.exclusions.Set(t.Context(), "u1", "old", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.put("u1", "project", "old", map[string]any{"deleted_at": 5})
+	for _, e := range f.mustCall(agent("u1"), "list_effects", nil)["effects"].([]map[string]any) {
+		if id := e["id"]; id == "ofproj" || id == "oftask" {
+			t.Fatalf("listed kept-away %v", id)
+		}
+	}
+	for _, id := range []string{"ofproj", "oftask"} {
+		if _, err := f.call(agent("u1"), "remove_effects", map[string]any{"ids": []string{id}}); toolCode(err) != "not_found" {
+			t.Fatalf("removed kept-away %s: %v", id, err)
+		}
+	}
+}
+
+// PR 209 review: an effect added from a project's task cannot be undone once
+// that project is kept away, neither previewed nor confirmed.
+func TestUndoEffectOfKeptAwayProject(t *testing.T) {
+	f := effectFixture(t)
+	f.reg.exclusions = NewExclusions(f.sync.DB())
+	f.put("u1", "project", "work", map[string]any{"name": "Work", "created_at": 1})
+	f.task("u1", "report", "Write the report", map[string]any{"project_id": "work"})
+	for _, src := range []map[string]any{{"source_kind": "task", "source_id": "report"}, {"source_kind": "project", "source_id": "work", "trigger": "done"}} {
+		args := map[string]any{"target_kind": "stat", "target_id": "nutrition", "amount": 3}
+		maps.Copy(args, src)
+		out := f.mustCall(agent("u1"), "add_effect", args)
+		if err := f.reg.exclusions.Set(t.Context(), "u1", "work", true, nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, confirm := range []bool{false, true} {
+			if _, err := f.call(agent("u1"), "undo_write", map[string]any{"write_id": out["write_id"], "confirm": confirm}); err == nil || !strings.Contains(err.Error(), "kept away") {
+				t.Fatalf("%v: undo (confirm %v): %v", src, confirm, err)
+			}
+		}
+		id := out["results"].([]map[string]any)[0]["id"].(string)
+		if f.effect("u1", id).Deleted() {
+			t.Fatalf("%v: the effect was trashed", src)
+		}
+		if err := f.reg.exclusions.Set(t.Context(), "u1", "work", false, nil); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

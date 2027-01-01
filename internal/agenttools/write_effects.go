@@ -114,11 +114,22 @@ func (r *Registry) listEffects(ctx context.Context, userID string, a args) (map[
 	return map[string]any{"effects": out, "server_time": r.serverTime()}, nil
 }
 
-// keptSources reads, only when a project is kept away, every task of such a
-// project, the Trash included: an effect keeps pointing at a trashed task.
+// keptSources reads, only when the user keeps projects away, those projects
+// and every task in them, the Trash included: an effect keeps pointing at a
+// trashed task or project, and a trashed project stays kept away.
 func (r *Registry) keptSources(ctx context.Context, userID string, d *statData) error {
-	if len(d.md.snap.keptAway) == 0 {
+	if r.exclusions == nil {
 		return nil
+	}
+	if own, err := r.exclusions.own(ctx); err != nil || len(own) == 0 {
+		return err
+	}
+	projects, err := r.list(ctx, userID, "project", true)
+	if err != nil {
+		return err
+	}
+	if d.keptProjects, err = r.keptAway(ctx, projects); err != nil || len(d.keptProjects) == 0 {
+		return err
 	}
 	all, err := r.list(ctx, userID, "task", true)
 	if err != nil {
@@ -126,7 +137,7 @@ func (r *Registry) keptSources(ctx context.Context, userID string, d *statData) 
 	}
 	d.keptTasks = map[string]bool{}
 	for _, t := range all {
-		if d.md.snap.keptAway[t.String("project_id")] {
+		if d.keptProjects[t.String("project_id")] {
 			d.keptTasks[t.String("id")] = true
 		}
 	}
@@ -137,12 +148,11 @@ func (r *Registry) keptSources(ctx context.Context, userID string, d *statData) 
 // assistants, or is that project. It is neither listed nor changed; one whose
 // source is gone stays listed, so it can be removed.
 func (d *statData) keptAway(e opsync.Entity) bool {
-	snap := d.md.snap
 	switch id := e.String("source_id"); e.String("source_kind") {
 	case "activity", "habit", "task":
 		return d.keptTasks[id]
 	case "project":
-		return snap.keptAway[id]
+		return d.keptProjects[id]
 	}
 	return false
 }
