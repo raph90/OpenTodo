@@ -93,7 +93,12 @@ export function GoalPlanPanel({ goalId: fixed, days: given }: { goalId?: string;
   // Each project's tasks once per data change, so a keystroke reads only that project's (PR 206 review).
   const byProject = useMemo(() => {
     const out = new Map<string, Task[]>()
-    if (tree) for (const x of tasks) if (x.project_id) out.set(x.project_id, [...(out.get(x.project_id) ?? []), x])
+    if (tree) for (const x of tasks) {
+      if (!x.project_id) continue
+      const bucket = out.get(x.project_id)
+      if (bucket) bucket.push(x)
+      else out.set(x.project_id, [x])
+    }
     return out
   }, [tasks, tree])
   const rowsOf = useMemo(() => {
