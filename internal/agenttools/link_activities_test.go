@@ -209,3 +209,29 @@ func TestLinkActivitiesReviewIsPaged(t *testing.T) {
 		t.Fatalf("next page = %v", data)
 	}
 }
+
+// PR 217 review: a moved candidate is named by the id it keeps, which
+// list_activity_logs gives as log_id; its current row id is taken too.
+func TestLinkActivitiesMovedCandidate(t *testing.T) {
+	f := linkFixture(t)
+	f.put("u1", "habit_tally", "mv2", map[string]any{"series_id": "sugar", "date": "2026-10-11", "device": "moved:2026-10-09:phone:log:orig", "log_origin": "orig", "count": 1, "created_at": 1})
+	var logID string
+	for _, row := range f.mustCall(agent("u1"), "list_activity_logs", map[string]any{"id": "sugar", "from": "2026-10-01", "to": "2026-10-12"})["logs"].([]map[string]any) {
+		if row["id"] == "mv2" {
+			logID, _ = row["log_id"].(string)
+		}
+	}
+	if logID != "orig" {
+		t.Fatalf("log_id = %q", logID)
+	}
+	id := ids.NameID("activity-activity", "pie:sugar")
+	for _, choice := range []string{"orig", "mv2"} {
+		f.mustCall(agent("u1"), "link_activities", map[string]any{"source_id": "pie", "target_id": "sugar", "amount": 1,
+			"past": []map[string]any{{"log_id": "p2", "choice": choice}}})
+		var cfg map[string]map[string]any
+		_ = json.Unmarshal([]byte(f.effect("u1", id).String("activity_link")), &cfg)
+		if cfg["matches"]["p2"] != "orig" {
+			t.Fatalf("%s: matches = %v", choice, cfg["matches"])
+		}
+	}
+}

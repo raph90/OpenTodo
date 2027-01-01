@@ -105,6 +105,10 @@ func (r *Registry) listActivityLogs(ctx context.Context, userID string, a args) 
 	for _, x := range logs {
 		row := map[string]any{"id": x.String("id"), "date": x.String("date"), "amount": x.Number("count"),
 			"untrusted_text": map[string]any{"note": habitText(x, "note")}}
+		// The id a log keeps through moves, which link_activities' choices name it by (PR 217 review).
+		if x.String("linked_source") == "" {
+			row["log_id"] = habits.LinkLogID(x)
+		}
 		// An encrypted note travels sealed, for `ot mcp --decrypt` to open: no
 		// REST collection serves a log's row (mcp-tracking-writes, PR 209 review).
 		if n := x.String("note"); e2ee.IsCiphertext(n) {

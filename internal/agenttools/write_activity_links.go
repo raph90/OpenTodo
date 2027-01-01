@@ -189,6 +189,10 @@ func decideLinkRows(rows []habits.LinkRow, past map[string]string, rest string) 
 		targetIDs := make([]string, len(row.Targets))
 		for i, t := range row.Targets {
 			targetIDs[i] = habits.LinkLogID(t)
+			// A moved log's current row id names it too.
+			if choice == t.String("id") {
+				choice = targetIDs[i]
+			}
 		}
 		switch {
 		case choice == "add":
