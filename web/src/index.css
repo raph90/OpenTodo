@@ -2546,6 +2546,8 @@ html[dir='rtl'][data-phone-nav]::view-transition-old(root), html[dir='rtl'][data
   /* And Learn more inside a line of text (settings-features-section D2): 44 px of height would open the line
      under it; its 44 px target comes from padding cancelled by a negative margin (LearnMore.tsx). */
   .ot-learn-more { min-height: 0; min-width: 0; }
+  /* And a name in a goal's Breakdown (goal-breakdown-links): its 44 px target is padding cancelled by a negative margin, so the row keeps its height. */
+  [data-goal-breakdown-open] { min-height: 0; min-width: 0; }
   /* And time-grid blocks on the calendar (issue #2669): their height encodes duration and their width
      encodes overlap lanes; clamping them to 44 px makes a 15–45 minute block look nearly an hour tall. */
   [data-drop-day] > :is([data-block], [data-event], [data-projected], [data-block-check]) { min-height: 0; min-width: 0; }

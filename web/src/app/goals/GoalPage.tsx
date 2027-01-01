@@ -317,7 +317,7 @@ function BreakdownName({ name, open }: { name: string; open: (() => void) | null
   if (!open) return <span className="block truncate text-body text-default">{name}</span>
   return (
     <button type="button" onClick={open} data-goal-breakdown-open
-      className="block max-w-full truncate rounded-control text-start text-body text-default hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
+      className="block max-w-full truncate rounded-control text-start text-body text-default hover:underline pointer-coarse:-my-3 pointer-coarse:py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus">
       {name}
     </button>
   )
