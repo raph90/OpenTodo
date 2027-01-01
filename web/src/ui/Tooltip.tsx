@@ -67,13 +67,32 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
   }, [])
   // Leaving the control closes the tip a moment later, so the pointer can move onto it and rest
   // there to read it (WCAG 1.4.13); entering the tip keeps it, leaving the tip closes it.
+  // Leaving the control: the tip stays while the pointer rests over it, and closes a moment after
+  // the pointer is over neither (WCAG 1.4.13). The tip never takes the pointer, so a control under
+  // it (a field, a day of a grid) still gets its click; where the pointer is decides instead.
+  const over = useRef(false)
   const leave = useCallback(() => {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOpen(false), LEAVE_MS)
+    timer.current = setTimeout(() => { if (!over.current) setOpen(false) }, LEAVE_MS)
   }, [])
 
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => { if (disabled) hide() }, [disabled, hide])
+
+  useEffect(() => {
+    over.current = false
+    if (!open || controlled !== undefined) return
+    const onMove = (e: globalThis.PointerEvent) => {
+      if (e.pointerType === 'touch') return
+      const box = tip.current?.getBoundingClientRect()
+      const inside = !!box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+      const onAnchor = !!anchor.current && anchor.current.contains(e.target as Node)
+      if (over.current && !inside && !onAnchor) leave()
+      over.current = inside
+    }
+    document.addEventListener('pointermove', onMove, true)
+    return () => document.removeEventListener('pointermove', onMove, true)
+  }, [open, controlled, leave])
 
   // A tip opened by a tap (tooltip-tap) stays until the next press anywhere or a scroll: there is no pointer to leave it.
   const tapped = useRef(false)
@@ -137,8 +156,7 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
 
   const tipNode = open ? (
     <div ref={tip} id={id} role="tooltip" data-tooltip
-      onPointerEnter={() => clearTimeout(timer.current)} onPointerLeave={hide}
-      className="overlay-fade-in fixed z-tooltip max-w-64 [overflow-wrap:anywhere] rounded-chip border border-strong bg-pop px-2 py-1 text-meta text-default shadow-2"
+      className="overlay-fade-in pointer-events-none fixed z-tooltip max-w-64 [overflow-wrap:anywhere] rounded-chip border border-strong bg-pop px-2 py-1 text-meta text-default shadow-2"
       style={pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 }}>
       <span>{label}</span>
       {shortcut && <span data-kbd-hint><span className="mx-1 text-muted"> · </span><KeySequence keys={shortcut} /></span>}

@@ -50,16 +50,21 @@ describe('Tooltip', () => {
     await r.unmount()
   })
 
-  it('stays open while the pointer moves onto the tip and rests there, and closes when it leaves the tip (WCAG 1.4.13)', async () => {
+  it('stays open while the pointer rests over the tip, closes when it leaves, and never blocks what it covers (WCAG 1.4.13)', async () => {
     const r = await render(<Tooltip label="A long explanation"><button>?</button></Tooltip>)
     const button = r.container.querySelector('button')!
     await pointer(button, 'pointerenter')
     await advance(400)
+    // Click-through: a field under the tip still gets its click.
+    expect(tip()!.className).toContain('pointer-events-none')
+    vi.spyOn(tip()!, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 200, 60))
+    const move = async (x: number, y: number) => act(async () => { document.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y, pointerType: 'mouse' })) })
+    await move(150, 120)
     await pointer(button, 'pointerleave')
-    await pointer(tip()!, 'pointerenter')
     await advance(1000)
     expect(tip()).toBeTruthy()
-    await pointer(tip()!, 'pointerleave')
+    await move(500, 500)
+    await advance(150)
     expect(tip()).toBeNull()
     await r.unmount()
   })
