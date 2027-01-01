@@ -31,7 +31,7 @@ Effort scores stay between 0 and 100. Each change fades in two halves: one loses
 
 ## Measured stats
 
-Pick a measure, habit number or activity. Enter values for zero and 100, higher first if lower is better. Copying a goal's range doesn't link future edits. Scores can exceed 100 and stay blank without a reading.
+Pick a measure, habit number or activity. Enter values for zero and 100, higher first if lower is better. Scores can exceed 100 and stay blank without a reading.
 
 An **Estimate** starts at your latest test. After seven days without a test or holding action, it fades towards the floor. Add Gym under **Held by**: a workout recovers a fifth of the gap and restarts the seven days.
 
@@ -39,7 +39,7 @@ An **Estimate** starts at your latest test. After seven days without a test or h
 
 For activities, choose how many days to average. Weekly rates multiply the daily average by seven. **Confirm days with** counts only full habit check-ins, including zeroes. Otherwise finished days count, plus today once logged.
 
-**Breakdown** shows the amounts behind a rate even when the score hasn't changed. Two occasions on one confirmed day give a rate of 14 per week, not 14 actual occasions. Logs marked **Not counted** are excluded.
+**Breakdown** shows the amounts behind a rate even when the score hasn't changed. Two occasions on one confirmed day read as 14 a week. Logs marked **Not counted** are excluded.
 
 ## Composite stats and what changed
 
