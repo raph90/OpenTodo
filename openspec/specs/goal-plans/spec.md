@@ -80,7 +80,7 @@ A planned item SHALL be kept when it is done (not skipped) on or before its day;
 
 #### Scenario: Skipped is missed
 - **WHEN** a planned check-in is skipped outside an away period
-- **THEN** it is missed and the week's score falls
+- **THEN** it is missed: it stays in the week's count and is never kept
 
 #### Scenario: Today does not count against
 - **WHEN** an item planned for today is not done yet
@@ -155,7 +155,7 @@ A month SHALL read week by week: each of its weeks with items, cut at the month'
 
 #### Scenario: This week by goal
 - **WHEN** Get fit has Gym planned on Monday, kept, and Run on Friday, still to come, and the user opens Plan in Week by goal
-- **THEN** Get fit's heading reads 1 of 1 kept, and its rows are Gym, Monday, ticked, then Run, Friday
+- **THEN** Get fit's heading reads 1 of 2 kept · 1 to go, and its rows are Gym, Monday, ticked, then Run, Friday
 
 #### Scenario: One run for two goals by day
 - **WHEN** Run on Tuesday is on Get fit's and Sleep well's plans and the user views the week by day

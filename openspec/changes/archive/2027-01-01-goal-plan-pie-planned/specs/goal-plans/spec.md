@@ -9,7 +9,7 @@ A planned item SHALL be kept when it is done (not skipped) on or before its day;
 
 #### Scenario: Skipped is missed
 - **WHEN** a planned check-in is skipped outside an away period
-- **THEN** it is missed and the week's score falls
+- **THEN** it is missed: it stays in the week's count and is never kept
 
 #### Scenario: Today does not count against
 - **WHEN** an item planned for today is not done yet
