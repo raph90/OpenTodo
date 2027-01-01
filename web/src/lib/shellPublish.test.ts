@@ -7,6 +7,9 @@ import { inboxUrgency, shellCalendar, shellCompleted, shellInbox, shellProjects,
 import { progressMap } from './subtasks'
 import type { HabitInstance, Reminder, Task, Workspace, Label, Project, View } from './types'
 import { instanceId } from './habitInstances'
+import { occurrenceId } from './ids'
+import { refreshViewerZone, setDayStart } from './dates'
+import { platform } from './platform'
 import { habitExtraReminderId, habitReminderId } from './habitReminders'
 import type { WorkspaceState } from './workspaces'
 
@@ -19,6 +22,53 @@ const reminder = (id: string, taskId: string, fireAt: number | null, extra: Part
 
 describe('reminders handed to the shell', () => {
   const tasks = [task('a'), task('b', { completed_at: NOW - HOUR }), task('c')]
+
+  it('keeps both next-day times when a completed day syncs before the series advances', () => {
+    const habit = task('h', { habit: true, recurrence: 'every day', habit_times: ['10:00', '15:00'], due: { date: '2026-10-22', time: '10:00' } })
+    const done = task(occurrenceId('h', '2026-10-22'), { series_id: 'h', completed_at: NOW - 5 * HOUR })
+    const times = [reminder(habitReminderId('h'), 'h', NOW - 2 * HOUR, { kind: 'relative', offset_minutes: 0 }),
+      reminder(habitExtraReminderId('h', 1), 'h', NOW + 3 * HOUR, { kind: 'relative', offset_minutes: 300 })]
+    for (const now of [NOW - 4 * HOUR, NOW, NOW + 4 * HOUR]) {
+      expect(shellReminders(times, [habit, done], now, { titles: false, encrypted: false }).map((r) => r.fireAt))
+        .toEqual([NOW + 22 * HOUR, NOW + 27 * HOUR])
+    }
+  })
+
+  it('checks both possible series dates when clocks go back before the day starts', () => {
+    const zone = vi.spyOn(platform.timeZone, 'current').mockReturnValue('America/New_York')
+    refreshViewerZone()
+    setDayStart(120)
+    try {
+      const habit = task('h', { habit: true, recurrence: 'every sunday', due: { date: '2026-11-08', time: '06:30', tz: 'UTC' } })
+      const done = task(occurrenceId('h', '2026-11-01'), { series_id: 'h', completed_at: NOW })
+      const fire = new Date(2026, 10, 1, 1, 45).getTime()
+      const schedule = () => shellReminders([reminder('once', 'h', fire)], [habit, done], fire - HOUR, { titles: false, encrypted: false })
+      expect(schedule()).toHaveLength(0)
+      done.completed_at = null
+      expect(schedule()).toHaveLength(1)
+    } finally {
+      zone.mockRestore()
+      refreshViewerZone()
+      setDayStart(0)
+    }
+  })
+
+  it('silences the local evening of a zoned occurrence, not the following evening', () => {
+    const habit = task('h', { habit: true, recurrence: 'every day', due: { date: '2026-10-24', time: '01:00', tz: 'Asia/Tokyo' } })
+    const done = task(occurrenceId('h', '2026-10-23'), { series_id: 'h', completed_at: NOW })
+    const times = [reminder('first', 'h', NOW + 6 * HOUR), reminder('next', 'h', NOW + 30 * HOUR)]
+    expect(shellReminders(times, [habit, done], NOW, { titles: false, encrypted: false }).map((r) => r.id)).toEqual(['next'])
+  })
+
+  it('keeps the next repeat when a check-in syncs before the series advances', () => {
+    const habit = task('h', { habit: true, recurrence: 'every day', due: { date: '2026-10-21', time: '13:00' } })
+    const today = task(occurrenceId('h', '2026-10-22'), { series_id: 'h', completed_at: NOW })
+    const daily = reminder('daily', 'h', NOW - 23 * HOUR, { kind: 'relative', offset_minutes: 0 })
+    const schedule = () => shellReminders([daily], [habit, today], NOW, { titles: false, encrypted: false })
+    expect(schedule().map((r) => r.fireAt)).toEqual([NOW + 25 * HOUR])
+    today.deleted_at = NOW
+    expect(schedule().map((r) => r.fireAt)).toEqual([NOW + HOUR])
+  })
 
   it('the next 7 days, live and not dismissed, earliest first, with titles when allowed', () => {
     const list = shellReminders([

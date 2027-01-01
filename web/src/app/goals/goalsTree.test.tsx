@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, getMeta } from '../../lib/db'
 import { createGoal, logGoalMetric, updateGoal } from '../../lib/goalActions'
 import { resetDeviceId } from '../../lib/ops'
-import { click, key, render, waitFor } from '../../ui/test-utils'
+import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { COLLAPSED_GOALS_KEY } from '../../lib/goalTree'
 import type { Goal, GoalLink } from '../../lib/types'
 import { GoalTreeList } from './GoalsSidebar'
@@ -22,6 +22,34 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('goals tree on the Goals screen', () => {
+  it('creates a contributing child from a goal row and cancels without writing', async () => {
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const { default: GoalsScreen } = await import('./GoalsScreen')
+    await setGoalsOn(true)
+    const parent = await createGoal({ title: 'Fitness', start_date: null, target_date: null })
+    const r = await render(<GoalsScreen entryTab="goals" />)
+    const add = () => r.container.querySelector<HTMLButtonElement>('[aria-label="Add subgoal to Fitness"]')!
+    await waitFor(() => !!r.container.querySelector('[data-goal-row]'), 'goal')
+    expect(add()).toBeTruthy()
+    add().focus()
+    await click(add())
+    const form = () => document.querySelector<HTMLFormElement>('[data-goal-form]')
+    await waitFor(() => !!form(), 'new goal')
+    expect(form()!.querySelector<HTMLInputElement>('[aria-label="Counts towards Fitness"]')?.checked).toBe(true)
+    await click([...form()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+    await waitFor(() => !form())
+    expect(await db.goals.count()).toBe(1)
+    expect(await db.goalLinks.count()).toBe(0)
+    await click(add())
+    await waitFor(() => !!form())
+    await type(form()!.querySelector<HTMLInputElement>('[data-goal-title]')!, 'Run')
+    await click(form()!.querySelector('[data-goal-save]')!)
+    await waitFor(() => !!r.container.querySelector(`[data-subgoals="${parent}"] [data-goal-row]`), 'nested goal')
+    const child = await db.goals.filter((g) => g.title === 'Run').first()
+    expect(await db.goalLinks.toArray()).toMatchObject([{ goal_id: parent, target_id: child!.id, target_kind: 'goal', weight: 1, contributes: true }])
+    await r.unmount()
+  })
+
   it('loads repeated paths in batches instead of expanding every path at once', async () => {
     const goals = Array.from({ length: 18 }, (_, i) => ({ id: String(i), position: i } as Goal))
     const links = goals.slice(2).flatMap((g, i) => [0, 1].map((offset) => ({
@@ -49,7 +77,7 @@ describe('goals tree on the Goals screen', () => {
     await db.goalLinks.put({ id: 'race-run', goal_id: race, target_kind: 'goal', target_id: run, weight: 1, position: 1, created_at: 4, deleted_at: null, _clock: {} })
     const r = await render(<><GoalsScreen entryTab="goals" /><GoalTrackerStrip today="2026-01-15" scope="today" /></>)
     const rows = () => [...r.container.querySelectorAll<HTMLElement>('[data-goal-row]')].map((el) => el.dataset.goalRow)
-    const button = (id: string) => r.container.querySelector<HTMLButtonElement>(`[data-goal-row="${id}"] > div > button:last-child`)!
+    const button = (id: string) => r.container.querySelector<HTMLButtonElement>(`[data-goal-row="${id}"] > div > [data-goal-open]`)!
     await waitFor(() => rows().length === 4 && !!r.container.querySelector('[data-goal-tracker]'), 'both paths')
     expect(rows()).toEqual([fitness, run, race, run])
     expect(r.container.querySelectorAll(`[data-goal-tracker="${run}"]`)).toHaveLength(1)
@@ -60,7 +88,7 @@ describe('goals tree on the Goals screen', () => {
     expect(document.activeElement).toBe(button(race))
     await key(button(fitness), 'ArrowRight')
     await waitFor(() => rows().length === 4, 'both paths restored')
-    for (const el of r.container.querySelectorAll(`[data-goal-row="${run}"] button`)) {
+    for (const el of r.container.querySelectorAll(`[data-goal-row="${run}"] [data-goal-open]`)) {
       await click(el)
       expect(location.pathname).toBe(`/goals/${run}`)
     }
@@ -111,7 +139,7 @@ describe('goals tree on the Goals screen', () => {
     expect(slot(a)).toBeNull()
     // The rows step their figures aside by the list's width, not the window's (goals-rows).
     expect(document.querySelector('[data-goals-list]')!.className).toContain('@container/goals')
-    const line = document.querySelector(`[data-goal-row="${c}"] > div > button:last-child`)!
+    const line = document.querySelector(`[data-goal-row="${c}"] > div > [data-goal-open]`)!
     expect(line.querySelector('.\\@min-\\[36rem\\]\\/goals\\:inline')!.textContent).toMatch(/^ · /)
     const narrow = [...line.querySelectorAll('.hidden')].map((el) => el.className.match(/@min-\[(\d+)rem\]\/goals/)?.[1])
     expect(narrow).toEqual(['36', '30'])

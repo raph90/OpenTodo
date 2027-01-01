@@ -5,9 +5,9 @@
 // for the same firing time is skipped (the shared "shown" set below).
 import Dexie, { type ObservabilitySet } from 'dexie'
 import { quietOn } from './away'
-import { logicalDay } from './dates'
+import { currentDayStart, localDueOf, logicalDay } from './dates'
 import { db, getMeta, setMeta } from './db'
-import { occurrenceId } from './ids'
+import { reminderOccurrences } from './habitReminders'
 import { instanceQuiet, recordsBySeries } from './habitInstances'
 import { isDue } from './reminderTime'
 import { withRepeat } from './repeatReminder'
@@ -97,9 +97,9 @@ export function dueReminders(
   return out.sort((a, b) => (a.reminder.fire_at as number) - (b.reminder.fire_at as number))
 }
 
-/** A skipped day also silences one-offs that did not move with the series. */
-export function skippedHabitDay(day: Task | undefined): boolean {
-  return !!day?.skipped && !!day.completed_at && !day.deleted_at
+/** Done, failed and skipped days all close the occurrence, unlike a partial check-in. */
+export function settledHabitDay(day: Task | undefined): boolean {
+  return day?.completed_at != null && !day.deleted_at
 }
 
 /** One pass over the local store. */
@@ -122,8 +122,10 @@ export async function checkReminders(now = Date.now()): Promise<DueReminder[]> {
   const due = dueReminders(reminders, tasks, now, await getMeta<ShownSet>(SHOWN_KEY, {}), projects, prefs?.away ?? '', instances)
   const days = due.filter(({ task }) => task.habit)
   if (!days.length) return due
-  const records = await db.tasks.bulkGet(days.map(({ task, reminder }) => occurrenceId(task.id, logicalDay(reminder.fire_at!))))
-  const quiet = new Set(days.filter((_, i) => skippedHabitDay(records[i])))
+  const keys = days.map(({ task, reminder }) => reminderOccurrences(task, logicalDay(reminder.fire_at!), currentDayStart(), localDueOf))
+  const records = await db.tasks.bulkGet([...new Set(keys.flat())])
+  const settled = new Set(records.flatMap((r) => r && settledHabitDay(r) ? [r.id] : []))
+  const quiet = new Set(days.filter((_, i) => keys[i].some((id) => settled.has(id))))
   return due.filter((item) => !quiet.has(item))
 }
 

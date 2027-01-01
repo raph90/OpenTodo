@@ -40,6 +40,7 @@ beforeEach(() => {
   })
 })
 afterEach(() => {
+  vi.useRealTimers()
   setDateLocale(undefined)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -50,6 +51,8 @@ const buttonNamed = (root: ParentNode, name: string) => [...root.querySelectorAl
 
 describe('DigestCard', () => {
   it('turn on: picks Friday 07:00, captures zone and language, and reads the state with the next send', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 9, 20, 12))
     server({})
     const r = await render(<DigestCard />)
     await waitFor(() => summary(r.container).includes('Off'))

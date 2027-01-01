@@ -155,6 +155,38 @@ describe('the days', () => {
     await waitFor(() => !!day('2026-10-24')?.querySelector('[data-agenda-event="sync"]'))
     expect(day('2026-10-24')!.querySelector('[data-task-id]')).toBeNull()
     expect(day('2026-10-24')!.querySelector('[data-group-count]')).toBeNull()
+    expect(day(TOMORROW)!.querySelector('[data-upcoming-events]')).toBeNull()
+    const fold = day('2026-10-24')!.querySelector<HTMLButtonElement>('[data-upcoming-events] [data-group-toggle]')!
+    expect(fold?.textContent).toBe('Calendar')
+    await click(fold)
+    expect(fold.getAttribute('aria-expanded')).toBe('false')
+    expect(day('2026-10-24')!.querySelector('[data-agenda-event]')).toBeNull()
+    await click(fold)
+    expect(day('2026-10-24')!.querySelector('[data-agenda-event="sync"]')).not.toBeNull()
+    await r.unmount()
+  })
+
+  it('remembers each Calendar fold independently without folding tasks or changing counts', async () => {
+    await seed([conference])
+    await setUpcomingEventsShown(true)
+    await createTask({ title: 'Report', due: { date: TOMORROW } })
+    const next = '2026-10-24'
+    await createTask({ title: 'Read', due: { date: next } })
+    const r = await openUpcoming()
+    await waitFor(() => !!day(next)?.querySelector('[data-agenda-event="conf"]'))
+    const fold = () => day(TOMORROW)!.querySelector<HTMLButtonElement>('[data-upcoming-events] [data-group-toggle]')!
+    const before = await db.outbox.count()
+    await click(fold())
+    expect(day(TOMORROW)!.querySelector('[data-agenda-event]')).toBeNull()
+    expect(day(TOMORROW)!.querySelector('[data-task-id]')?.textContent).toContain('Report')
+    expect(day(TOMORROW)!.querySelector('[data-group-count]')?.textContent).toContain('1')
+    expect(day(next)!.querySelector('[data-agenda-event="conf"]')).not.toBeNull()
+    const dateToggle = day(TOMORROW)!.querySelector<HTMLButtonElement>('[data-group-toggle]')!
+    await click(dateToggle)
+    await click(dateToggle)
+    expect(fold().getAttribute('aria-expanded')).toBe('false')
+    await click(fold())
+    expect(await db.outbox.count()).toBe(before)
     await r.unmount()
   })
 

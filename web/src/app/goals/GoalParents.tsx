@@ -12,13 +12,14 @@ interface ParentRow {
   blocked: boolean
 }
 
-export function useGoalParents(childId: string | undefined, goals: readonly Goal[], links: readonly GoalLink[]) {
+export function useGoalParents(childId: string | undefined, goals: readonly Goal[], links: readonly GoalLink[], initialParentId?: string) {
   const graph = useMemo(() => goalRelationships(goals, links), [goals, links])
   // Compare against what the dialog showed, not what came in through sync after it opened.
   const [opened] = useState(() => [...graph.edges, ...graph.blocked]
     .filter((edge) => edge.childId === childId)
     .map((edge) => ({ ...edge, weight: String(edge.weight), blocked: graph.blocked.includes(edge) })))
-  const [rows, setRows] = useState<ParentRow[]>(opened)
+  const [rows, setRows] = useState<ParentRow[]>(() => !childId && initialParentId
+    ? [{ parentId: initialParentId, weight: '1', contributes: true, blocked: false }] : opened)
   const edits: ParentEdit[] = []
   for (const original of opened) {
     const { parentId, legacy } = original

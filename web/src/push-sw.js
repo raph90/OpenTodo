@@ -364,7 +364,7 @@
         for (const x of fmt.formatToParts(ms)) v[x.type] = Number(x.value)
         return Date.UTC(v.year, v.month - 1, v.day, v.hour, v.minute) - Math.floor(ms / 60000) * 60000
       }
-      const at = wall - offset(wall - offset(wall))
+      const at = self.__opentodoResolveWallTime(wall, offset)
       const local = new Date(at)
       const pad = (n) => String(n).padStart(2, '0')
       if (Number.isNaN(local.getTime())) return due
@@ -616,6 +616,16 @@
       // Local state may be fresher than the server's (completed or dismissed offline).
       if (task && (task.completed_at || task.deleted_at)) return
       if (reminder && (reminder.deleted_at || (reminder.dismissed_at != null && reminder.dismissed_at >= data.fireAt))) return
+      if (task && task.habit && Number.isFinite(data.fireAt)) {
+        const start = /^(\d{2}):([0-5]\d)$/.exec(prefs && prefs.day_start)
+        const minutes = start ? Number(start[1]) * 60 + Number(start[2]) : 0
+        const dayStart = minutes <= 360 ? minutes : 0
+        const date = badgeDay(data.fireAt, dayStart)
+        for (const id of self.__opentodoReminderOccurrences(task, date, dayStart, localDue)) {
+          const day = await readTask(id)
+          if (day && day.completed_at != null && !day.deleted_at) return
+        }
+      }
       const text = due(task, data.title, prefs, data.due, data.fireAt)
       await self.registration.showNotification(text.title, {
         body: text.body,

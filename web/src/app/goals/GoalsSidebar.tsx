@@ -77,12 +77,12 @@ export function GoalTreeList({ goals, links, selected, renderGoal, sidebar = tru
       // Navigate within this occurrence, not the first matching goal in the document.
       const li = e.currentTarget.parentElement!
       const target = left ? li.parentElement?.closest('li[data-goal-row]') : li.querySelector('li[data-goal-row]')
-      target?.querySelector<HTMLButtonElement>(':scope > div > button:last-child')?.focus()
+      target?.querySelector<HTMLButtonElement>(':scope > div > button:not([data-fold-goal])')?.focus()
     }
     const key = `${path}/${encodeURIComponent(g.id)}`
     return (
       <li key={key} data-goal-row={g.id} data-goal-depth={depth || undefined}>
-        <div className="flex items-stretch rounded-control hover:bg-hover" onKeyDown={onKeyDown}>
+        <div className="group flex items-stretch rounded-control hover:bg-hover" onKeyDown={onKeyDown}>
           {has
             ? (
                 <button type="button" className="flex w-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-strong pointer-coarse:w-11"

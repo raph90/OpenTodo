@@ -10,7 +10,7 @@ import { groupBy } from './collections'
 import { calendarTasks } from './calendar'
 import { habitsEnabled, isOpenHabit, restingHabitIds } from './habits'
 import { addDaysISO, currentDateTime, currentDayStart, localDueOf, logicalDay, logicalToday, onViewerZoneChange, viewedTask, viewerZone } from './dates'
-import { occurrenceId } from './ids'
+import { reminderOccurrences } from './habitReminders'
 import { reminderBody } from './reminderBody'
 import { groupToday, groupUpcoming, todayList, upcomingList, withPicked, withoutArchived } from './dayLists'
 import { monthGrid } from './month'
@@ -31,8 +31,8 @@ import { othersTasksShown, upcomingStartsWithToday } from './userPrefs'
 import { reminderSoundOn } from './reminderSoundPref'
 import { dayPartsOn } from './dayParts'
 import { orderRank } from './viewOrder'
-import { heldAway, inQuietProject, skippedHabitDay, type ProjectLink } from './reminderWatcher'
-import { nextFireAt } from './repeatReminder'
+import { heldAway, inQuietProject, settledHabitDay, type ProjectLink } from './reminderWatcher'
+import { nextFireAt, nextRepeatFireAt } from './repeatReminder'
 import { instanceQuiet, recordsBySeries, timeReminderIndex } from './habitInstances'
 import { hasInstances, normaliseTimes } from './habitTimes'
 import { syncQuickAddReply } from './shellQuickAdd'
@@ -83,17 +83,18 @@ export function shellReminders(reminders: readonly Reminder[], tasks: readonly T
     const times = task.habit ? normaliseTimes(task.habit_times ?? []) : []
     // The habit advances these reminders together when the current day is done or skipped.
     const instanceTime = hasInstances(task, times) && timeReminderIndex(task.id, times, stored.id) >= 0
-    const next = !instanceTime && stored.fire_at != null && stored.fire_at < now ? nextFireAt(stored, task, now) : null
-    const r = next === null ? stored : { ...stored, fire_at: next }
-    if (r.deleted_at || r.fire_at == null || r.fire_at < now || r.fire_at > now + WEEK_MS) continue
+    if (stored.deleted_at || stored.fire_at == null) continue
+    let fireAt: number | null = !instanceTime && stored.fire_at < now ? nextFireAt(stored, task, now) : stored.fire_at
+    // A check-in can sync before the series advances. Keep the next open firing in the schedule.
+    while (task.habit && fireAt != null && fireAt <= now + WEEK_MS &&
+      reminderOccurrences(task, logicalDay(fireAt), currentDayStart(), localDueOf).some((id) => settledHabitDay(byId.get(id)))) {
+      fireAt = instanceTime ? nextRepeatFireAt(stored, task, Math.max(fireAt, now - 1)) : nextFireAt(stored, task, fireAt)
+    }
+    if (fireAt == null || fireAt < now || fireAt > now + WEEK_MS) continue
+    const r = { ...stored, fire_at: fireAt }
     if (r.dismissed_at != null && r.dismissed_at >= r.fire_at) continue
     if (heldAway(opts.away, r.fire_at)) continue
     if (inQuietProject(task.project_id, projectById)) continue
-    // A one-off or snoozed reminder can still point at the skipped day.
-    if (task.habit) {
-      const day = byId.get(occurrenceId(task.id, logicalDay(r.fire_at)))
-      if (skippedHabitDay(day)) continue
-    }
     if (instanceQuiet(task, r.id, r.fire_at, (id) => instanceById.get(id), recordsOf)) continue
     const item: ShellReminder = { id: r.id, taskId: r.task_id, fireAt: r.fire_at }
     if (opts.titles && !opts.encrypted) {

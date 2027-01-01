@@ -1614,6 +1614,9 @@
     "web/src/app/ProjectRowMenu.tsx",
     "web/src/app/SidebarProjects.tsx"
   ],
+  "Add subgoal to {name}": [
+    "web/src/app/goals/GoalsScreen.tsx"
+  ],
   "Add subtask": [
     "web/src/app/bulk/BulkActions.tsx",
     "web/src/app/task-detail/Subtasks.tsx"
@@ -3579,6 +3582,7 @@
     "web/src/app/PreferencesPanels.tsx",
     "web/src/app/assistant/ChangeSetReview.tsx",
     "web/src/app/calendar/NewEventDialog.tsx",
+    "web/src/app/calendar/TodayAgenda.tsx",
     "web/src/app/habits/HabitPage.tsx",
     "web/src/app/shortcuts/Spotlight.tsx",
     "web/src/app/sidebarDestinations.tsx",

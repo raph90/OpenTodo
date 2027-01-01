@@ -17,8 +17,9 @@ import { useOnline } from '../../lib/online'
 import { usePeopleEnabled } from '../../lib/peoplePrefs'
 import type { CalendarEvent, CalendarSubscription } from '../../lib/types'
 import { todayEventsShown } from '../../lib/userPrefs'
-import { hueFor } from '../../ui'
+import { hueFor, ListGroupHeader } from '../../ui'
 import { useEventDetails } from '../CalendarEvents'
+import { groupKey, setGroupCollapsed, useCollapsedGroups } from '../collapsedGroups'
 import { CalendarStatus } from './CalendarStatus'
 import { useNowMinutes } from './useNowMinutes'
 import { resettable } from '../../lib/moduleState'
@@ -147,17 +148,23 @@ function shape(free: boolean, past: boolean): string {
 }
 
 /** All-day chips, then timed rows in start order (today-agenda). Shared by Today and Upcoming. */
-export function AgendaEvents({ allDay, timed, subMap, zone, today }: {
+export function AgendaEvents({ allDay, timed, subMap, zone, today, upcomingDate }: {
   today?: string
+  upcomingDate?: string
   allDay: CalendarEvent[]
   timed: EventBlock[]
   subMap: Map<string, CalendarSubscription>
   zone?: string
 }) {
   const now = useNowMinutes()
+  const view = upcomingDate ? 'upcoming' : 'today'
+  const key = upcomingDate ? `calendar:${upcomingDate}` : 'calendar'
+  const collapsed = useCollapsedGroups().has(groupKey(view, key))
   return (
     <>
-      {allDay.length > 0 && (
+      <ListGroupHeader title={t('Calendar')} level={upcomingDate ? 3 : 2} collapsed={collapsed}
+        onToggle={() => setGroupCollapsed(view, key, !collapsed)} />
+      {!collapsed && allDay.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" data-agenda-all-day>
           {allDay.map((ev) => {
             const sub = subMap.get(ev.subscriptionId)
@@ -174,7 +181,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone, today }: {
           })}
         </ul>
       )}
-      {timed.length > 0 && (
+      {!collapsed && timed.length > 0 && (
         <ul className="space-y-1" data-agenda-timed>
           {timed.map((b) => <li key={b.id}><TimedEvent b={b} sub={subMap.get(b.event.subscriptionId)} zone={zone} past={b.end <= now} today={today} /></li>)}
         </ul>

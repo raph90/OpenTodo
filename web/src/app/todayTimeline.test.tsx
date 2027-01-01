@@ -48,6 +48,21 @@ async function habit(title: string, due: { date: string; time?: string }): Promi
 }
 
 describe('timed habits in Today', () => {
+  it('aligns the whole list when only the habit has a time and an estimate', async () => {
+    const health = await createProject({ name: 'Health' })
+    const walk = await habit('Walk', { date: '2026-11-11', time: '08:00' })
+    await updateTask(walk, { project_id: health, estimate_minutes: 15 })
+    const task = await createTask({ title: 'Book appointment', project_id: health, due: { date: '2026-11-11' } })
+    const r = await render(<TaskListView route={{ view: 'today' }} />)
+    const slots = (selector: string) => r.container.querySelector(`${selector} [data-row-props]`)?.getAttribute('data-slots-off')
+    await waitFor(() => !!r.container.querySelector(`[data-entry-key="habit:${walk}"] [data-when-time]`), 'habit time')
+    const off = slots(`[data-task-id="${task}"]`)
+    expect(off).toBe(slots(`[data-entry-key="habit:${walk}"]`))
+    expect(off?.split(' ')).not.toContain('date')
+    expect(off?.split(' ')).not.toContain('estimate')
+    await r.unmount()
+  })
+
   it('uses the chosen week start when a Sunday check-in meets a weekly target', async () => {
     const id = await habit('Walk', { date: '2026-11-11', time: '09:00' })
     await updateTask(id, { habit_target: 1, habit_period: 'week' })

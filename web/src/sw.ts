@@ -10,6 +10,8 @@ import { checkForUpdate, cachedFile, fetchLazy, pruneCaches, type CheckOutcome, 
 import { loadTrust, rememberedMode, trustReader, updateTrust, trustsOwnKey, type TrustRecord, type TrustState } from './lib/appTrust'
 import { taskPageId, withAppBanner } from './lib/appBanner'
 import { pagePolicy, sandboxed } from './lib/pagePolicy'
+import { reminderOccurrences } from './lib/habitReminders'
+import { resolveWallTime } from './lib/dateParts'
 import { entryFromForm, entrySize, putInboxEntry, SHARE_MAX_BYTES, shareRequestVerdict } from './lib/shareInbox'
 // Reminder push, notification actions and the shown set (OpenSpec `reminders`).
 import './push-sw.js'
@@ -18,6 +20,8 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url:
 /** The keys built into this worker (vite.config.ts): the official keys, or an own-key build's key. */
 declare const __APP_KEYS__: string[]
 
+// The push handlers also run as a standalone script in the catalog tools.
+Object.assign(self, { __opentodoReminderOccurrences: reminderOccurrences, __opentodoResolveWallTime: resolveWallTime })
 
 // The file list in Workbox's format, kept as data only: the Android app
 // versions already installed read it from sw.js for their offline copy

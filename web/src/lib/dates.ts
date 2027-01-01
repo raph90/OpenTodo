@@ -3,7 +3,7 @@ import type { Due } from './types'
 import type { DateTimePrefs } from './userPrefs'
 import { createSignal } from './store'
 import { onPageVisibility, platform } from './platform'
-import { addDaysISO, daysInMonth, pad, todayISO } from './dateParts'
+import { addDaysISO, daysInMonth, pad, resolveWallTime, todayISO } from './dateParts'
 
 export { addDaysISO, daysInMonth, todayISO } from './dateParts'
 
@@ -73,8 +73,6 @@ export function hhmmOfMinutes(minutes: number): string {
 // internal/zoned (Go) and are checked against the shared zoned.vectors.json: a wall
 // time inside a spring-forward gap resolves to the transition (the first valid
 // instant after it), one inside an autumn overlap to its first occurrence.
-
-const DAY_MS = 86_400_000
 
 const resolveZone = () => platform.timeZone.current()
 
@@ -156,23 +154,7 @@ export function zonedInstant(date: string, time: string, zone: string): number {
   const [y, mo, d] = date.split('-').map(Number)
   const [hh, mm] = time.split(':').map(Number)
   const wall = Date.UTC(y, mo - 1, d, hh, mm)
-  const before = offsetAt(wall - DAY_MS, zone)
-  const after = offsetAt(wall + DAY_MS, zone)
-  let best: number | null = null
-  for (const o of [before, after]) {
-    const c = wall - o
-    if (offsetAt(c, zone) === o && (best === null || c < best)) best = c
-  }
-  if (best !== null) return best
-  // Gap: the transition lies in (wall - after, wall - before]; find it to the second.
-  let lo = wall - after
-  let hi = wall - before
-  while (hi - lo > 1000) {
-    const mid = lo + Math.floor((hi - lo) / 2000) * 1000
-    if (offsetAt(mid, zone) === before) lo = mid
-    else hi = mid
-  }
-  return hi
+  return resolveWallTime(wall, (ms) => offsetAt(ms, zone))
 }
 
 /** The wall date and time of an instant in `zone` (the viewer's by default), as a floating due. */
