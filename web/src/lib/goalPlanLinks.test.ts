@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dates'
 import { goalPlan, planMonths, planPeriod, type PlanContext } from './goalPlan'
-import { goalFamily, linkedPlan, planWindow, type LinkInput } from './goalPlanLinks'
+import { goalFamily, linkedPlan, pieceOn, planWindow, type LinkInput } from './goalPlanLinks'
 import { occurrenceId } from './ids'
 import type { GoalLink, Project, Task } from './types'
 
@@ -180,5 +180,32 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     const l = linkedPlan(input({ links: [link('habit', 'gym')], tasks: [gym, moved], window: { from: '2027-01-04', to: '2027-01-06' } }), ctx)
     const view = planPeriod({ from: '2027-01-04', to: '2027-01-17' }, ['g'], [moved], ctx, { byGoal: new Map([['g', l]]), weekStartOf: monday })
     expect(view.days.flatMap((d) => d.items).filter((i) => i.task.id === moved.id).map((i) => i.day)).toEqual(['2027-01-12'])
+  })
+
+  it('plans a circle\'s day on the piece that owns it, and its check-in counts on the circle', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day until 2027-01-06', due: { date: '2027-01-04' } } as Partial<Task>)
+    const next = task('swim2', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-07' }, split_from: { series: 'swim', date: '2027-01-07' } } as Partial<Task>)
+    const planned = record('swim2', '2027-01-08', { plan_goal_id: 'g' })
+    const view = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim, next, planned], window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    expect(view.circles).toHaveLength(2)
+    expect([pieceOn(view.circles[1], '2027-01-05'), pieceOn(view.circles[1], '2027-01-09')]).toEqual(['swim', 'swim2'])
+    const plan = goalPlan('2027-01-10', [planned], ctx, monday, view)
+    expect(plan.weeks[0].days.find((d) => d.date === '2027-01-08')!.items[0].uncounted).toBe(true)
+  })
+
+  it('draws a lineage once when a goal and its sub-goal link different pieces', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day until 2027-01-06', due: { date: '2027-01-04' } } as Partial<Task>)
+    const next = task('swim2', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-07' }, split_from: { series: 'swim', date: '2027-01-07' } } as Partial<Task>)
+    const parents = new Map([['child', ['g']]])
+    const view = linkedPlan(input({ links: [link('habit', 'swim'), link('habit', 'swim2', 'child')], tasks: [swim, next], window: { from: '2027-01-04', to: '2027-01-10' } }), { ...ctx, parents })
+    expect(view.circles).toHaveLength(2)
+  })
+
+  it('counts a week\'s circles in a week the month cuts', () => {
+    const swim = task('swim', { habit: true, habit_target: 2, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const l = linkedPlan(input({ links: [link('habit', 'swim')], tasks: [swim], window: { from: '2027-01-04', to: '2027-01-10' } }), ctx)
+    const links = { byGoal: new Map([['g', l]]), weekStartOf: monday }
+    const view = planPeriod({ from: '2027-01-04', to: '2027-01-06' }, ['g'], [], ctx, links, { from: '2027-01-04', to: '2027-01-10' })
+    expect([view.goals[0].circles.length, view.goals[0].pending, view.pending, view.total]).toEqual([2, 2, 2, 2])
   })
 })

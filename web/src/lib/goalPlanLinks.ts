@@ -4,7 +4,7 @@
 // planned by hand (goalPlan.ts), and dragging writes what planning writes today.
 import { addDaysISO } from './dates'
 import { habitRule, habitTarget, isAvoidHabit, periodEnd, periodStart, scheduled, type TargetPeriod } from './habits'
-import { bounded, lineageOf, pieceEnd } from './lineage'
+import { bounded, lineageOf, pieceEnd, type Piece } from './lineage'
 import type { Rule } from './recurrence'
 import { occurrenceId } from './ids'
 import { planDay, planStatus, type PlanContext, type PlanItem, type PlanStatus } from './goalPlan'
@@ -35,6 +35,15 @@ export interface PlanCircle {
   status: PlanStatus
   /** Its place among its period's circles, from 0. */
   index: number
+  /** The pieces of the habit's lineage, each from its first day (the root's is null). */
+  lineage: readonly { id: string; start: string | null }[]
+}
+
+/** The piece of a circle's habit that owns a day: a split or resumed habit's later piece from its date. */
+export function pieceOn(c: PlanCircle, day: string): string {
+  let id = c.series.id
+  for (const p of c.lineage) if (!p.start || p.start <= day) id = p.id
+  return id
 }
 
 /** A task from a time sector, under its week or month (D5); `quarter` marks a quarter's. */
@@ -118,15 +127,21 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     }
   }
   const circles: PlanCircle[] = []
+  const roots = new Set<string>()
   for (const h of habits) {
-    // The habit's whole lineage: a resumed or "This and following" piece continues it (PR 202 review).
-    const spans = lineageSpans(h, tasks, w, ctx)
+    // The habit's whole lineage: a resumed or "This and following" piece continues it, drawn once
+    // however many of its pieces the goal and its sub-goals link (PR 202 review).
+    const pieces = lineageOf(h, tasks)
+    if (roots.has(pieces[0].task.id)) continue
+    roots.add(pieces[0].task.id)
+    const lineage = pieces.map((p) => ({ id: p.task.id, start: p.start }))
+    const spans = lineageSpans(pieces, w, ctx)
     const records = lineageRecords(spans, tasks)
     const days: PlanItem[] = []
     const seen = new Set<string>()
     for (const x of spans) {
       const target = habitTarget(x.piece)
-      if (target) circles.push(...habitCircles(x, target.target, target.period, records, input, ctx, seen))
+      if (target) circles.push(...habitCircles(x, target.target, target.period, records, input, ctx, seen, lineage))
       else days.push(...habitDays(x, records, ctx))
     }
     items.push(...days)
@@ -143,8 +158,7 @@ interface PieceSpan { piece: Task; span: PlanWindow; rule: Rule | null; terminal
  * start (the root from the day it was made), to the day before the next piece, its end, or
  * the last day of its schedule (a graduated habit), so a graduation gap stays empty.
  */
-function lineageSpans(h: Task, tasks: readonly Task[], w: PlanWindow, ctx: PlanContext): PieceSpan[] {
-  const pieces = lineageOf(h, tasks)
+function lineageSpans(pieces: readonly Piece[], w: PlanWindow, ctx: PlanContext): PieceSpan[] {
   const made = ctx.dayOf(pieces[0].task.created_at)
   return pieces.flatMap((p, i) => {
     const t = p.task
@@ -208,7 +222,7 @@ const kept = (r: Task) => !!r.completed_at && !r.skipped && !r.failed && !r.slip
  * day order, a check-in already on a day (planned on any goal's plan or the Calendar) is placed
  * on it, and the rest are empty: missed once the period has ended, pending until then.
  */
-function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: records }: Records, input: LinkInput, ctx: PlanContext, seen: Set<string>): PlanCircle[] {
+function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: records }: Records, input: LinkInput, ctx: PlanContext, seen: Set<string>, lineage: PlanCircle['lineage']): PlanCircle[] {
   const { piece: h, span } = x
   const out: PlanCircle[] = []
   const days = [...records.keys()].sort()
@@ -225,7 +239,7 @@ function habitCircles(x: PieceSpan, n: number, period: TargetPeriod, { byDate: r
     for (let i = 0; i < n; i++) {
       const r = done[i] ?? placed[i - done.length]
       const filled = i < done.length
-      out.push({ series: h, period, from, to, index: i, day: r ? recordDate(r) : null, filled, status: filled ? 'kept' : ended ? 'missed' : 'pending' })
+      out.push({ series: h, period, from, to, index: i, day: r ? recordDate(r) : null, filled, status: filled ? 'kept' : ended ? 'missed' : 'pending', lineage })
     }
   }
   return out

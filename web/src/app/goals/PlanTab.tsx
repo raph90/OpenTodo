@@ -186,9 +186,8 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
           {/* A month's circles and sector tasks, whose periods no week holds, once above its weeks (PR 202 review). */}
           {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
           {blocks.map((block) => {
-            const cut = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links)
             // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
-            const v = blocks.length === 1 ? cut : withWeekExtras(cut, planPeriod(periodOf('week', block.from, weekOf), ids, tasks, ctx, links))
+            const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
             if (!planning && v.total === 0) return null
             if (blocks.length === 1) return <Fragment key={block.from}>{byDay ? dayList(block, v) : goalList(v)}</Fragment>
             const open = isOpen(block)
@@ -211,15 +210,6 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     </div>
     </PlanHabitsProvider>
   )
-}
-
-/** A cut week of Month with its whole week's circles and sector tasks under each goal. */
-function withWeekExtras(cut: PlanPeriodView, week: PlanPeriodView): PlanPeriodView {
-  const extra = new Map(week.goals.map((g) => [g.goalId, g]))
-  const goals = [...cut.goals.map((g) => ({ ...g, circles: extra.get(g.goalId)?.circles ?? [], sector: extra.get(g.goalId)?.sector ?? [] })),
-    ...week.goals.filter((g) => !cut.goals.some((c) => c.goalId === g.goalId) && (g.circles.length || g.sector.length)).map((g) => ({ ...g, items: [] }))]
-  const n = goals.reduce((x, g) => x + g.circles.length + g.sector.length, 0)
-  return { ...cut, goals, total: cut.days.reduce((x, d) => x + d.items.length, 0) + n }
 }
 
 const goalNames = (task: Task, names: ReadonlyMap<string, string>) =>

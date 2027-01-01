@@ -156,7 +156,7 @@ export function planTasks(goalId: string, tasks: Iterable<Task>, parents?: PlanC
 function coveredBy(circles: readonly PlanCircle[]): (task: Task, day: string | null) => boolean {
   if (!circles.length) return () => false
   return (task, day) => !!day && !!task.series_id && isOccurrenceRecord(task)
-    && circles.some((c) => c.series.id === task.series_id && c.from <= day && day <= c.to)
+    && circles.some((c) => c.from <= day && day <= c.to && c.lineage.some((p) => p.id === task.series_id))
 }
 
 /** Anything scored on a plan: items (start rows and circle-counted check-ins aside), circles and sector tasks. */
@@ -318,7 +318,11 @@ export interface PeriodLinks { byGoal: ReadonlyMap<string, LinkedPlan>; weekStar
 const itemKey = (i: PlanItem) => `${i.task.id}|${i.day}|${i.start ? 's' : ''}`
 
 /** Every listed goal's planned and linked items in a period (goal-plan-tab D2), judged by `planStatus`. */
-export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: Iterable<Task>, ctx: PlanContext, links?: PeriodLinks): PlanPeriodView {
+/**
+ * `extrasIn` is where circles and sector tasks are taken from when it differs from the days'
+ * range: a week of Month cut by the month keeps its whole week's (PR 202 review).
+ */
+export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: Iterable<Task>, ctx: PlanContext, links?: PeriodLinks, extrasIn: PlanRange = range): PlanPeriodView {
   const listed = new Set(goalIds)
   const perGoal = new Map<string, PlanItem[]>()
   const all = new Map<string, PlanItem>()
@@ -345,7 +349,7 @@ export function planPeriod(range: PlanRange, goalIds: readonly string[], tasks: 
     for (const g of goals) add(g, item)
   }
   const extras = new Map<string, { circles: PlanCircle[]; sector: SectorItem[] }>()
-  const within = (from: string, to: string) => range.from <= from && to <= range.to
+  const within = (from: string, to: string) => extrasIn.from <= from && to <= extrasIn.to
   for (const g of goalIds) {
     const l = links?.byGoal.get(g)
     if (!l) continue

@@ -5,7 +5,7 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { formatDateHeading, formatDateParts } from '../../lib/dates'
 import type { PlanItem } from '../../lib/goalPlan'
-import type { PlanCircle, SectorItem } from '../../lib/goalPlanLinks'
+import { pieceOn, type PlanCircle, type SectorItem } from '../../lib/goalPlanLinks'
 import { completePlanned, movePlanned, planOnDays, setLinkedDay, setTaskDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
@@ -109,7 +109,7 @@ function Circle({ circle: c, goalId, days, today }: { circle: PlanCircle; goalId
       : c.status === 'missed' ? t('{title}: missed', { title }) : t('Plan {title} on a day', { title })
   // A filled or placed circle says what it holds; an empty one takes a day, by drag or from its list.
   if (c.filled || c.day || c.status === 'missed' || !days.length) return <span role="img" aria-label={label} data-plan-circle={c.status} data-plan-circle-day={c.day ?? undefined}>{mark}</span>
-  const plan = (date: string) => { if (days.includes(date)) act(planOnDays(goalId, { kind: 'habit', id: c.series.id }, [date]).then(toast)) }
+  const plan = (date: string) => { if (days.includes(date)) act(planOnDays(goalId, { kind: 'habit', id: pieceOn(c, date) }, [date]).then(toast)) }
   return (
     <>
       <button ref={anchor} type="button" aria-label={label} className="rounded-full" data-plan-circle="empty" data-drag-id="goal-plan-circle"
