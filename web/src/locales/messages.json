@@ -7199,6 +7199,7 @@
     "web/src/app/assistant/AssistantPanelBody.tsx"
   ],
   "Earlier log": [
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/habits/activities/ActivityPage.tsx"
   ],
   "Earlier total": [
@@ -16331,6 +16332,7 @@
   ],
   "Open {name}": [
     "web/src/app/goals/PlanTab.tsx",
+    "web/src/app/goals/StatBreakdown.tsx",
     "web/src/app/task-detail/AttachmentsRow.tsx"
   ],
   "Open {name} link": [

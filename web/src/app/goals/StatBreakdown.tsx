@@ -3,15 +3,18 @@
 // then the drift and the change, stepping back and forth between periods. A week
 // reads day by day; a month week by week, each week folding open to its days.
 import { useMemo, useState, type ReactNode } from 'react'
+import { useHabitTallies } from '../../lib/localData'
 import { addDaysISO } from '../../lib/dateParts'
 import { activityBreakdown } from '../../lib/activityBreakdown'
 import { amountText } from '../../lib/activities'
-import { formatDate, formatShort, monthName } from '../../lib/dates'
+import { formatDate, formatInstant, formatShort, monthName } from '../../lib/dates'
 import { currentLocale, t } from '../../lib/i18n'
 import { periodOf, rangeBreakdown, stepPeriod, type PeriodBreakdown, type PeriodRange, type PeriodUnit } from '../../lib/statPeriod'
-import type { Effect } from '../../lib/types'
+import type { Effect, HabitTally, Task } from '../../lib/types'
 import { apportion } from '../../lib/apportion'
 import { Button, Icon, SegmentedControl } from '../../ui'
+import { LogDialog } from '../habits/activities/LogDialog'
+import { sourceAction } from './breakdownSource'
 import { sourceName, triggerName, type EffectSources } from './StatEffectsEditor'
 import { measureInfo } from './StatMeasure'
 import type { StatView } from './useStatsModel'
@@ -46,6 +49,9 @@ function periodName(unit: PeriodUnit, range: PeriodRange, today: string): string
 
 type Part = PeriodBreakdown['parts'][number]
 type Namer = (p: Part) => { source: string; outcome: string; member?: string }
+
+/** An activity's logs on a day, newest first, and opening one to edit it (stat-breakdown-logs). */
+interface Logs { on: (activity: string, date: string) => HabitTally[]; unit: (activity: string) => string; edit: (entry: HabitTally) => void }
 
 /** Whether a period had an action to list, however small (stat-no-other). */
 function acted(b: PeriodBreakdown): boolean {
@@ -125,6 +131,25 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
     return b
   }
   const b = of(range)
+  const tallies = useHabitTallies()
+  const [editing, setEditing] = useState<{ activity: Task; entry: HabitTally } | null>(null)
+  const logs: Logs = useMemo(() => {
+    const byKey = new Map<string, HabitTally[]>()
+    for (const row of tallies) {
+      if (!row.date || row.deleted_at || !(row.count > 0)) continue
+      const key = `${row.series_id}|${row.date}`
+      const list = byKey.get(key)
+      if (list) list.push(row)
+      else byKey.set(key, [row])
+    }
+    for (const list of byKey.values()) list.sort((x, y) => y.created_at - x.created_at || y.id.localeCompare(x.id))
+    const activity = (id: string) => sources.tasks.find((x) => x.id === id)
+    return {
+      on: (id, date) => byKey.get(`${id}|${date}`) ?? [],
+      unit: (id) => activity(id)?.habit_unit ?? '',
+      edit: (entry) => { const a = activity(entry.series_id); if (a) setEditing({ activity: a, entry }) },
+    }
+  }, [tallies, sources.tasks])
   const name: Namer = (p) => ({
     source: p.kind === 'measure' ? measureInfo(p.source, sources)?.title ?? t('Deleted') : sourceName({ source_kind: p.kind, source_id: p.source }, sources),
     // A habit's, label's or project's points say what earned them: done, tiny, failed, late.
@@ -147,7 +172,7 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
   }
   // Every row of the period to tenths, day by day, with the period's Fading: they add up to its change.
   const values = unit === 'day' ? shownValues(b) : shownValues(b, days(range).map((d) => [d, of({ start: d, end: d })]))
-  const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} value={(p) => values.get(`${d}|${partKey(p)}`) ?? 0} />
+  const day = (d: string) => <DayGroup key={d} date={d} today={today} b={of({ start: d, end: d })} name={name} logs={logs} value={(p) => values.get(`${d}|${partKey(p)}`) ?? 0} />
   // A week folded: the sum of the rows it opens to.
   const shown = (r: PeriodRange) => tenth(days(r).reduce((n, d) => n + of({ start: d, end: d }).parts.reduce((m, p) => m + (values.get(`${d}|${partKey(p)}`) ?? 0), 0), 0))
 
@@ -156,7 +181,7 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
         {view.stat.activity_id ? <>
           <ActivityReadingRows view={view} end={end} today={today} />
           {moved(b) && <ul><ChangeRow b={b} /></ul>}
-        </> : unit === 'day' ? <Parts b={b} name={name} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
+        </> : unit === 'day' ? <Parts b={b} name={name} date={range.start} logs={logs} value={(p) => values.get(partKey(p)) ?? 0} drift={values.get('drift')} total /> : (
           <>
             {unit === 'week' ? days(range).map(day) : (() => {
               // The latest week with an action opens, not merely the latest week.
@@ -174,12 +199,14 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
         )}
       </div>
   )
+  const dialog = editing && <LogDialog activity={editing.activity} mode={{ kind: 'entry', entry: editing.entry }} today={today} onClose={() => setEditing(null)} />
   // The reading column holds with or without the heading.
-  if (!heading) return <div className="max-w-2xl">{card}</div>
+  if (!heading) return <div className="max-w-2xl">{card}{dialog}</div>
   return (
     <section className="mb-6 max-w-2xl" aria-labelledby="stat-breakdown" data-stat-period-breakdown={unit}>
       <h2 id="stat-breakdown" className="mb-2 text-meta font-medium text-muted">{t('Breakdown')}</h2>
       {card}
+      {dialog}
     </section>
   )
 }
@@ -188,27 +215,71 @@ export function StatBreakdown({ view, stats, effects, sources, today, period, he
  * A period's rows: each source by size, Fading, and with `total` the change (when it adds to more than one line).
  * `value` is what a part shows and `drift` what Fading shows, to tenths, so the rows add up to the change.
  */
-function Parts({ b, name, value, drift, total = false }: { b: PeriodBreakdown; name: Namer; value: (p: Part) => number; drift?: number; total?: boolean }) {
+function Parts({ b, name, value, drift, total = false, date, logs }: { b: PeriodBreakdown; name: Namer; value: (p: Part) => number; drift?: number; total?: boolean; date?: string; logs?: Logs }) {
   // Every action keeps its row, even one whose share rounds to nothing.
-  const rows = b.parts.filter((p) => p.points).map((p) => ({ key: partKey(p), count: p.count, points: value(p), raw: p.points, ...name(p) }))
+  const rows = b.parts.filter((p) => p.points).map((p) => ({ key: partKey(p), kind: p.kind, id: p.source, count: p.count, points: value(p), raw: p.points, ...name(p) }))
     .sort((x, y) => Math.abs(y.raw) - Math.abs(x.raw))
   // A total that repeats the one line above it says nothing.
   const lines = rows.length + (drift ? 1 : 0)
   return (
     <ul className="divide-y divide-soft text-body">
-      {rows.map((r) => (
-        <li key={r.key} className="flex min-h-10 items-center gap-3 px-2" data-period-part={r.key}>
-          <span className="min-w-0 flex-1 truncate text-default">
-            {r.source}{r.outcome && <span className="text-muted" data-period-outcome> {r.outcome}</span>}{r.count > 1 && <span className="text-muted"> ×{r.count}</span>}
-            {r.member && <span className="text-muted"> · {r.member}</span>}
-          </span>
-          <span className={`shrink-0 tabular-nums ${tone(r.points)}`}>{signed(r.points)}</span>
-        </li>
-      ))}
+      {rows.map((r) => <PartRow key={r.key} row={r} date={date} logs={logs} />)}
       {drift !== undefined && <FadingRow value={drift} />}
       {total && lines !== 1 && <ChangeRow b={b} />}
     </ul>
   )
+}
+
+interface Row { key: string; kind: string; id: string; count: number; points: number; source: string; outcome: string; member?: string }
+
+/**
+ * One source's row (stat-breakdown-logs): the name opens the source's page; an activity's
+ * row on a day unfolds to that day's logs instead, each opening to edit it, then the activity.
+ */
+function PartRow({ row: r, date, logs }: { row: Row; date?: string; logs?: Logs }) {
+  const [open, setOpen] = useState(false)
+  const entries = r.kind === 'activity' && date && logs ? logs.on(r.id, date) : []
+  const go = sourceAction(r.kind, r.id)
+  const label = (
+    <span className="min-w-0 flex-1 truncate text-default">
+      {r.source}{r.outcome && <span className="text-muted" data-period-outcome> {r.outcome}</span>}{r.count > 1 && <span className="text-muted"> ×{r.count}</span>}
+      {r.member && <span className="text-muted"> · {r.member}</span>}
+    </span>
+  )
+  const points = <span className={`shrink-0 tabular-nums ${tone(r.points)}`}>{signed(r.points)}</span>
+  const rowClass = 'flex min-h-10 w-full items-center gap-3 rounded-control px-2 text-start hover:bg-hover'
+  if (entries.length && logs) return (
+    <li data-period-part={r.key}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={rowClass} data-period-part-toggle>
+        <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="shrink-0 text-muted" />
+        {label}{points}
+      </button>
+      {open && (
+        <ul className="pb-1 ps-7" data-period-logs>
+          {entries.map((e) => (
+            <li key={e.id}>
+              <button type="button" onClick={() => logs.edit(e)} data-period-log={e.id}
+                className="flex min-h-10 w-full items-center gap-3 rounded-control px-2 py-1 text-start text-meta hover:bg-hover">
+                <span className="w-16 shrink-0 tabular-nums text-muted">{e.device.includes(':log:') && e.created_at ? formatInstant(e.created_at, 'time') : t('Earlier log')}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="tabular-nums text-default">{amountText(e.count, logs.unit(r.id), currentLocale())}</span>
+                  {e.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{e.note}</span>}
+                </span>
+                <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
+              </button>
+            </li>
+          ))}
+          {go && <li><Button variant="ghost" size="sm" onClick={go} data-period-open-source>{t('Open {name}', { name: r.source })}</Button></li>}
+        </ul>
+      )}
+    </li>
+  )
+  if (go) return (
+    <li data-period-part={r.key}>
+      <button type="button" onClick={go} className={rowClass} data-period-source>{label}{points}</button>
+    </li>
+  )
+  return <li className="flex min-h-10 items-center gap-3 px-2" data-period-part={r.key}>{label}{points}</li>
 }
 
 function ActivityReadingRows({ view, end, today }: { view: StatView; end: string; today: string }) {
@@ -257,7 +328,7 @@ function ChangeRow({ b }: { b: PeriodBreakdown }) {
 }
 
 /** One day of a week or month: its name, then what moved it; fading is the period's, below. A day with no action is left out. */
-function DayGroup({ date, today, b, name, value }: { date: string; today: string; b: PeriodBreakdown; name: Namer; value: (p: Part) => number }) {
+function DayGroup({ date, today, b, name, value, logs }: { date: string; today: string; b: PeriodBreakdown; name: Namer; value: (p: Part) => number; logs: Logs }) {
   if (!acted(b)) return null
   const title = date === today ? t('Today') : date === addDaysISO(today, -1) ? t('Yesterday') : formatDate(date, 'long')
   return (
@@ -265,7 +336,7 @@ function DayGroup({ date, today, b, name, value }: { date: string; today: string
       <h3 className="flex min-h-8 items-center gap-3 px-2 text-meta font-medium text-muted">
         <span className="min-w-0 flex-1">{title}</span>
       </h3>
-      <Parts b={b} name={name} value={value} />
+      <Parts b={b} name={name} value={value} date={date} logs={logs} />
     </section>
   )
 }
