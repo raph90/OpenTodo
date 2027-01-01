@@ -99,6 +99,18 @@ describe('prefixes (5.1)', () => {
 })
 
 describe('Add mode (5.2)', () => {
+  it('opened in Add, the bar asks for no calendar events; Search does (PR 207 review)', async () => {
+    const { setMeta } = await import('../../lib/db')
+    // A cache inside Search's window: Search would top it up.
+    await setMeta('calendar.events.window', { from: '2026-10-10', to: '2026-10-20', fetchedAt: Date.now() })
+    const asked = () => (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.some(([url]) => String(url).includes('/calendar-feeds/events'))
+    await bar({ initialMode: 'add' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(asked()).toBe(false)
+    await bar({ initialMode: 'search' })
+    await waitFor(asked, 'Search asked for events')
+  })
+
   it('Add from Settings: the Inbox defaults, the quick-add grammar, the toast with Open, the field empty and focused', async () => {
     navigate({ view: 'settings' })
     await bar({ initialMode: 'add' })

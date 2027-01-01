@@ -34,7 +34,7 @@ export function EventBlockView({ block, date, lane, lanes, overlap, pxPerMinute,
   onSelect?: (id: string) => void
 }) {
   const ev = block.event
-  const details = useEventDetails(ev, sub, zone)
+  const details = useEventDetails(ev, sub, zone, undefined, date)
   const height = Math.max(minHeight, (block.end - block.start) * pxPerMinute)
   const movable = !!ev.access?.update && !!onDragStart
   const locked = ev.access && !ev.access.update ? eventAccessText(ev.access.reason) : ''

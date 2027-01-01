@@ -33,6 +33,7 @@ import { useWide } from '../ui'
 import { setPanelTaskId, usePanelTaskId } from './panel'
 import { gridWidth, daysShown, rememberCalendarMode } from '../lib/calendarMode'
 import { useToday, useViewerZone } from './useViews'
+import { RevealedEventFallback } from './CalendarEvents'
 import { NO_TASKS } from '../lib/liveTasks'
 import { useCalendarLiveTasks } from '../lib/allWorkspaces'
 import { t } from '../lib/i18n'
@@ -378,6 +379,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
       {previewing && !desktopHead && <Suspense fallback={null}><ReplanPreview variant="sheet" {...previewProps(rp, taskMap, today)} /></Suspense>}
 
       {chrome.element}
+      <RevealedEventFallback events={feeds.visibleEvents} subMap={feeds.subMap} zone={zone} />
       {drag && (dragTask || dragSlot) && (
         <DragLabel x={drag.x} y={drag.y} title={dragSlot ? slotName(dragSlot.slot) : dragTask!.title || t('Untitled')}
           detail={drag.target?.type === 'into-slot' ? slotName(slotIndex.get(slotKey(drag.target.slotId))?.slot ?? { title: '' }) : dragDetail(drag.target)} />

@@ -157,7 +157,7 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
   }, [route, user, today, list, task, query, vimEnabled, showShortcuts, projects, memberships, views, labels, tasks, startView, sectionInfo, prefs, agentExclusions, reviewEvery, workspaceState, missedBlocks, earlier, habitsOn, peopleOn, history, features, review])
 
   const taskEntry = useMemo(() => makeTaskEntry(projects, today), [projects, today])
-  const entities = usePaletteEntities(user, today, projects, labels, views, tasks)
+  const entities = usePaletteEntities(user, today, projects, labels, views, tasks, bar === 'search')
   const source = useMemo(() => [...commandEntries(ctx), ...entities], [ctx, entities])
   const emptySource = useMemo(() => {
     const context = contextEntries(ctx)
