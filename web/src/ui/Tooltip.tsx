@@ -84,9 +84,10 @@ export function Tooltip({ label, shortcut, side = 'bottom', children, delay = 40
     if (!open) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') hide() }
     window.addEventListener('keydown', onKey, true)
-    const unclaim = claimEscape(hide)
+    // A tip whose open state is its owner's cannot close itself, so it leaves Escape to the overlay.
+    const unclaim = controlled === undefined ? claimEscape(hide, () => anchor.current) : () => {}
     return () => { window.removeEventListener('keydown', onKey, true); unclaim() }
-  }, [open, hide])
+  }, [open, hide, controlled])
 
   // Placed when it opens, and again whenever its own size changes: a tip that opened
   // before the web font arrived grows with it, and against the viewport's edge its
