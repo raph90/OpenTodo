@@ -10,7 +10,7 @@ import { lineageOf, pieceEnd } from './lineage'
 import type { Change } from './ops'
 import { canonicalOf, parseRule } from './recurrence'
 import { recordsOf } from './recurring'
-import { planCarry } from './seriesPlan'
+import { PART_FIELDS, planCarry } from './seriesPlan'
 import type { Due, Task } from './types'
 
 /** Fields "Also past ones" writes to past records and earlier pieces (D2): title, notes, labels, project with its section, priority. */
@@ -66,6 +66,15 @@ function piecePatch(piece: Task, end: string | null, patch: Record<string, unkno
   if (due && before.due && piece.due && (due.time !== before.due.time || due.tz !== before.due.tz)
     && (due.time !== piece.due.time || due.tz !== piece.due.tz)) {
     out.due = due.time ? { date: piece.due.date, time: due.time, ...(due.tz ? { tz: due.tz } : {}) } : { date: piece.due.date }
+  }
+  // A part choice drops the time (part-from-time): the piece takes both as a pair, so its
+  // open records follow; a piece with its own part keeps its time (PR 225 follow-up).
+  const pair = PART_FIELDS.filter((f) => f in patch)
+  if (pair.length && out.due && !(out.due as Due).time) {
+    const at = piece as unknown as Record<string, unknown>, prev = before as unknown as Record<string, unknown>
+    if (PART_FIELDS.some((f) => !same(at[f], prev[f]))) delete out.due
+    // Sent even when unchanged, so planCarry sees the pair and spares a record with its own part (PR 228 review).
+    else for (const f of pair) out[f] = patch[f]
   }
   if (typeof patch.recurrence === 'string' && patch.recurrence !== before.recurrence) {
     const next = parseRule(patch.recurrence)

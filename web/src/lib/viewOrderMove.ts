@@ -26,6 +26,7 @@ import { compareDueWithParts } from './dayLists'
 import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
 import { partWrite, refusedSeries, seriesDateRefusal } from './seriesDates'
+import { timesSetPart, withoutTimedHabits } from './timedHabits'
 
 /** The row whose personal order the page shows; the day order's page names the sort a first move switches. */
 export interface OrderHost {
@@ -148,6 +149,8 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
   const { tasks: picked, all } = await readTicked([moved])
   const task = picked[0]
   if (!task || task.completed_at) return null
+  // A habit whose times set its parts moves neither part nor place (PR 225 follow-up).
+  if (drop.part !== undefined && (await withoutTimedHabits([task])).timed) return { entry: null, label: timesSetPart() }
   const patch: Record<string, unknown> = {}
   let label = t('Order changed')
   const dated = drop.date ? dayDropPatch(task, drop.date, today) : null

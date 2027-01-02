@@ -157,7 +157,7 @@ export function copyReminders(seriesId: string, recordId: string, due: Due, remi
 export const CARRIED_FIELDS = ['title', 'priority', 'labels', 'project_id', 'section_id', 'estimate_minutes', 'assignee_id', 'co_assignees', 'location'] as const
 
 /** A part of the day's pair of fields, carried only with the time it replaces. */
-const PART_FIELDS = ['day_part', 'evening'] as const
+export const PART_FIELDS = ['day_part', 'evening'] as const
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 

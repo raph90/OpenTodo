@@ -25,8 +25,8 @@ import { linkChanges } from './linkAttachment'
 import { originOf } from './taskOrigin'
 import { labelKey } from './labels'
 import { descendants } from './tree'
-import { habitTimesOf } from './habitTimes'
-import { dayPartFields, dayPartName, dayPartOf, doOnPatch, type DayPart, type DoOnChoice } from './dayParts'
+import { timesSetPart, withoutTimedHabits } from './timedHabits'
+import { dayPartFields, dayPartName, dayPartOf, doOnPatch, partPatch, type DayPart, type DoOnChoice } from './dayParts'
 import { energyName, type Energy } from './energy'
 import { isRequest, isRequestStatus, requestStatusName, type RequestStatus } from './requests'
 import { sectorPatch } from './sectorWrites'
@@ -880,20 +880,6 @@ export async function unparkUndoable(id: string): Promise<UndoableResult> {
   return apply([{ entity: 'task', entityId: id, patch: withStartTime(task, { start: null }) }], t('Back from Someday'))
 }
 
-/**
- * A habit with several times is in the part of each time (part-from-time): a part choice
- * leaves it alone and says so, rather than clearing times and reminders (PR 225 review).
- */
-async function withoutTimedHabits(tasks: Task[]): Promise<{ tasks: Task[]; timed: boolean }> {
-  const habits = tasks.filter((task) => task.habit)
-  if (!habits.length) return { tasks, timed: false }
-  const reminders = await db.reminders.where('task_id').anyOf(habits.map((task) => task.id)).toArray()
-  const live = reminders.filter((r) => !r.deleted_at)
-  const multi = new Set(habits.filter((task) => habitTimesOf(task, live.filter((r) => r.task_id === task.id)).length >= 2).map((task) => task.id))
-  return { tasks: tasks.filter((task) => !multi.has(task.id)), timed: multi.size > 0 }
-}
-
-const timesSetPart = () => t('Its times set its part of the day')
 
 /** The toast after a part is set: "Moved to Morning", "Moved to Any time". */
 const movedTo = (part: DayPart | null) => (part ? t('Moved to {part}', { part: dayPartName(part) }) : t('Moved to Any time'))
@@ -963,7 +949,8 @@ export async function eveningUndoable(id: string, evening: boolean): Promise<voi
   if (!task) return
   if ((await withoutTimedHabits([task])).timed) throw new Error(timesSetPart())
   // A timed task loses its time too (part-from-time), or the time would keep it where it was.
-  const fields = partWrite(task, part)
+  // This and following: the split plans the piece's start and deadline, so none are sent (PR 225 follow-up).
+  const fields = redirected ? partPatch({ due: task.due ?? null }, part) : partWrite(task, part)
   const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part && !task.due?.time
   // Dropping a zoned time can move the stored date: one an occurrence holds is refused (PR 225 review).
   // This and following writes a new piece whose dates the split plans, so the old series' are not checked.
@@ -985,6 +972,8 @@ export async function doOnUndoable(id: string, choice: DoOnChoice, zone?: string
   const task = await db.tasks.get(id)
   const patch = task && doOnPatch(task, choice, zone)
   if (!patch) return { entry: null, label: '' }
+  // A habit whose times set its parts keeps them, as the other part writers do (PR 225 follow-up).
+  if ('part' in choice && (await withoutTimedHabits([task])).timed) return { entry: null, label: timesSetPart(), refused: true }
   const refused = await seriesDateRefusal(id, patch.due)
   if (refused) return { entry: null, label: refused, refused: true }
   const label = 'part' in choice ? movedTo(choice.part) : t('Date changed')
