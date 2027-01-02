@@ -411,13 +411,14 @@ export function usePlanGoalNames(task: Pick<Task, 'plan_goal_id' | 'plan_goal_id
   }, [key], NO_GOAL_NAMES)
 }
 
-export function useGoalRows(): Goal[] {
-  return useLiveQuery(() => db.goals.toArray(), [], NO_GOALS)
+export function useGoalRows(on = true): Goal[] {
+  // Off, nothing is read or watched (PR 226 review).
+  return useLiveQuery(async () => (on ? db.goals.toArray() : NO_GOALS), [on], NO_GOALS)
 }
 
 /** Every goal link row on the device, deleted ones too. */
-export function useGoalLinkRows(): GoalLink[] {
-  return useLiveQuery(() => db.goalLinks.toArray(), [], NO_GOAL_LINKS)
+export function useGoalLinkRows(on = true): GoalLink[] {
+  return useLiveQuery(async () => (on ? db.goalLinks.toArray() : NO_GOAL_LINKS), [on], NO_GOAL_LINKS)
 }
 
 /** Every goal metric entry on the device, deleted ones too. */
