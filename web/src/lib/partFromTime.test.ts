@@ -4,7 +4,10 @@ import { db } from './db'
 import { logicalToday } from './dates'
 import { compareDueWithParts } from './dayLists'
 import { entryPart, type DayEntry } from './dayTimeline'
-import { createTask } from './ops'
+import { occurrenceId } from './ids'
+import { actOnOccurrence } from './occurrenceActions'
+import { createTask, mutate } from './ops'
+import { dropInDay } from './viewOrderMove'
 import type { Task } from './types'
 import { dayPartUndoable, eveningUndoable } from './undoActions'
 import { undoBatch } from './undo'
@@ -42,5 +45,39 @@ describe('part from time', () => {
     await eveningUndoable(id, true)
     expect(await db.tasks.get(id)).toMatchObject({ evening: true, day_part: null, due: { date: today } })
     expect((await db.tasks.get(id))?.due?.time).toBeUndefined()
+  })
+
+  // PR 225 review: a zoned series whose stored date moves when its time goes.
+  const zoned = async (extra: Record<string, unknown> = {}) => createTask({ title: 'Call Tokyo', due: { date: '2027-03-10', time: '00:30', tz: 'Asia/Tokyo' }, start: '2027-03-10', deadline: '2027-03-12', recurrence: 'every day', ...extra } as never)
+
+  it('a zoned series moved to the viewer\'s date keeps its start and deadline offsets', async () => {
+    const id = await zoned()
+    await dayPartUndoable([id], 'morning')
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: '2027-03-09' }, start: '2027-03-09', deadline: '2027-03-11', day_part: 'morning' })
+  })
+
+  // A record already on the viewer's date (the day before the series' own): a skipped occurrence.
+  const takenDay = async (id: string) => {
+    const rec = (await actOnOccurrence(id, '2027-03-11', { kind: 'skip' }, { today }))!
+    const row = (await db.tasks.get(rec))!
+    await db.tasks.put({ ...row, id: occurrenceId(id, '2027-03-09'), occurrence_date: '2027-03-09', due: { date: '2027-03-09', time: '00:30', tz: 'Asia/Tokyo' } })
+  }
+
+  it('Shift+E is refused where an occurrence already holds the new date', async () => {
+    const id = await zoned()
+    await takenDay(id)
+    await expect(eveningUndoable(id, true)).rejects.toThrow(/Mar/)
+    expect((await db.tasks.get(id))?.due).toEqual({ date: '2027-03-10', time: '00:30', tz: 'Asia/Tokyo' })
+  })
+
+  it('a part-only line drop is refused there too', async () => {
+    const id = await zoned()
+    const other = await createTask({ title: 'Other', due: { date: today }, day_part: 'afternoon' })
+    await takenDay(id)
+    await mutate('user_prefs', 'me', { day_parts: 'on', today_manual_order: [other], today_sort_by: 'position' })
+    const host = { entity: 'user_prefs', id: 'me', page: 'today' } as const
+    const r = await dropInDay(host, [(await db.tasks.get(id))!, (await db.tasks.get(other))!], id, { kind: 'day', at: { after: other }, part: 'afternoon' })
+    expect(r?.entry ?? null).toBeNull()
+    expect((await db.tasks.get(id))?.due).toEqual({ date: '2027-03-10', time: '00:30', tz: 'Asia/Tokyo' })
   })
 })

@@ -8,7 +8,7 @@ import { bulkLabel, planComplete, planLabels, planMove, planPriority, planReopen
 import { db, type AssistantUndo } from './db'
 import { describeDue, formatDate, logicalToday } from './dates'
 import { isOccurrenceRecord, planSkip, seriesRule } from './recurring'
-import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
+import { duePatch, partWrite, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
 import { lineageRows } from './lineageRows'
 import { editRedirected, editScopesHeld, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, planParentsCompleted, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
 import type { ReminderPhrase } from './nlp'
@@ -25,7 +25,7 @@ import { linkChanges } from './linkAttachment'
 import { originOf } from './taskOrigin'
 import { labelKey } from './labels'
 import { descendants } from './tree'
-import { dayPartFields, dayPartName, dayPartOf, doOnPatch, partPatch, type DayPart, type DoOnChoice } from './dayParts'
+import { dayPartFields, dayPartName, dayPartOf, doOnPatch, type DayPart, type DoOnChoice } from './dayParts'
 import { energyName, type Energy } from './energy'
 import { isRequest, isRequestStatus, requestStatusName, type RequestStatus } from './requests'
 import { sectorPatch } from './sectorWrites'
@@ -891,7 +891,7 @@ export async function dayPartUndoable(ids: readonly string[], part: DayPart | nu
   const fields = dayPartFields(part)
   const changes: Change[] = tasks
     .filter((task) => dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part || !!task.due?.time)
-    .map((task) => ({ entity: 'task', entityId: task.id, patch: partPatch(task, part) }))
+    .map((task) => ({ entity: 'task', entityId: task.id, patch: partWrite(task, part) }))
   if (!changes.length) return { entry: null, label: '' }
   // A timed task loses its time (part-from-time), a date change the series check sees.
   return changes.some((c) => 'due' in c.patch) ? applyDates(changes, all, () => movedTo(part)) : apply(changes, movedTo(part))
@@ -913,7 +913,7 @@ export async function partDropUndoable(ids: readonly string[], part: DayPart | n
     if (late) { Object.assign(patch, late); dated = true }
     const due = (patch.due ?? task.due) as Task['due']
     if (dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part || !!due?.time) {
-      Object.assign(patch, partPatch({ due }, part))
+      Object.assign(patch, partWrite(task, part, due))
     }
     return Object.keys(patch).length ? [{ entity: 'task', entityId: task.id, patch }] : []
   })
@@ -943,8 +943,11 @@ export async function eveningUndoable(id: string, evening: boolean): Promise<voi
   const task = await db.tasks.get(id)
   if (!task) return
   // A timed task loses its time too (part-from-time), or the time would keep it where it was.
-  const fields = partPatch(task, part)
+  const fields = partWrite(task, part)
   const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part && !task.due?.time
+  // Dropping a zoned time can move the stored date: one an occurrence holds is refused (PR 225 review).
+  const refused = await seriesDateRefusal(id, fields.due as Task['due'])
+  if (refused) throw new Error(refused)
   if (task.recurrence) {
     await seriesEditUndoable(id, fields, movedTo(part), held)
     return

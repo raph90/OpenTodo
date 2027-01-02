@@ -23,9 +23,9 @@ import { compareDueThenPriority, planMove as planPosition, positionAtEnd, type P
 import { keepWorkspaceFor } from './workspaces'
 import type { Change } from './ops'
 import { compareDueWithParts } from './dayLists'
-import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, partPatch, type DayPart } from './dayParts'
+import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
-import { refusedSeries, seriesDateRefusal } from './seriesDates'
+import { partWrite, refusedSeries, seriesDateRefusal } from './seriesDates'
 
 /** The row whose personal order the page shows; the day order's page names the sort a first move switches. */
 export interface OrderHost {
@@ -160,7 +160,7 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
     const due = (patch.due ?? task.due) as Task['due']
     // A timed task loses its time too (part-from-time), keeping the drop's date.
     if (dayPartOf(task) !== drop.part || (task.day_part ?? null) !== fields.day_part || !!due?.time) {
-      Object.assign(patch, partPatch({ due }, drop.part))
+      Object.assign(patch, partWrite(task, drop.part, due))
       if (!dated) label = movedToPart(drop.part)
     }
   }
@@ -171,6 +171,9 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
   if (dated && !refusedSeries(taskChanges, all).changes.length) {
     return { entry: null, label: await seriesDateRefusal(moved, dated.due) ?? t('Lists sorted by date or priority keep their order.') }
   }
+  // A part drop that drops a zoned time can move a series' stored date too (PR 225 review).
+  const partRefused = !dated && patch.due ? await seriesDateRefusal(moved, patch.due as Task['due']) : null
+  if (partRefused) return { entry: null, label: partRefused }
   // A task that changes group is pinned at the line even where the sequence already agrees.
   const order = await orderPatch(host, row, tasks, moved, drop.at, writes ? moved : undefined)
   if (!order && !writes) return null

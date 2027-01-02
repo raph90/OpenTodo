@@ -101,6 +101,21 @@ describe('Version history (task-panel-timeline D4)', () => {
   })
 })
 
+// part-from-time (PR 225 review): on a timed task every part is a change, since it drops the time.
+describe('day part commands', () => {
+  const list = { readOnly: () => false, open: () => {}, toggleComplete: () => {} } as unknown as ListState
+  const base: PaletteContext = { ...ctx, project: undefined, view: undefined, label: undefined, section: undefined, route: { view: 'inbox' }, dayParts: true }
+  const parts = (task: Task) => commands({ ...base, list, task }).filter((x) => x.id.startsWith('task:part:')).map((x) => x.id)
+  const task = { id: 't1', title: 'Gym', completed_at: null, deleted_at: null, evening: false, day_part: 'morning', due: { date: '2026-10-14' } } as unknown as Task
+
+  it('an untimed Morning task is offered the other parts only', () => {
+    expect(parts(task)).toEqual(['task:part:afternoon', 'task:part:evening', 'task:part:none'])
+  })
+  it('a timed task is offered every part, its own included', () => {
+    expect(parts({ ...task, due: { date: '2026-10-14', time: '14:00' } } as Task)).toEqual(['task:part:morning', 'task:part:afternoon', 'task:part:evening', 'task:part:none'])
+  })
+})
+
 describe('Focus commands (focus-mode D8)', () => {
   const task = { id: 't1', title: 'Write the report', completed_at: null, deleted_at: null } as unknown as Task
   const list = { readOnly: () => false, open: () => {}, toggleComplete: () => {} } as unknown as ListState
