@@ -331,6 +331,27 @@ describe('the row\'s menu in the phone list', () => {
     await r.unmount()
   })
 
+  it('closing Select drops a pending scroll, so a row arriving later does not move the list (PR 224 review)', async () => {
+    const s = await seed()
+    navigate({ view: 'project', id: s.work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(s.late), 'the project list')
+    const seen: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this) })
+    const { requestSelect } = await import('../lib/surfaceRequests')
+    const later = crypto.randomUUID()
+    requestSelect('project', [later])
+    await waitFor(() => !!document.querySelector('[data-select-done]'), 'select mode')
+    await click(document.querySelector<HTMLElement>('[data-select-done]')!)
+    await waitFor(() => !document.querySelector('[data-select-done]'), 'closed')
+    await createTask({ title: 'Arrives later', project_id: s.work }, new Date(), later)
+    await waitFor(() => !!row(later), 'the late row')
+    await waitFor(() => !!row(s.late), 'the list drawn')
+    expect(seen.filter((el) => el === row(later))).toHaveLength(0)
+    spy.mockRestore()
+    await r.unmount()
+  })
+
   it('Edit opens the field in the row', async () => {
     const s = await seed()
     navigate({ view: 'project', id: s.work })

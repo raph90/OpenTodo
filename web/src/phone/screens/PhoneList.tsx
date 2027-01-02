@@ -76,9 +76,9 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   // The swiped row may mount later (the list loading, a later batch): watch for it until it does,
   // and give up on leaving the list (PR 224 review).
   const listRoot = s.listRoot
-  const wanted = scrollTo?.list === listKey ? scrollTo.id : null
-  // Another list (a view, a project, a label) drops the target, so coming back replays nothing (PR 224 review).
-  useEffect(() => { if (scrollTo && scrollTo.list !== listKey) setScrollTo(null) }, [scrollTo, listKey])
+  const wanted = selectMode && scrollTo?.list === listKey ? scrollTo.id : null
+  // Another list (a view, a project, a label) or closing Select drops the target, so nothing replays (PR 224 review).
+  useEffect(() => { if (scrollTo && (scrollTo.list !== listKey || !selectMode)) setScrollTo(null) }, [scrollTo, listKey, selectMode])
   useEffect(() => {
     if (!wanted) return
     const root = listRoot.current ?? document.body
