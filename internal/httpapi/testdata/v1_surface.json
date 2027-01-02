@@ -4329,6 +4329,19 @@
       },
       "kind": "read"
     },
+    "link_activities": {
+      "arguments": {
+        "amount": "number",
+        "past": "array?",
+        "past[].choice": "string",
+        "past[].log_id": "string",
+        "per": "number?",
+        "rest": "string?",
+        "source_id": "string",
+        "target_id": "string"
+      },
+      "kind": "write"
+    },
     "link_task_to_person": {
       "arguments": {
         "group": "string",

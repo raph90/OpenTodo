@@ -1,0 +1,1 @@
+- Assistants can link one activity to another over MCP (`link_activities`), reviewing past logs as the app does so nothing is counted twice.

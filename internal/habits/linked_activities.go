@@ -10,7 +10,8 @@ import (
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
-type activityLink struct {
+// ActivityLink is an activity link effect's `activity_link` config.
+type ActivityLink struct {
 	Per      *float64            `json:"per"`
 	Matches  map[string]string   `json:"matches"`
 	Separate map[string][]string `json:"separate"`
@@ -18,9 +19,9 @@ type activityLink struct {
 
 // Decode exact field names and reject nulls, which encoding/json otherwise
 // accepts as zero values inside typed maps and slices.
-func parseActivityLink(text string) (activityLink, bool) {
+func ParseActivityLink(text string) (ActivityLink, bool) {
 	var fields map[string]any
-	var cfg activityLink
+	var cfg ActivityLink
 	if json.Unmarshal([]byte(text), &fields) != nil || fields == nil {
 		return cfg, false
 	}
@@ -142,13 +143,13 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 		}
 	}
 	edges := map[string][]string{}
-	links := map[string]activityLink{}
+	links := map[string]ActivityLink{}
 	for _, e := range effects {
 		src, dst := e.String("source_id"), e.String("target_id")
 		if !pair(e) || !live[src] || !live[dst] || e.String("id") != ids.NameID("activity-activity", src+":"+dst) || e.Number("amount") <= 0 {
 			continue
 		}
-		cfg, ok := parseActivityLink(e.String("activity_link"))
+		cfg, ok := ParseActivityLink(e.String("activity_link"))
 		if !ok {
 			continue
 		}
@@ -180,11 +181,7 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 		for _, row := range index[src] {
 			origin, day := logID(row), row.String("date")
 			seen, reviewed := cfg.Separate[origin]
-			device := row.String("device")
-			if rest, moved := strings.CutPrefix(device, "moved:"); moved {
-				_, device, _ = strings.Cut(rest, ":")
-			}
-			aggregate := !strings.Contains(device, ":log:") && !strings.HasPrefix(device, "habit:") && !strings.HasPrefix(device, "task:")
+			aggregate := earlierTotal(row)
 			if cfg.Matches[origin] != "" || aggregate && !reviewed {
 				continue
 			}
@@ -202,4 +199,75 @@ func EffectiveTallies(tasks, effects, tallies []opsync.Entity) []opsync.Entity {
 		}
 	}
 	return rows
+}
+
+// earlierTotal: a row that is not a single log (a day's total from before
+// logs), which a link review always asks about.
+func earlierTotal(row opsync.Entity) bool {
+	device := row.String("device")
+	if strings.Contains(device, ":log:") {
+		return false
+	}
+	if rest, moved := strings.CutPrefix(device, "moved:"); moved {
+		_, device, _ = strings.Cut(rest, ":")
+	}
+	return !strings.HasPrefix(device, "habit:") && !strings.HasPrefix(device, "task:")
+}
+
+// LinkRow is one past log of a link's source under review: the amount it adds
+// to the target, the target's logs on its day, and the choice already made
+// (add, skip or a target log id; empty while it needs one).
+type LinkRow struct {
+	ID        string
+	Source    opsync.Entity
+	Amount    float64
+	Targets   []opsync.Entity
+	Aggregate bool
+	Choice    string
+}
+
+// LinkLogID is the id a link's choices name a log by.
+func LinkLogID(row opsync.Entity) string { return logID(row) }
+
+// LinkReviewRows mirrors web linkedActivities reviewRows: source and target are
+// original tallies of the two activities; through is the link's created_at
+// (math.Inf(1) for a new link).
+func LinkReviewRows(source, target []opsync.Entity, amount float64, cfg ActivityLink, through float64) []LinkRow {
+	byDay := map[string][]opsync.Entity{}
+	for _, row := range target {
+		if row.String("date") == "" || !(row.Number("count") > 0) || row.Number("created_at") > through {
+			continue
+		}
+		byDay[row.String("date")] = append(byDay[row.String("date")], row)
+	}
+	out := []LinkRow{}
+	for _, row := range source {
+		if row.String("date") == "" || !(row.Number("count") > 0) {
+			continue
+		}
+		id := logID(row)
+		aggregate := earlierTotal(row)
+		var targets []opsync.Entity
+		if row.Number("created_at") <= through {
+			targets = byDay[row.String("date")]
+		}
+		seen, hasSeen := cfg.Separate[id]
+		reviewed := hasSeen && !slices.ContainsFunc(targets, func(t opsync.Entity) bool { return !slices.Contains(seen, logID(t)) })
+		choice := ""
+		if reviewed || (!aggregate && len(targets) == 0) {
+			choice = "add"
+		}
+		if match, ok := cfg.Matches[id]; ok && match != "" {
+			choice = ""
+			if match == "skip" || slices.ContainsFunc(targets, func(t opsync.Entity) bool { return logID(t) == match }) {
+				choice = match
+			}
+		}
+		amt := amount
+		if cfg.Per != nil {
+			amt = row.Number("count") / *cfg.Per * amount
+		}
+		out = append(out, LinkRow{ID: id, Source: row, Amount: amt, Targets: targets, Aggregate: aggregate, Choice: choice})
+	}
+	return out
 }
