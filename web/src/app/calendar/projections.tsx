@@ -15,7 +15,7 @@ import { formatMinutes } from '../../lib/duration'
 import { t } from '../../lib/i18n'
 import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
 import { instanceSeriesIds, MAX_PROJECTIONS, projectedOccurrences, withReminderInstances, type Projection } from '../../lib/occurrences'
-import { dayInstances, instanceId, movedTimes } from '../../lib/habitInstances'
+import { dayInstances, instanceId, movedTimes, placementsOf, placementsToday } from '../../lib/habitInstances'
 import type { CalendarTask } from '../../lib/calendarDays'
 import { isOpenHabit, recordedOn } from '../../lib/habits'
 import { archivedIds, listed } from '../../lib/dayLists'
@@ -113,25 +113,41 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
   const { projections: predicted, moved, records } = useProjections({ ...args, on })
   const { raw, viewed, hueOf, own: tasks, today, from, to, projects, keeps } = args
   const grid = !!tasks
-  const placements = useMemo(() => {
+  // Today's placed untimed habits: one block, keyed by the series, for a habit placed once a day; a
+  // block per placement, with the row kept while one is left, for one placed several times (calendar-habit-placements D3).
+  const { placements, several } = useMemo(() => {
     const placed = new Map<string, CalendarTask>()
-    if (!grid || today < from || today > to) return placed
+    const several = new Map<string, { left: number }>()
+    if (!grid || today < from || today > to) return { placements: placed, several }
     const archived = archivedIds(projects)
-    let recorded: ReturnType<typeof recordedOn> | undefined
+    const recorded = recordedOn(raw)
+    const seen = new Set<string>()
     for (const r of records) {
-      if (r.date !== today || r.deleted_at || r.time || !r.moved_to || r.outcome !== 'open') continue
+      if (r.date !== today || r.deleted_at || !r.moved_to || r.outcome !== 'open' || seen.has(r.series_id)) continue
       const task = viewed.get(r.series_id)
-      if (!task || !isOpenHabit(task) || !task.due || task.due.date >= today || task.due.time || !listed(task, archived)) continue
-      if (!(recorded ??= recordedOn(raw))(task, today)) placed.set(task.id, placedHabit(task, today, r.moved_to))
+      if (!task || !isOpenHabit(task) || !task.due || task.due.date > today || task.due.time || !listed(task, archived)) continue
+      const n = placementsOf(task, task.habit_times ?? [])
+      // Placed once a day, today's row itself moves (place, below); an earlier row gets its block here.
+      if (n === 1 && (r.time || task.due.date === today)) continue
+      seen.add(task.id)
+      if (recorded(task, today)) continue
+      if (n === 1) { placed.set(task.id, placedHabit(task, today, r.moved_to)); continue }
+      const all = placementsToday(task.id, records, today, n)
+      for (const p of all) placed.set(p.record.id, placedHabit(task, today, p.record.moved_to!, p.key))
+      several.set(task.id, { left: n - all.length })
     }
-    return placed
+    return { placements: placed, several }
   }, [grid, from, to, today, projects, raw, viewed, records])
-  const projections = useMemo(() => placements.size ? predicted.filter((p) => p.date !== today || !placements.has(p.seriesId) || !!p.time) : predicted, [predicted, placements, today])
+  // Today's untimed row of a placed habit leaves: placed once, or every placement made (calendar-habit-placements D3).
+  const projections = useMemo(() => placements.size ? predicted.filter((p) => p.date !== today || !!p.time || !(placements.has(p.seriesId) || several.get(p.seriesId)?.left === 0)) : predicted, [predicted, placements, several, today])
+  // A habit placed several times a day: its today row, the task or an overdue habit's projection, places the next (D4).
+  const placesSeveral = useCallback((seriesId: string) => { const task = viewed.get(seriesId); return !!task && isOpenHabit(task) && !task.due?.time && placementsOf(task, task.habit_times ?? []) > 1 }, [viewed])
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
   const own = useMemo(() => {
-    const place = (rows: Task[]): CalendarTask[] => withoutInstanceHabits(rows, projections, today).map((task) => {
+    // A habit placed several times keeps its row until every placement is made (calendar-habit-placements D3).
+    const place = (rows: Task[]): CalendarTask[] => withoutInstanceHabits(rows, projections, today).filter((task) => several.get(task.id)?.left !== 0).map((task) => {
       const due = task.due
-      if (!task.habit || task.completed_at || due?.date !== today) return task
+      if (!task.habit || task.completed_at || due?.date !== today || several.has(task.id)) return task
       // An untimed habit placed today has a block at its placed time (today-habit-deck D3).
       const time = moved(task.id, due.time ?? '')
       if (!time || time === due.time) return task
@@ -139,12 +155,12 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
     })
     const added = [...placements.values()]
     return { drawn: place(tasks?.drawn ?? []).concat(keeps ? added.filter(keeps) : added), shown: place(tasks?.shown ?? []).concat(added) }
-  }, [tasks?.drawn, tasks?.shown, projections, today, moved, placements, keeps])
-  return { projections, hue, own }
+  }, [tasks?.drawn, tasks?.shown, projections, today, moved, placements, several, keeps])
+  return { projections, hue, own, placesSeveral }
 }
 
-function placedHabit(task: Task, date: string, time: string): CalendarTask {
-  return { ...task, due: { date, time }, placement: { id: instanceId(task.id, date, ''), seriesId: task.id, date, time } }
+function placedHabit(task: Task, date: string, time: string, key?: string): CalendarTask {
+  return { ...task, due: { date, time }, placement: { id: instanceId(task.id, date, key ?? ''), seriesId: task.id, date, time, ...(key === undefined ? {} : { key }) } }
 }
 
 /**
@@ -209,17 +225,27 @@ export function commitProjectionDrop(id: string, target: { type: string; date?: 
  * time (habit-times D4); an untimed one, from the top row or its placed block, is placed for today
  * only (today-habit-deck D5). Anything else is the plain task drop.
  */
-export function commitHabitDrop(task: Task | undefined, target: { type: string; date?: string; start?: number }, today: string, hhmm: (minutes: number) => string, habitDate?: string): boolean {
+export function commitHabitDrop(task: Task | undefined, target: { type: string; date?: string; start?: number }, today: string, hhmm: (minutes: number) => string, habitDate?: string, key?: string): boolean {
   if (!task?.habit || !task.due || (habitDate ?? task.due.date) !== today || target.type !== 'slot' || target.date !== today || target.start === undefined) return false
   const to = hhmm(target.start)
   if (task.due.time) act(moveInstanceTo(task.id, task.due.time, to))
-  else act(import('../habits/HabitPlace').then((m) => m.placeWithUndo(task.id, task.title || t('Untitled'), to)))
+  else act(import('../habits/HabitPlace').then((m) => m.placeWithUndo(task.id, task.title || t('Untitled'), to, key)))
   return true
 }
 
 /** Move one of today's habit instances to a time that day, with Undo (habit-times D4). */
 export function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
   return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
+}
+
+/** An untimed habit placed several times a day: its today row, dropped on a slot's time, places the next there, not the series into the slot (PR 222 review). */
+export const placedSeveral = (task: Task | undefined): boolean => !!task?.habit && !task.completed_at && !task.due?.time && placementsOf(task, task.habit_times ?? []) > 1
+
+/** The series of today's untimed projection of a habit placed several times a day (an overdue habit's row), dragged (calendar-habit-placements D4). */
+export function severalSeriesOf(id: string, today: string, placesSeveral: (seriesId: string) => boolean): string | undefined {
+  if (!id.startsWith('proj:') || id.includes('~')) return undefined
+  const series = id.slice('proj:'.length, id.lastIndexOf(':'))
+  return id.slice(id.lastIndexOf(':') + 1) === today && placesSeveral(series) ? series : undefined
 }
 
 /** A Month or Plan drag of a projection: dropped on a day, the occurrence moves there alone. */

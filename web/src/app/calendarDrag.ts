@@ -39,6 +39,8 @@ export interface DragState {
 
 interface Pending {
   habitDate?: string
+  /** Over a slot it lands on the grid's time, on any day (PR 222 review). */
+  slotTime?: boolean
   taskId: string
   kind: DragKind
   copy: boolean
@@ -65,6 +67,7 @@ const EDGE = 48
 
 export interface StartOptions {
   habitDate?: string
+  slotTime?: boolean
   taskId: string
   kind: DragKind
   /** Drop a copy instead of moving (task-time-blocks D6). */
@@ -110,7 +113,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     // A task over a slot is added to it (calendar-slots D3); a slot or an event (calendar-event-edits D7) dragged over one lands on the grid.
     if (el?.dataset.dropSlot) {
       // A projection (a habit's instance or occurrence) joins a slot by its time instead: it lands on the grid (fork: habits-in-slots).
-      if (!p.habitDate && !p.taskId.startsWith('slot:') && !p.taskId.startsWith('proj:') && !isEventDrag(p.taskId)) return { type: 'into-slot', slotId: el.dataset.dropSlot }
+      if (!p.habitDate && !p.slotTime && !p.taskId.startsWith('slot:') && !p.taskId.startsWith('proj:') && !isEventDrag(p.taskId)) return { type: 'into-slot', slotId: el.dataset.dropSlot }
       el = el.closest<HTMLElement>('[data-drop-day]')
     }
     if (!el || (p.habitDate && el.dataset.dropDay !== p.habitDate)) return null
@@ -212,7 +215,7 @@ export function useCalendarDrag(opts: { pxPerMinute: number; scroller: React.Ref
     if (e.button !== 0 || pending.current || (e.pointerType === 'touch' && !e.isPrimary)) return
     if (o.kind !== 'move') e.stopPropagation()
     const p: Pending = {
-      habitDate: o.habitDate, taskId: o.taskId, kind: o.kind, copy: !!o.copy, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
+      habitDate: o.habitDate, slotTime: o.slotTime, taskId: o.taskId, kind: o.kind, copy: !!o.copy, pointerId: e.pointerId, pointerType: e.pointerType, startX: e.clientX, startY: e.clientY,
       grabOffset: o.grabOffset ?? 0, blockStart: o.blockStart ?? 0, blockEnd: o.blockEnd ?? 0, blockDate: o.blockDate ?? '', lifted: false,
     }
     pending.current = p

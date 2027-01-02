@@ -460,8 +460,8 @@ export function DayColumn({ day, prefs, isToday, isPast = false, isWeekend = fal
           return <TaskBlock isToday={isToday} key={b.id} b={b} block={tb.block} task={tb.task} date={day.date} past={isPast} hue={hueOf(tb.task)} selected={selectedId === tb.task.id}
             dragging={draggingId === b.id} place={tb} minutes={tb.block.end - tb.block.start} canComplete={canComplete(tb.task)} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
         }
-        const task = taskMap.get(b.id)
         const block = day.blocks.get(b.id)
+        const task = block?.task ?? taskMap.get(b.id) // one of several placements carries its habit (calendar-habit-placements D3)
         if (!task || !block) return null
         return <TaskBlock isToday={isToday} key={b.id} b={b} block={block} task={task} date={day.date} past={isPast} hue={hueOf(task)} selected={selectedId === (block.placement?.id ?? b.id)}
           dragging={draggingId === b.id} movesTo={replan?.movesTo.get(b.id)} place={day.blockPlace.get(b.id)} canComplete={canComplete(task)} onSelect={onSelect} onOpen={onOpen} onDragStart={onDragStart} />
@@ -671,8 +671,8 @@ function OverflowStack({ o, day, isToday, taskMap, selectedId, expanded, setExpa
                 </li>
               )
             }
-            const tk = taskMap.get(id)
             const blk = day.blocks.get(id)
+            const tk = blk?.task ?? taskMap.get(id)
             const selectionId = blk?.placement?.id ?? id
             return (
               <CalendarTaskItem key={id} task={tk} placement={blk?.placement}>
