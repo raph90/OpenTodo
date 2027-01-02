@@ -1,0 +1,1 @@
+- A part of the day now behaves the same everywhere: a timed task moves into Any time on the phone too, a habit with several times keeps them from the Do on row and an Upcoming drag, and This and following keeps the new piece's start and deadline.

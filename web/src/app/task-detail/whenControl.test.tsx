@@ -19,6 +19,7 @@ import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { setupTaskDetailTests } from './taskDetail.testkit'
 import { WhenControl } from './WhenControl'
 import { TaskDraftContext } from './taskDraft'
+import { actionToast, hideActionToast } from '../bulk/toastStore'
 
 setupTaskDetailTests()
 
@@ -431,6 +432,29 @@ describe('WhenControl', () => {
       expect(row(seg).getAttribute('aria-label')).toBe('Time of day')
       expect(place()).toBe(before)
       await unmount()
+    })
+
+    // PR 225 follow-up: the Do on row refuses a part for a habit whose times set its parts, live and in a draft.
+    it('a habit with several times keeps them: a part choice says why, live and in a template draft', async () => {
+      const id = await createTask({ title: 'Water', recurrence: 'every day', due: { date: '2026-10-14', time: '09:00' } } as never)
+      await mutate('task', id, { habit: true, habit_times: ['09:00', '13:00'] })
+      const { seg, unmount } = await mount(id)
+      const from = await mark()
+      await click(option(seg, 'evening'))
+      await waitFor(() => actionToast()?.label === 'Its times set its part of the day', 'the refusal')
+      expect(await queuedFields(id, from)).toEqual({})
+      await unmount()
+      hideActionToast()
+      const task = (await db.tasks.get(id))!
+      const patch = vi.fn()
+      const r = await render(<TaskDraftContext.Provider value={{ task, patch, effects: [], reminders: [],
+        destination: vi.fn(), openEffects: vi.fn(), activity: vi.fn(), points: vi.fn(), reminder: vi.fn() }}>
+        <WhenControl task={task} focus="due" onDone={vi.fn()} />
+      </TaskDraftContext.Provider>)
+      await click(r.container.querySelector<HTMLElement>('[data-time-of-day] [data-segment="evening"]')!)
+      expect(patch).not.toHaveBeenCalled()
+      expect(actionToast()?.label).toBe('Its times set its part of the day')
+      await r.unmount()
     })
 
     it('day parts off: Any time, Evening and Time; Evening on a later day writes the flag and never reads "This Evening"', async () => {
