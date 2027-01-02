@@ -9056,7 +9056,6 @@
   ],
   "For {goals}": [
     "web/src/app/TaskRow.tsx",
-    "web/src/app/goals/PlanTab.tsx",
     "web/src/phone/rowModel.tsx"
   ],
   "Forget all browsers": [
@@ -32617,6 +32616,9 @@
   ],
   "{n} minutes before": [
     "web/src/app/habits/HabitTimesField.tsx"
+  ],
+  "{n} missed": [
+    "web/src/app/goals/PlanTab.tsx"
   ],
   "{n} more": [
     "web/src/app/calendar/EventPeople.tsx",

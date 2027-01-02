@@ -165,6 +165,24 @@ it('shows a goal\'s linked task on the Plan tab', async () => {
   const page = await render(<GoalsScreen tab="plan" />)
   await waitFor(() => !!q(`[data-plan-tab] [data-plan-item="${band}"]`), 'linked row')
   expect(q('[data-plan-goal]')!.textContent).toContain('Wedding ready')
+  // By day, a linked row names its goal too (plan-tab-folds).
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  await waitFor(() => q(`[data-plan-item="${band}"] [data-plan-note]`)?.textContent === 'Wedding ready', 'the goal named')
+  await page.unmount()
+})
+
+// PR 227 review: a start row's goal names stay on one line, as a due row's do.
+it('keeps a linked start row\'s goal names on one line', async () => {
+  const g = await goal()
+  const wedding = await createProject({ name: 'Wedding' })
+  const band = await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-20' } })
+  await updateTask(band, { start: '2026-01-15' })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-grouping]'), 'switch')
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  await waitFor(() => q(`[data-plan-start="${band}"] [data-plan-note]`)?.textContent === 'Wedding ready', 'the goal named')
+  expect(q(`[data-plan-start="${band}"] [data-plan-note]`)!.className).toContain('truncate')
   await page.unmount()
 })
 
@@ -177,6 +195,45 @@ it('shows a monthly habit\'s circles above the weeks of the Plan tab\'s month', 
   await waitFor(() => !!q('[data-plan-length]'), 'switch')
   await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
   await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'month circles')
+  await page.unmount()
+})
+
+// PR 227 review.
+it('folds a goal\'s monthly circles with the goal in the Plan tab\'s Month', async () => {
+  const g = await goal()
+  const read = await habit('Read a chapter', { habit_target: 4, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const wedding = await createProject({ name: 'Wedding' })
+  await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-15' } })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4 && !!q(`[data-plan-goal-fold="${g}"]`), 'month circles')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 0, 'folded with the goal')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'open again')
+  await page.unmount()
+})
+
+// PR 227 review: a goal folded where it has dated items, in a month it has only monthly circles.
+it('shows a folded goal\'s monthly circles in a month where no week gives it a heading', async () => {
+  const g = await createGoal({ title: 'Wedding ready', start_date: '2026-01-12', target_date: '2026-03-31' })
+  const read = await habit('Read a chapter', { habit_target: 4, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const wedding = await createProject({ name: 'Wedding' })
+  await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-15' } })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => !!q(`[data-plan-goal-fold="${g}"]`), 'the goal heading')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 0, 'folded')
+  await click(q('[data-plan-next]')!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'February\'s circles')
+  expect(q(`[data-plan-goal-fold="${g}"]`)).toBeNull()
   await page.unmount()
 })
 
@@ -235,6 +292,54 @@ it('drags a month\'s sector task onto a day of a folded week, opening the month\
   // The landing week is the plan's own choice now: it folds like any other.
   await click(q('[data-plan-week="2026-01-26"] button[aria-expanded="true"]')!)
   await waitFor(() => !q('[data-plan-day="2026-01-28"]'), 'folds again')
+  await page.unmount()
+})
+
+// PR 227 review: a month's sector task of a goal folded elsewhere, dropped on a day, is seen there.
+it('opens a goal folded in another month once a drop gives it a heading', async () => {
+  const g = await createGoal({ title: 'Wedding ready', start_date: '2026-01-12', target_date: '2026-03-31' })
+  const wedding = await createProject({ name: 'Wedding' })
+  await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-15' } })
+  await setGoalLink(g, 'project', wedding)
+  const label = 'l-speech'
+  await db.labels.put({ id: label, name: 'Speech', color: null, deleted_at: null } as never)
+  const speech = await createTask({ title: 'Write the speech' })
+  await updateTask(speech, { labels: [label], sector: '2026-02' })
+  await setGoalLink(g, 'label', label)
+  // An unrelated goal, folded in January too, with only monthly circles in February: it keeps its fold.
+  const other = await createGoal({ title: 'Read more', start_date: '2026-01-12', target_date: '2026-03-31' })
+  const books = await createProject({ name: 'Books' })
+  await createTask({ title: 'Buy a book', project_id: books, due: { date: '2026-01-16' } })
+  await setGoalLink(other, 'project', books)
+  await setGoalLink(other, 'habit', await habit('Read a chapter', { habit_target: 4, habit_period: 'month' }))
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => !!q(`[data-plan-goal-fold="${g}"]`) && !!q(`[data-plan-goal-fold="${other}"]`), 'the goal headings')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await click(q(`[data-plan-goal-fold="${other}"]`)!)
+  await click(q('[data-plan-next]')!)
+  await waitFor(() => !!q(`[data-plan-month-extras] [data-plan-sector-item="${speech}"]`), 'February\'s sector task')
+  const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
+  await act(async () => { q(`[data-plan-sector-item="${speech}"]`)!.dispatchEvent(new PointerEvent('pointerdown', init)) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 80 })) })
+  await waitFor(() => !!q('[data-plan-day="2026-02-10"]'), 'the days open while it drags')
+  document.elementFromPoint = () => q('[data-plan-day="2026-02-10"]')
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: 90 })) })
+  await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 90 })) })
+  await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-02-10', 'due set')
+  await waitFor(() => !!q(`[data-plan-goal="${g}"] [data-plan-item="${speech}"]`), 'seen under its goal')
+  expect(q(`[data-plan-goal-fold="${g}"]`)!.getAttribute('aria-expanded')).toBe('true')
+  // A later edit that gives the other goal a heading leaves its fold as it was.
+  await createTask({ title: 'Return the book', project_id: books, due: { date: '2026-02-12' } })
+  await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal headed, still folded')
+  // Linking it later to the dropped task's label matches the old landing no more: the landing is done.
+  const tally = q(`[data-plan-goal="${other}"] [data-plan-goal-tally]`)!.textContent
+  await setGoalLink(other, 'label', label)
+  await waitFor(() => q(`[data-plan-goal="${other}"] [data-plan-goal-tally]`)?.textContent !== tally, 'the other goal counts the speech')
+  expect(q(`[data-plan-goal-fold="${other}"]`)!.getAttribute('aria-expanded')).toBe('false')
+  await click(q('[data-plan-prev]')!)
+  await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal still folded in January')
   await page.unmount()
 })
 
