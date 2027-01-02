@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Whether the fork's deploy may skip its tests (fork/CHANGES.md "Deploy reuses PR tests"):
+// Whether the fork's deploy may skip its tests (fork/changes/deploy-reuses-pr-tests.md):
 // only for a merge commit whose tree is exactly its pull request head's tree, when that head
 // already contained main as it was before the merge (the branch was up to date) and has a
 // successful pull_request run of the Fork deploy workflow. The run tested GitHub's merge of the

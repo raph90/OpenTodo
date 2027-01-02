@@ -1,4 +1,4 @@
-// The deploy's skip decision (fork/CHANGES.md "Deploy reuses PR tests"), with Git and Actions mocked.
+// The deploy's skip decision (fork/changes/deploy-reuses-pr-tests.md), with Git and Actions mocked.
 import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'

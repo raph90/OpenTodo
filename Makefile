@@ -421,6 +421,8 @@ tokens-native:
 ## the bridge contract's generator test and generated files (mobile/contract/README.md);
 ## the native kit's tokens (native-kit D1).
 repo-check:
+	node --test scripts/fork-changes.test.mjs
+	node scripts/fork-changes.mjs
 	node --test scripts/bridge-contract.test.mjs
 	node scripts/bridge-contract.mjs --check
 	node --test scripts/tokens.test.mjs
