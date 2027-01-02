@@ -1139,7 +1139,8 @@ function RowTick({ name, ticked, showCheckbox, onTick }: { name: string; ticked:
   return (
     <label className={`absolute inset-0 cursor-pointer items-center justify-center pointer-fine:-inset-0.5 pointer-coarse:-inset-3.5 ${showCheckbox || ticked ? 'inline-flex' : 'hidden'}`}>
       <input type="checkbox" className="row-tick size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" checked={ticked} aria-label={t('Select {title}', { title: name })} data-tick
-        onClick={(e) => { e.stopPropagation(); e.preventDefault(); onTick(e.shiftKey) }} onChange={() => {}} />
+        // No preventDefault: a cancelled click makes the browser undo its toggle after React has drawn `ticked`, so a box clicked into the selection stayed empty.
+        onClick={(e) => { e.stopPropagation(); onTick(e.shiftKey) }} onChange={() => {}} />
     </label>
   )
 }
