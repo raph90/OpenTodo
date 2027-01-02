@@ -250,6 +250,24 @@ function fieldPred(def: FieldDef, n: Extract<Node, { kind: 'field' }>, today: st
 }
 
 /** Compile an AST into a predicate. Deleted tasks never match; open-only unless the query mentions state. */
+
+/** `@@name`: the label and its sublabels at any depth, following the raw pointers as the server does (nested-labels D5). */
+function withSubLabels(ids: readonly string[], labels: Label[]): string[] {
+  const set = new Set(ids)
+  for (const id of ids) for (const d of descendants(id, labels)) set.add(d)
+  return [...set]
+}
+
+/** Tasks carrying any of the labels: several may share a name after concurrent creation. */
+function labelMatch(ids: readonly string[]): (task: Task) => boolean {
+  if (ids.length === 1) {
+    const id = ids[0]
+    return (task) => task.labels.includes(id)
+  }
+  const set = new Set(ids)
+  return (task) => task.labels.some((id) => set.has(id))
+}
+
 /** `assigned: me` is the viewer; any other name matches every member with that name or email. */
 function assignedTo(name: string, ctx: FilterContext, warn: (message: string) => void): Pred {
   if (name.toLocaleLowerCase() === 'me') {
@@ -346,13 +364,7 @@ export function compile(ast: Node, given: FilterContext): CompiledFilter {
           warn(t('No label named "{name}"', { name: n.name }))
           return NEVER
         }
-        // Several labels may share a name after concurrent creation: any of them matches.
-        if (ids.length === 1) {
-          const id = ids[0]
-          return (task) => task.labels.includes(id)
-        }
-        const set = new Set(ids)
-        return (task) => task.labels.some((id) => set.has(id))
+        return labelMatch(n.descendants ? withSubLabels(ids, liveLabels as Label[]) : ids)
       }
       case 'project': {
         const ids = idsNamed(projectsByName, n.name)

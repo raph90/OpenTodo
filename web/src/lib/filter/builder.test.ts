@@ -11,7 +11,7 @@ const DOC_EXAMPLES = [...filtersDoc.matchAll(/```filter\n([\s\S]*?)```/g)].map((
 const GO_EDGES = [
   '@work & due <= tomorrow & p1', '@errand | @call & p1', '(@errand | @call) & p1', 'due<=tomorrow',
   '#"Client A"', '@"follow up"', 'p1 & completed', 'completed | open', 'due = today', 'due <= today',
-  '!!p1', '##Work & !(#Home | no project)', 'search:milk', 'search: "oat milk"', 'SEARCH: x',
+  '!!p1', '##Work & !(#Home | no project)', '@@Work & !@Meetings', '@@"follow up" | p1', 'search:milk', 'search: "oat milk"', 'SEARCH: x',
   'created > 7 days ago', 'due before monday', 'due after 2026-02-28', 'P2', '@"a \\"quoted\\" name"',
   'no date | no time | no labels', '@Café & #プロジェクト',
   'deadline <= 3 days', '#Work & no deadline', 'deadline >= today & no date', 'deadline before friday',

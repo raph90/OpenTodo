@@ -245,10 +245,12 @@ type compiler struct {
 	sections       map[string][]string
 	children       map[string][]string
 	parent         map[string]string
-	fields         map[string][]Row
-	blocked        map[string]bool
-	flow           flow.States
-	tomorrow       string
+	// labelChildren are the live sublabels of each label (nested-labels D5), for `@@`.
+	labelChildren map[string][]string
+	fields        map[string][]Row
+	blocked       map[string]bool
+	flow          flow.States
+	tomorrow      string
 }
 
 func (k *compiler) warn(msg string) {
@@ -265,10 +267,13 @@ func Compile(ast *Node, c Context) (Pred, []string, error) {
 		c.Zone = time.UTC
 	}
 	k := &compiler{c: c, labels: map[string][]string{}, projects: map[string][]string{}, sectionProject: map[string]string{}, sections: map[string][]string{}, children: map[string][]string{}, parent: map[string]string{},
-		fields: map[string][]Row{}, tomorrow: shiftISO(c.Today, 1)}
+		labelChildren: map[string][]string{}, fields: map[string][]Row{}, tomorrow: shiftISO(c.Today, 1)}
 	for _, l := range c.Labels {
 		if isNull(l["deleted_at"]) {
 			k.labels[nameKey(str(l, "name"))] = append(k.labels[nameKey(str(l, "name"))], str(l, "id"))
+			if p := str(l, "parent_id"); p != "" {
+				k.labelChildren[p] = append(k.labelChildren[p], str(l, "id"))
+			}
 		}
 	}
 	for _, p := range c.Projects {
@@ -348,6 +353,17 @@ func (k *compiler) build(n *Node) (Pred, error) {
 		if ids == nil {
 			k.warn(`No label named "` + n.Name + `"`)
 			return never, nil
+		}
+		if n.Descendants {
+			set := map[string]bool{}
+			for _, id := range ids {
+				set[id] = true
+				walkChildren(k.labelChildren, id, set)
+			}
+			ids = ids[:0:0]
+			for id := range set {
+				ids = append(ids, id)
+			}
 		}
 		return func(t Row) bool { return anyIn(listOf(t["labels"]), ids) }, nil
 	case KindSection:
@@ -433,10 +449,16 @@ func (k *compiler) build(n *Node) (Pred, error) {
 }
 
 func (k *compiler) descend(id string, set map[string]bool) {
-	for _, c := range k.children[id] {
+	walkChildren(k.children, id, set)
+}
+
+// walkChildren adds every id below id to set, following raw parent pointers; the
+// set stops a cycle from concurrent moves.
+func walkChildren(children map[string][]string, id string, set map[string]bool) {
+	for _, c := range children[id] {
 		if !set[c] {
 			set[c] = true
-			k.descend(c, set)
+			walkChildren(children, c, set)
 		}
 	}
 }

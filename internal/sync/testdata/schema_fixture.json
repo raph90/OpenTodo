@@ -186,6 +186,7 @@
       "icon",
       "manual_order",
       "name",
+      "parent_id",
       "position",
       "row_layout",
       "sort_by",

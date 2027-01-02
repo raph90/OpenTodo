@@ -5,7 +5,7 @@ import { keysOf } from '../lib/shortcuts'
 import { Button, DESKTOP_HEADER_QUERY, EmptyState, IconButton, Kbd, PageBody, PageHeader, useConfirm, useMediaQuery } from '../ui'
 import { t } from '../lib/i18n'
 import type { Route } from './router'
-import { LabelRow, NewLabelForm, duplicatePair, mergeConfirm, useLabelData, useLabelDrag } from './LabelsView'
+import { LabelRow, NewLabelForm, duplicatePair, mergeConfirm, useLabelData, useLabelDrag, useLabelTree } from './LabelsView'
 
 /** The `g l` overview (labels-and-menus 5.3): a list you manage. */
 export function LabelsView({ route }: { route: Route }) {
@@ -14,7 +14,8 @@ export function LabelsView({ route }: { route: Route }) {
   const [swapped, setSwapped] = useState(false)
   const confirm = useConfirm()
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
-  const { drop, start } = useLabelDrag()
+  const labelTree = useLabelTree(labels)
+  const { drop, start } = useLabelDrag(labelTree.tree, labelTree.collapsed)
   const pair = useMemo(() => duplicatePair(labels), [labels])
   const [source, target] = pair ? (swapped ? [pair[1], pair[0]] : pair) : [null, null]
   return (
@@ -34,7 +35,7 @@ export function LabelsView({ route }: { route: Route }) {
         </div>
       )}
       <div className="space-y-0.5">
-        {labels.map((l) => <LabelRow key={l.id} label={l} labels={labels} count={counts.get(l.id)} duplicate={duplicates.has(l.id)} route={route} drop={drop} onDragStart={start} />)}
+        {labelTree.rows.map((r) => <LabelRow key={r.label.id} label={r.label} labels={labels} tree={{ ...r, nested: labelTree.nested }} count={counts.get(r.label.id)} duplicate={duplicates.has(r.label.id)} route={route} drop={drop} onDragStart={start} />)}
       </div>
       {labels.length === 0 && !adding && (
         <EmptyState icon="tag" title={t('No labels yet')} body={<>{t.rich('Labels group tasks across projects. Add one to a selected task with {kbd}, or create one here.', { kbd: <Kbd hint k={keysOf('list.labels')} /> })}</>}

@@ -371,8 +371,76 @@ func (s *Server) validateParent(ctx context.Context, entity, id string, body map
 		return s.validateTaskParent(ctx, uid, id, body, existing)
 	case "project":
 		return s.validateProjectParent(ctx, uid, id, body)
+	case "label":
+		return s.validateLabelParent(ctx, uid, id, body, existing)
 	}
 	return nil
+}
+
+// validateLabelParent enforces the label tree rules on REST writes (OpenSpec
+// change nested-labels, D6): a parent must be a live label of the same
+// workspace, and must not be the label itself or one of its sublabels. As for
+// projects, sync ops are never rejected; clients break cycles by display.
+func (s *Server) validateLabelParent(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
+	raw, has := body["parent_id"]
+	if !has || string(raw) == "null" {
+		return nil
+	}
+	var parentID string
+	if err := json.Unmarshal(raw, &parentID); err != nil || parentID == "" {
+		return fmt.Errorf("%w: label.parent_id must be null or a label id", errInvalidParent)
+	}
+	if parentID == id {
+		return fmt.Errorf("%w: label.parent_id: a label cannot be its own parent", errInvalidParent)
+	}
+	parent, err := s.sync.Get(ctx, uid, "label", parentID)
+	if err != nil {
+		return err
+	}
+	if parent == nil || parent.Deleted() {
+		return fmt.Errorf("%w: label.parent_id: parent label not found", errInvalidParent)
+	}
+	ws := idOf(body["workspace_id"])
+	if _, has := body["workspace_id"]; !has && existing != nil {
+		ws = idOf(existing["workspace_id"])
+	}
+	if idOf(parent["workspace_id"]) != ws {
+		return fmt.Errorf("%w: label.parent_id: parent must be in the same workspace", errInvalidParent)
+	}
+	cycle, err := s.chainReaches(ctx, uid, "label", parentID, parent, id)
+	if err != nil {
+		return err
+	}
+	if cycle {
+		return fmt.Errorf("%w: label.parent_id: parent is a sublabel of the label", errInvalidParent)
+	}
+	return nil
+}
+
+// labelDeleteOps move the sublabels of a label being deleted up one level, to
+// its parent (nested-labels D4), in the same write as the deletion, as the app
+// does. Nothing when the write does not delete a live label.
+func (s *Server) labelDeleteOps(ctx context.Context, uid, id string, body, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
+	raw, has := body["deleted_at"]
+	if !has || string(raw) == "null" || existing == nil || existing.Deleted() {
+		return nil, nil
+	}
+	labels, err := s.sync.List(ctx, uid, "label", false)
+	if err != nil {
+		return nil, err
+	}
+	up := existing["parent_id"]
+	if len(up) == 0 {
+		up = json.RawMessage("null")
+	}
+	var ops []opsync.Op
+	for _, l := range labels {
+		if l.Deleted() || idOf(l["parent_id"]) != id || idOf(l["id"]) == id {
+			continue
+		}
+		ops = append(ops, opsync.Op{ID: ids.New(), Entity: "label", EntityID: idOf(l["id"]), Field: "parent_id", Value: up, TS: ts, Device: serverDevice})
+	}
+	return ops, nil
 }
 
 func (s *Server) parentError(w http.ResponseWriter, err error) {
@@ -594,8 +662,12 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var extra []opsync.Op
 	ts := s.opTS()
+	extra, err := s.labelPatchOps(r.Context(), entity, r.PathValue("id"), body, existing, ts)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
 	if entity == "reminder" {
 		if msg, err := s.completeReminderBody(r.Context(), userFrom(r.Context()).ID, body, existing); err != nil {
 			s.internal(w, err)
@@ -692,29 +764,40 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	body := map[string]json.RawMessage{"deleted_at": json.RawMessage(fmt.Sprint(s.now().UnixMilli()))}
 	ts := s.opTS()
-	var extra []opsync.Op
-	if entity == "task" {
-		changes := agenttools.ChangeSet{{Entity: "task", EntityID: r.PathValue("id"), Patch: body}}
-		extra, err = s.appendLinkedOps(r.Context(), userFrom(r.Context()).ID, changes, nil, ts)
-		if err != nil {
-			s.internal(w, err)
-			return
-		}
-	}
-	if entity == "section" {
-		// Its open tasks fall back to "No section" in the same batch (board-view).
-		if extra, err = s.sectionDeleteOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), ts); err != nil {
-			s.internal(w, err)
-			return
-		}
-	}
-	if entity == "tracker_section" {
-		if extra, err = s.trackerSectionDeleteOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), ts); err != nil {
-			s.internal(w, err)
-			return
-		}
+	extra, err := s.deleteExtraOps(r.Context(), entity, r.PathValue("id"), body, existing, ts)
+	if err != nil {
+		s.internal(w, err)
+		return
 	}
 	s.writeFieldsAt(w, r, entity, r.PathValue("id"), body, http.StatusNoContent, extra, ts)
+}
+
+// labelPatchOps are the sublabel moves of a PATCH on a label (none for another entity):
+// a deleted label's sublabels move up one level in the same batch (nested-labels D4).
+func (s *Server) labelPatchOps(ctx context.Context, entity, id string, body map[string]json.RawMessage, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
+	if entity != "label" {
+		return nil, nil
+	}
+	return s.labelDeleteOps(ctx, userFrom(ctx).ID, id, body, existing, ts)
+}
+
+// deleteExtraOps are the ops a DELETE writes beside the entity's own, in the same batch.
+func (s *Server) deleteExtraOps(ctx context.Context, entity, id string, body map[string]json.RawMessage, existing opsync.Entity, ts int64) ([]opsync.Op, error) {
+	uid := userFrom(ctx).ID
+	switch entity {
+	case "task":
+		changes := agenttools.ChangeSet{{Entity: "task", EntityID: id, Patch: body}}
+		return s.appendLinkedOps(ctx, uid, changes, nil, ts)
+	case "section":
+		// Its open tasks fall back to "No section" in the same batch (board-view).
+		return s.sectionDeleteOps(ctx, uid, id, ts)
+	case "tracker_section":
+		return s.trackerSectionDeleteOps(ctx, uid, id, ts)
+	case "label":
+		// Its sublabels move up one level in the same batch (nested-labels D4).
+		return s.labelDeleteOps(ctx, uid, id, body, existing, ts)
+	}
+	return nil, nil
 }
 
 // fieldOps turns the fields of one entity into server-stamped ops.

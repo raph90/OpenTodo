@@ -14,7 +14,7 @@ import { setCollapsed } from './collapsedRows'
 import { useMembershipMap } from '../../lib/localData'
 import { preferredPlacement, USER_PREFS_ID } from '../../lib/userPrefs'
 import { useMarkProjectSeen } from '../../lib/feed'
-import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, labelPageCount, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
 import { useDayOrderDrop } from './useDayOrderDrop'
 import { withSlotDrops } from './slotDrop'
 import type { TodayListDrop } from './useListDrag'
@@ -464,7 +464,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const lead = useTodayLead(route.view === 'today', today, m.dt.formatDate(today, 'heading'), listedTasks, m.closed)
   // The tracked total opens Statistics on Today, where the day's entries are listed (statistics-time-entries D7).
   const todayMeta = lead.tracked ? <>{lead.text} · <TrackedLink text={lead.tracked} /></> : lead.text
-  const meta = useWithMethod(methodMove, route.view === 'today' ? todayMeta : route.view === 'label' ? rows.length : route.view === 'inbox' ? inbox.meta : undefined)
+  const meta = useWithMethod(methodMove, route.view === 'today' ? todayMeta : route.view === 'label' ? labelPageCount(groups, rows) : route.view === 'inbox' ? inbox.meta : undefined)
   const methodSubtitle = useWithMethod(methodMove, undefined)
   const title = listTitle(route.view, currentProject?.name, currentLabel?.name, currentPlace?.name)
 

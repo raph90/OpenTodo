@@ -28,13 +28,15 @@ Labels are personal. In a shared project, other members don't see the labels you
 
 ## See everything with one label
 
-Once you have a label, the **Labels** group in the sidebar lists your labels; it starts folded on a new device. The number of open tasks for each is on the labels page (<kbd>g</kbd> <kbd>l</kbd>) and in the label's header (in the sidebar with [every count on](sidebar-counts-and-order.md)). Select one to see all its tasks, grouped by project ([or another way](group-and-order.md)); a task you add there with [quick add](quick-add.md) gets the label. **Pin to sidebar** in a label's menu (in the sidebar, on the labels page or in the label's header) adds it to **Favourites** at the top of the sidebar.
+The **Labels** group in the sidebar lists your labels; it starts folded on a new device. The number of open tasks for each is on the labels page (<kbd>g</kbd> <kbd>l</kbd>) and in the label's header (in the sidebar with [every count on](sidebar-counts-and-order.md)). Select one to see all its tasks, grouped by project ([or another way](group-and-order.md)); a task you add there with [quick add](quick-add.md) gets the label. **Pin to sidebar** in a label's menu (in the sidebar, on the labels page or in the label's header) adds it to **Favourites** at the top of the sidebar.
+
+Labels can sit under other labels: see [Sublabels](sublabels.md).
 
 **All** next to Labels (or <kbd>g</kbd> <kbd>l</kbd>) opens the labels page, where you rename, recolour, reorder, merge and delete labels: see [Manage labels](manage-labels.md).
 
 ## Find tasks with a filter
 
-Open **Filter** in the sidebar (or press <kbd>g</kbd> <kbd>f</kbd>) and type a query. Results appear as you type, grouped by project. Rather not type? **+ Condition** above the input builds the query for you ([the builder](filters.md#build-a-filter-without-typing)).
+Open **Filter** in the sidebar (or press <kbd>g</kbd> <kbd>f</kbd>) and type a query. Results appear as you type, grouped by project. **+ Condition** above the input builds the query for you ([the builder](filters.md#build-a-filter-without-typing)).
 
 <picture><source srcset="images/filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/filter-light.webp" alt="The New view page with the query (@call | @errand) & due <= 7 days and the matching tasks below."></picture>
 
@@ -43,6 +45,7 @@ A query combines small pieces:
 | Piece | Means | Example |
 | --- | --- | --- |
 | `@name` | has this label | `@call` |
+| `@@name` | has this label or one of its sublabels | `@@Work` |
 | `#name` | in this project | `#Work` |
 | `##name` | in this project or its sub-projects | `##Work` |
 | `p1` … `p4` | priority | `p1` |
@@ -79,5 +82,4 @@ When a query is useful, keep it: press <kbd>s</kbd> in the results, give it a na
 
 - Labels for context work well: `@call`, `@computer`, `@errand`, `@home`. Then a view like `@errand & due <= 2 days` is your shopping list.
 - A `@waiting` label plus a pinned "Waiting on others" view makes follow-ups hard to forget.
-- Filters run on your device. They're instant, and they work offline.
 - Labels and saved views belong to one [workspace](workspaces.md), so the same name can exist in two of them.

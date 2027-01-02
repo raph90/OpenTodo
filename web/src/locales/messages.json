@@ -4723,6 +4723,7 @@
     "web/src/app/views/DisplayOptionsBody.tsx"
   ],
   "Collapse {name}": [
+    "web/src/app/LabelsView.tsx",
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
@@ -8267,6 +8268,7 @@
     "web/src/phone/components/PhoneRow.tsx"
   ],
   "Expand {name}": [
+    "web/src/app/LabelsView.tsx",
     "web/src/app/ProjectsTable.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/SubProjects.tsx",
@@ -10901,6 +10903,9 @@
   "Include sub-projects ({n})": [
     "web/src/app/ShareSubprojects.tsx"
   ],
+  "Include sublabels": [
+    "web/src/app/filter/ConditionEditor.tsx"
+  ],
   "Include task titles": [
     "web/src/app/NotificationChannelEditor.tsx",
     "web/src/app/NotificationsSettings.tsx",
@@ -11451,6 +11456,9 @@
     "web/src/lib/undoActions.ts"
   ],
   "Label is {name}": [
+    "web/src/app/filter/conditionText.ts"
+  ],
+  "Label is {name} or a sublabel": [
     "web/src/app/filter/conditionText.ts"
   ],
   "Label menu": [
@@ -13278,6 +13286,7 @@
     "web/src/app/calendar/occurrenceMenu.tsx"
   ],
   "Move to": [
+    "web/src/app/LabelsView.tsx",
     "web/src/app/goals/GoalPlan.tsx",
     "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/planLinked.tsx",
@@ -16366,7 +16375,8 @@
   "Open {name}": [
     "web/src/app/goals/PlanTab.tsx",
     "web/src/app/goals/StatBreakdown.tsx",
-    "web/src/app/task-detail/AttachmentsRow.tsx"
+    "web/src/app/task-detail/AttachmentsRow.tsx",
+    "web/src/app/task-list/ListGroups.tsx"
   ],
   "Open {name} link": [
     "web/src/app/task-detail/FieldsGroup.tsx"
@@ -25602,6 +25612,7 @@
     "web/src/ui/icons/catalogue.ts"
   ],
   "Top level": [
+    "web/src/app/LabelsView.tsx",
     "web/src/app/SidebarProjects.tsx",
     "web/src/app/TemplateDialogs.tsx",
     "web/src/app/templates/TemplateLibrary.tsx"
@@ -32074,6 +32085,9 @@
   ],
   "{n, plural, one {Its sub-project moves up one level.} other {Its # sub-projects move up one level.}}": [
     "web/src/app/menus/projectMenu.tsx"
+  ],
+  "{n, plural, one {Its sublabel moves up one level.} other {Its # sublabels move up one level.}}": [
+    "web/src/app/LabelsView.tsx"
   ],
   "{n, plural, one {Kept for # day} other {Kept for # days}}": [
     "web/src/app/habits/HabitPage.tsx",

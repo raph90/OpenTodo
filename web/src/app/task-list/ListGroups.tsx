@@ -6,14 +6,16 @@ import type { DayEntry, PlacedEntry } from '../../lib/dayTimeline'
 import { lazy } from '../../lib/lazy'
 import { t, useLanguageVersion } from '../../lib/i18n'
 import { BLOCKED_OPEN_KEY, EMPTY_SECTIONS, flatRow, SUB_PROJECTS, subProjectLead, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
-import type { DropAt } from '../listDrop'
+import { ROW_STEP_REM, type DropAt } from '../listDrop'
+import { navigate } from '../router'
+import { MAX_INDENT } from '../TaskRow'
 import { peopleNames } from '../../lib/sharing'
 import { taskPeople } from '../../lib/people'
 import type { Progress } from '../../lib/subtasks'
 import type { HabitStats } from '../../lib/habits'
 import type { RowLayout } from '../../lib/rowLayout'
 import type { FieldDef, Label, Membership, Project, RowProperty, Task } from '../../lib/types'
-import { Button, DESKTOP_HEADER_QUERY, Icon, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, IconButton, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
 
 // Upcoming's projected rows load with their switch (series-occurrences D4).
 const ProjectedGroupRows = lazy(() => import('./ProjectedGroupRows'))
@@ -316,7 +318,7 @@ export function rowRenderer(c: RowContext): RenderRow {
             || (!!c.withSubProjectsOf && r.task.project_id !== c.withSubProjectsOf)}
           logbook={c.view === 'completed'}
           implied={r.implied}
-          omitLabel={c.view === 'label' ? c.labelId : undefined}
+          omitLabel={r.implied?.label ?? (c.view === 'label' ? c.labelId : undefined)}
           selected={!ghost && r.task.id === c.selectedId}
           progress={c.progress.get(r.task.id)}
           blockedBy={c.blocked.get(r.task.id)}
@@ -880,11 +882,13 @@ function inTable(table: boolean, header: ReactNode): ReactNode {
 }
 
 /** A date, project, Later or Blocked group; collapsible per device. */
-function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, renderRow, renderEntry, earlierActions, projects, fieldColumns, eventsFor, summarised, todayDropTarget, activeTodayDrop, contextualDrag, editable }: GroupedListProps & { g: ListGroup; rowList: RowList }) {
+function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, renderRow, renderEntry, earlierActions, projects, labels, fieldColumns, eventsFor, summarised, todayDropTarget, activeTodayDrop, contextualDrag, editable }: GroupedListProps & { g: ListGroup; rowList: RowList }) {
   const events = view === 'upcoming' ? eventsFor?.(g.key) ?? null : null
   const entries = renderEntry ? g.entries : undefined
   if (g.rows.length === 0 && g.folded === undefined && !g.projected?.length && !events && !entries?.length) return null
   const project = g.project ? projects.find((pr) => pr.id === g.project) : undefined
+  // A sublabel's section (nested-labels D3): indented by its depth, its heading opens the sublabel's page.
+  const subLabel = g.subLabel ? labels.find((l) => l.id === g.subLabel) : undefined
   // Today's Earlier group (page-rhythm D5): folded above five tasks until this device chooses;
   // Upcoming's Start with Today shares the choice (upcoming-start-with-today D2).
   const earlier = (view === 'today' || view === 'upcoming') && g.key === 'earlier'
@@ -899,14 +903,16 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
   const closedDay = collapsed && liveRows(g.rows) > 0 && (summary || (view === 'upcoming' && (!!g.dropDay || g.key === 'day:all')))
   const section = (
     // Upcoming's day groups take a dragged task anywhere on them (upcoming-drag), resolved by the drag as `drop:day:<date>`.
-    <section className={`${closedDay ? 'mb-1' : 'mb-3'}${g.edge ? ' border-s-[3px] border-strong ps-1' : ''}${g.dropDay ? ' rounded-control data-drop-active:ring-2 data-drop-active:ring-accent' : ''}${activeTodayDrop === g.key ? ' rounded-control ring-2 ring-accent' : ''}`} data-group={g.key} data-day-summary-bar={closedDay ? '' : undefined}
+    // A nested section steps in on a wide screen only; on a phone every group starts at the same edge.
+    <section className={`${closedDay || subLabel ? 'mb-1' : 'mb-3'}${g.depth && subLabel ? ' md:ps-(--sub-label-indent)' : ''}${g.edge ? ' border-s-[3px] border-strong ps-1' : ''}${g.dropDay ? ' rounded-control data-drop-active:ring-2 data-drop-active:ring-accent' : ''}${activeTodayDrop === g.key ? ' rounded-control ring-2 ring-accent' : ''}`} data-group={g.key} data-day-summary-bar={closedDay ? '' : undefined}
       data-drop-target={todayDropTarget?.(g) ? `today-group:${g.key}` : undefined}
-      data-task-drop={g.dropDay ? `day:${g.dropDay}` : undefined}
-      style={g.edge && project?.color ? { borderInlineStartColor: project.color } : undefined}>
+      data-task-drop={g.dropDay ? `day:${g.dropDay}` : undefined} data-sub-label={g.subLabel}
+      style={g.edge && project?.color ? { borderInlineStartColor: project.color } : g.depth && g.subLabel ? { '--sub-label-indent': `${Math.min(g.depth, MAX_INDENT) * ROW_STEP_REM}rem` } as CSSProperties : undefined}>
       {g.folded !== undefined ? inTable(fieldColumns, barDrop(editable && g.dropProject ? taskDrop.project(g.dropProject) : undefined, (
         <ListGroupHeader title={g.heading ?? ''} count={g.count} detail={g.folded ? g.detail : undefined} collapsed={g.folded} onToggle={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)}
-          completed={view === 'today' && g.key === 'done'} countLabel={g.key === 'done' ? completedCount : undefined}
-          actions={view === 'today' && g.key === 'done' ? <LogWinAction /> : undefined}
+          completed={view === 'today' && g.key === 'done'} countLabel={g.key === 'done' ? completedCount : undefined} kind={subLabel ? 'named' : undefined}
+          icon={subLabel?.icon ?? undefined} level={subLabel && g.depth ? 3 : undefined}
+          actions={view === 'today' && g.key === 'done' ? <LogWinAction /> : subLabel ? <OpenLabelAction label={subLabel} /> : undefined}
           actionsAlwaysVisible={g.key === 'done'} />
       ))) : g.heading && inTable(fieldColumns, barDrop(g.dropPart && `part:${g.dropPart}`, (
         <ListGroupHeader title={g.heading} count={g.note || (events && liveRows(g.rows) === 0) ? undefined : liveRows(g.rows)} note={activeTodayDrop === g.key ? t('Move to {project}', { project: g.heading }) : g.note} kind={g.named ? 'named' : 'generated'}
@@ -931,6 +937,15 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
   )
   // Completed by day, then project: the day's heading above its first project block.
   return g.over ? <><h2 className="mt-4 mb-1 px-1 text-body font-semibold text-strong" data-day-heading>{g.over}</h2>{section}</> : section
+}
+
+/** A sublabel section's way to its own page (nested-labels D3). */
+function OpenLabelAction({ label }: { label: Label }) {
+  return (
+    // Desktop only: on a phone the drawer opens each sublabel, and an arrow per heading would crowd the list.
+    <IconButton icon="arrow-right" size="sm" label={t('Open {name}', { name: label.name })} className="touch-target max-md:hidden" data-open-sub-label={label.id}
+      onClick={() => navigate({ view: 'label', id: label.id })} />
+  )
 }
 
 /** The device key that records a summarised day as opened (the collapsed-groups store keeps the exceptions). */

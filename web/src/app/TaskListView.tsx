@@ -20,7 +20,7 @@ import { GoalTrackerStrip } from './goals/GoalTrackers'
 import { lazy, preloadable } from '../lib/lazy'
 import { ProjectCalendarLayout } from './task-list/listExtras'
 import { t } from '../lib/i18n'
-import { flatRow, subProjectLead } from '../lib/listGroups'
+import { flatRow, subLabelTrail, subProjectLead } from '../lib/listGroups'
 import { canEditProject, canEditTasks, roleOf } from '../lib/sharing'
 import { LOGBOOK_PAGE } from '../lib/logbook'
 import { setCompletedDisplay } from '../lib/completedDisplay'
@@ -170,7 +170,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
           {own.length === 0 && !upcomingCal.hasEvents && !taskGroups.find((g) => g.key === 'all')?.folded && !(board || m.liveSections.length > 0) && (m.duration || m.queryFilter?.query || completedNarrowed
             ? <FilteredEmpty onClear={() => { m.chooseDuration(null); m.queryFilter?.setQuery(''); m.setCompletedQuery(''); if (completedNarrowed) setCompletedDisplay({ projects: [] }) }} />
             // A project led by its Sub-projects group has content at the top: no empty page above it (#3180).
-            : subProjectLead(taskGroups) ? null
+            : subProjectLead(taskGroups) || subLabelTrail(taskGroups) ? null
             : <EmptyState view={route.view} waiting={groups.find((g) => g.key === 'blocked')?.count ?? 0} readOnly={m.projectReadOnly}
                 completed={hiddenDone} onShowCompleted={showCompleted} />)}
 

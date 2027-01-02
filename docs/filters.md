@@ -24,7 +24,7 @@ query    := or
 or       := and ( "|" and )*
 and      := not ( "&" not )*
 not      := "!" not | "(" or ")" | term
-term     := "@" name                       label
+term     := "@@" name | "@" name           label with / without sublabels
           | "##" name | "#" name           project with / without sub-projects
           | "p1" | "p2" | "p3" | "p4"      priority
           | ("due" | "created" | "deadline" | "start" | "completed") cmp date
@@ -83,6 +83,7 @@ text     := word | '"' chars '"'
 | Term | Matches |
 | --- | --- |
 | `@name` | tasks carrying the label with that name |
+| `@@name` | tasks carrying that label or any of its sublabels, at any depth |
 | `#name` | tasks in the project with that name |
 | `##name` | tasks in that project or in any of its sub-projects, at any depth |
 | `p1` … `p4` | tasks with that priority (`p1` is the highest, `p4` the default, shown as no priority) |

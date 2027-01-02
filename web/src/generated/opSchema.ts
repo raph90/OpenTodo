@@ -639,6 +639,13 @@ export interface LabelFields {
   /** Workspace of the label, null for the default (OpenSpec change workspaces). */
   workspace_id?: string | null
   /**
+   * The parent label (OpenSpec change nested-labels, design D1), null for a
+   * top-level label. The tree is derived on read like a project's: a parent
+   * that is deleted, unknown or in another workspace makes the label a root,
+   * and a cycle from concurrent moves is broken by the newest clock. Additive.
+   */
+  parent_id?: string | null
+  /**
    * Display options of the label's page (OpenSpec change list-display-options,
    * design D1): grouping, order and direction, enumerations carried as strings
    * like a view's; "" or an unknown value reads as the default. Labels are
@@ -2308,7 +2315,7 @@ export const OP_DEFAULTS = {
     title: '', notes_doc: '', description: '', project_id: null, labels: [], position: 0, created_at: 0, deleted_at: null, workspace_id: null, template: false, shelved_at: null, day: '', appends: {},
   } satisfies Omit<Note, 'id' | '_clock'>,
   label: {
-    name: '', color: '#64748b', position: 0, icon: null, created_at: 0, deleted_at: null, workspace_id: null, group_by: '', sort_by: '', sort_dir: '', row_layout: '', hidden_props: [], undated: '', completed: '', manual_order: [],
+    name: '', color: '#64748b', position: 0, icon: null, created_at: 0, deleted_at: null, workspace_id: null, parent_id: null, group_by: '', sort_by: '', sort_dir: '', row_layout: '', hidden_props: [], undated: '', completed: '', manual_order: [],
   } satisfies Omit<Label, 'id' | '_clock'>,
   view: {
     name: '', query: '', kind: 'list', group_by: 'project', sort_by: 'due', sort_dir: 'asc', pinned: false, position: 0, color: '#64748b', panels: [], cards: [], on_drop: null, layout: 'list', show_completed: false, hidden_props: [], undated: '', row_layout: '', card_notes: false, subtasks: '', created_at: 0, deleted_at: null, workspace_id: null, icon: null, manual_order: [],

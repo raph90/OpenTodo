@@ -1144,7 +1144,8 @@ curl -X PATCH -H "Authorization: Bearer $T" -d '{"fields":{"<cost>":"cheap"}}' $
 | `name` | string | required on create, must not be blank; uniqueness is advisory (the app refuses duplicates per device, the API accepts them so merges stay possible) |
 | `color` | string | CSS colour; picked from the palette when omitted on create |
 | `icon` | string or null | an icon name from the app's set, shown in the project's colour; null (the default) shows a colour dot. Clients that do not know the field ignore it |
-| `position` | number | sidebar order; defaults to the creation time |
+| `position` | number | sidebar order among the label's siblings; defaults to the creation time |
+| `parent_id` | string or null | the label it sits under (OpenSpec change `nested-labels`); null (the default) at the top level. A label that is not a live label of the same workspace, the label itself or one of its sublabels is 400 `invalid_input`. Deleting a label moves its sublabels to its own parent in the same write |
 | `workspace_id` | string or null | the workspace the label belongs to, where it shows under Labels and in filters; null (the default) for the default workspace |
 | `group_by`, `sort_by`, `sort_dir`, `row_layout` | string | the label page's display options as the app stores them (`""` reads as the default); not checked by the API |
 | `manual_order` | string[] | the label page's own manual order (OpenSpec change `view-manual-order`): task ids placed by hand, at most 500 distinct ids; absent or `[]` until the app places a task; replaced as a whole on PATCH; ids are not checked |

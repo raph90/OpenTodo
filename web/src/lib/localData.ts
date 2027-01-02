@@ -23,7 +23,7 @@ import { db, getMeta, localEpoch, setMeta, type AttachmentBlob } from './db'
 import { rememberFieldNames } from './fieldNames'
 import { applicableFieldsLookup, fieldPlace, type FieldPlacement } from './fieldTree'
 import { t } from './i18n'
-import { activeLabels } from './labels'
+import { activeLabels, readCollapsedLabels } from './labels'
 import { lineageRows } from './lineageRows'
 import { derived, liveSnapshot } from './liveSnapshot'
 import { compareByPosition } from './ordering'
@@ -835,4 +835,10 @@ export function setNoteFolded(entity: FoldingNote, id: string, folded: boolean):
 /** The goals, stats and measures the `[[` picker offers (note-links-goals), or null while `on` is false or loading. */
 export function usePlanLinkRows(on: boolean): { goals: Goal[]; stats: Stat[]; measures: Measure[] } | null {
   return useLiveQuery(async () => on ? { goals: await db.goals.toArray(), stats: await db.stats.toArray(), measures: await db.measures.toArray() } : null, [on]) ?? null
+}
+
+/** The labels folded on this device, live (nested-labels D2). */
+const NO_FOLDS: ReadonlySet<string> = new Set()
+export function useCollapsedLabels(): ReadonlySet<string> {
+  return useLiveQuery(readCollapsedLabels, [], NO_FOLDS as Set<string>)
 }

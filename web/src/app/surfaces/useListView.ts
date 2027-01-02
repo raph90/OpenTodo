@@ -21,7 +21,7 @@ import { datesClash, datesOf, datesText } from '../../lib/projectDates'
 import { useProjects } from '../../lib/localData'
 import { projectLine } from '../projectLine'
 import { t } from '../../lib/i18n'
-import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, subProjectLead, type ListGroup } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, subLabelTrail, subProjectLead, type ListGroup } from '../../lib/listGroups'
 import type { UndoableResult } from '../../lib/undoActions'
 import type { ReorderList } from '../../lib/listReorder'
 import { has } from '../../lib/shell'
@@ -106,7 +106,8 @@ export function useListView(path: string): LiveList {
   const reorderable = useCallback((g: ListGroup): boolean => {
     if (!has('list-reorder')) return false
     if (list === 'upcoming') return !!g.daySlot
-    if (list === 'label') return true
+    // A sublabel's section keeps its order (nested-labels D3).
+    if (list === 'label') return !g.subLabel
     if (list === 'project' && !m.projectEditable) return false
     return !g.subProject && g.laterOf === undefined && g.key !== COMPLETED_SECTION && g.key !== EMPTY_SECTIONS
   }, [list, m.projectEditable])
@@ -140,7 +141,7 @@ export function useListView(path: string): LiveList {
     const filtered = !!(m.duration || m.queryFilter?.query)
     // A project led by its Sub-projects group is not empty (#3180).
     const quiet = m.ownRows.length === 0 && !upcomingCal.hasEvents && !groups.find((g) => g.key === 'all')?.folded && m.liveSections.length === 0
-      && (filtered || !subProjectLead(groups))
+      && (filtered || !(subProjectLead(groups) || subLabelTrail(groups)))
     // The note's first line with something to show, as plain text.
     const note = notesPreview(project?.description?.split('\n').find((l) => notesPreview(l)))
     const notes = list === 'project' && project ? projectNoteCards(noteRows, project, m.dt) : undefined

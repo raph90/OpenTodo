@@ -134,6 +134,7 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
     const foreign = !st.reorder && !!st.project && !!task.project_id && task.project_id !== st.project
       && !st.groups?.some((g) => g.subProject && g.rows.some((r) => r.task.id === task.id))
     const projectOfRow = (id: string) => st.rows.find((r) => r.task.id === id)?.task.project_id
+    const inSubLabel = (id: string) => !!st.groups?.some((g) => g.subLabel && g.rows.some((r) => r.task.id === id))
     // Ticked tasks of several projects take no place among rows: each project keeps its own order.
     const mixedFor = (g: string[] | null) => !!g && (blocks || !!st.project) && g.some((id) => projectOfRow(id) !== task.project_id)
     let mixed = mixedFor(group)
@@ -201,6 +202,8 @@ export function useListDrag({ manual, source, moveToSection, onDropped, onReorde
           else id = null
         }
         if (id && blocks && projectOfRow(id) !== task.project_id) id = null
+        // A sublabel section's rows keep their order, and no row moves into or out of one (nested-labels D3).
+        if (id && (inSubLabel(task.id) || inSubLabel(id))) id = null
         // Nor does a row take a sub-project's task, or the project's own task beside one (D4).
         if (id && (foreign || (!!dragState.current.project && !blocks && projectOfRow(id) !== task.project_id))) id = null
         // The Completed column has no order of its own: a card over it, or a completed card anywhere, goes to the column (board-completed-column D3).

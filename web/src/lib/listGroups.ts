@@ -82,6 +82,8 @@ export interface RowImplied {
   someday?: true
   /** Today grouped by project (builtin-view-options D3): the heading names the project, so the row leaves it out. */
   project?: true
+  /** A sublabel's section (nested-labels D3): the heading names the label, so its chip is left out. */
+  label?: string
 }
 
 /** Sets what a group's heading implies on each of its rows (a new row object only when there is something to imply). */
@@ -139,8 +141,10 @@ export interface ListGroup {
   entries?: PlacedEntry[]
   /** A sub-project's row in its parent's Sub-projects group (subproject-inline D1); its rows are its own open tasks while it is open. */
   subProject?: string
-  /** The sub-project's depth below the group (subproject-inline D3). */
+  /** The sub-project's depth below the group (subproject-inline D3), or a sublabel section's below the label (nested-labels D3). */
   depth?: number
+  /** A sublabel's section on its label's page (nested-labels D3): the sublabel's id; its rows are its own open tasks. */
+  subLabel?: string
   /** A bar a dragged task drops on to move to this project (subproject-inline D5: the Tasks bar). */
   dropProject?: string
   /** On the last day with projections: "Repeating tasks shown up to <date>". */
@@ -652,6 +656,8 @@ export interface GroupInput {
   todayContextFilter?: { me: string | null; matches: (task: Task) => boolean }
   /** A project's list layout with sub-projects (subproject-inline): the Sub-projects group and the tasks of the open ones. */
   subProjectList?: SubProjectList
+  /** A label's page with sublabels (nested-labels D3): a section per sublabel after the label's own tasks. */
+  subLabelList?: SubLabelList
   /**
    * The start (`HH:MM`) of the calendar slot that shows a task without a due time, else null
    * (calendar-slots D8). Today's and Upcoming's Due date order sorts the task at it (slot-list-order D1).
@@ -659,6 +665,15 @@ export interface GroupInput {
   slotStart?: (task: Task) => string | null
   /** A day's calendar slots, for gathering their rows while Today or Upcoming follows the clock (fork: today-slot-rows D2). */
   slotViews?: (date: string) => SlotView[]
+}
+
+/**
+ * A label's sublabels as its page shows them (nested-labels D3): every sublabel at any depth,
+ * depth first in sidebar order, each with the open tasks shown under it, a task under the first
+ * place on the page that holds one of its labels.
+ */
+export interface SubLabelList {
+  sections: readonly { label: Label; depth: number; tasks: readonly Task[] }[]
 }
 
 /** A project's sub-projects as its list shows them (subproject-inline D1). */
@@ -835,7 +850,7 @@ function markSubtaskAdds(rows: ListRow[]): void {
 
 /** The list's groups, in render order: one pass, linear in the number of tasks, then each row's subtree ends marked. */
 export function listGroups(p: GroupInput): ListGroup[] {
-  const groups = [...subProjectGroups(p), ...listGroupsInner(p)]
+  const groups = [...subProjectGroups(p), ...listGroupsInner(p), ...subLabelGroups(p)]
   for (const g of groups) markSubtaskAdds(g.rows)
   return withSlotRows(groups, p)
 }
@@ -1074,6 +1089,56 @@ function subProjectGroups(p: GroupInput): ListGroup[] {
   }
   walk(s.children, 0)
   return out
+}
+
+/** In the per-device collapse set while a sublabel's section is folded on its label's page (nested-labels D3). */
+export const subLabelFoldedKey = (labelId: string) => `label:${labelId}:section:folded`
+
+/**
+ * A section per sublabel after the label's own groups (nested-labels D3), depth first in sidebar
+ * order; a folded section hides the sections nested in it. Rows follow the page's order without
+ * its manual order, which belongs to the label's own tasks.
+ */
+function subLabelGroups(p: GroupInput): ListGroup[] {
+  const s = p.subLabelList
+  if (p.view !== 'label' || !s?.sections.length) return []
+  const order = displayOrder(p.display, undefined, p.projects, p.fields, p.score, p.fieldPlacement)
+  const out: ListGroup[] = []
+  let hiddenBelow = Infinity
+  // A section counts its own tasks and those of the sections nested in it, folded or not.
+  const counts = s.sections.map((sec, i) => {
+    let n = sec.tasks.length
+    for (let j = i + 1; j < s.sections.length && s.sections[j].depth > sec.depth; j++) n += s.sections[j].tasks.length
+    return n
+  })
+  for (const [i, sec] of s.sections.entries()) {
+    if (sec.depth > hiddenBelow) continue
+    hiddenBelow = Infinity
+    const key = subLabelFoldedKey(sec.label.id)
+    const folded = p.collapsed.has(key)
+    if (folded) hiddenBelow = sec.depth
+    const tasks = order ? [...sec.tasks].sort(order) : sec.tasks
+    out.push({
+      key: `sub-label:${sec.label.id}`, heading: sec.label.name, named: true, subLabel: sec.label.id, depth: sec.depth,
+      count: counts[i], folded, openKey: key,
+      rows: folded ? [] : withImplied(tasks.map((task) => flatRow(task, task.parent_id ? breadcrumbOf(task, p.taskMap) : null)), { label: sec.label.id }),
+    })
+  }
+  return out
+}
+
+/** A label page's count: its rows, a folded sublabel section's tasks included (nested-labels D3). */
+export function labelPageCount(groups: readonly ListGroup[], rows: readonly ListRow[]): number {
+  const trail = subLabelTrail(groups)
+  if (!trail) return rows.length
+  const inSections = trail.reduce((n, g) => n + g.rows.length, 0)
+  return rows.length - inSections + trail.filter((g) => !g.depth).reduce((n, g) => n + (g.count ?? 0), 0)
+}
+
+/** The sublabel sections at the end of a label page's groups, or null (nested-labels D3). */
+export const subLabelTrail = (groups: readonly ListGroup[]): ListGroup[] | null => {
+  const i = groups.findIndex((g) => g.subLabel)
+  return i < 0 ? null : groups.slice(i).filter((g) => g.subLabel)
 }
 
 /** Each open sub-project's rows by its task list, with what else they were made from. */

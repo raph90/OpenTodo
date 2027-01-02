@@ -58,6 +58,7 @@ import { useUpcomingGroups } from './upcomingProjections'
 import { isReusable } from '../../lib/reusable'
 import { scoreOf, useUrgencyOf } from '../useUrgency'
 import { useSubProjectList } from './useSubProjectList'
+import { useSubLabelList } from './useSubLabelList'
 import { heldTasks, releaseHolds, useInboxHolds } from '../../lib/inboxHold'
 import { useInboxVisit } from './inboxVisit'
 
@@ -93,6 +94,17 @@ function useOwnTasks(listed: Task[], keep: ((task: Task) => boolean) | null, tod
     return upcoming?.visible(matches) ?? matches
   }, [listed, keep, todayHabits, hiddenRecord, taskMap, upcoming])
   return { tasks, hiddenRecord }
+}
+
+
+/**
+ * The rows that are the list's own: Today's less the done and contextual ones; an open
+ * sub-project's rows are not the project's own (subproject-inline), nor a sublabel
+ * section's the label's (nested-labels D3).
+ */
+function ownRowsOf<R extends { contextual?: boolean }>(view: string, groups: readonly ListGroup[], rows: R[], nested: boolean): R[] {
+  if (view === 'today') return groups.filter((g) => g.key !== 'done').flatMap((g) => (g.rows as unknown as R[]).filter((r) => !r.contextual))
+  return nested ? groups.filter((g) => !g.subProject && !g.subLabel).flatMap((g) => g.rows as unknown as R[]) : rows
 }
 
 const shownOf = <T extends Task>(tasks: T[], hidden: HiddenRecord): T[] => (hidden ? tasks.filter((x) => !hidden(x)) : tasks)
@@ -547,20 +559,20 @@ export function useListModel(route: ListRoute, userId?: string) {
   const grouped = !!display?.groupBy && !['section', 'none', 'project', 'day'].includes(display.groupBy)
   const sub = useSubProjectList(projectId, !board, !layout.timeline && !grouped && !layout.fieldColumns && !withSubProjects, allTasks, projects, collapsed, keep, inPlace)
   const subProjects = sub.has
+  // A label's page: a section per sublabel after its own tasks (nested-labels D3).
+  const subLabelList = useSubLabelList(route.view === 'label' && !board ? route.id : null, labels, allTasks, projects, tasks, keep)
   const keptGroups = useRef<ListGroup[] | null>(null), { slotStart, slotViews, fold } = useForkGrouping(taskMap, displayScope, flow, blocked, board || layout.timeline)
   const groups = useMemo<ListGroup[]>(() => (keptGroups.current = keepGroups(keptGroups.current, fold(listGroups({
     view: route.view, tasks, laterTasks, projectId, timeline: layout.timeline, tree, subProjects, today, resolved: dt.resolved, collapsed, blocked: held, taskMap,
     projects, projectMap, fields: sortFields, fieldPlacement, score, board, columns, buckets, sectionCount: liveSections.length, collapsedSections, logbook, display, labels, people: directory, manualOrder, dayParts, closedList, doneToday, focus, picked,
-    upcomingToday, todayDisplay, todayContextFilter, subProjectList: sub.list, slotStart, slotViews,
+    upcomingToday, todayDisplay, todayContextFilter, subProjectList: sub.list, subLabelList, slotStart, slotViews,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zone: a zone change re-groups zoned dues (absolute-datetimes)
-  })))), [dt.resolved, fieldPlacement, tree, subProjects, tasks, laterTasks, projectId, layout.timeline, route.view, today, zone, collapsed, held, taskMap, projects, projectMap, score, board, columns, buckets, liveSections, collapsedSections, logbook, display, labels, directory, manualOrder, dayParts, closedList, doneToday, focus, picked, upcomingToday, todayDisplay, todayContextFilter, sub.list, slotStart, slotViews, fold])
+  })))), [dt.resolved, fieldPlacement, tree, subProjects, tasks, laterTasks, projectId, layout.timeline, route.view, today, zone, collapsed, held, taskMap, projects, projectMap, score, board, columns, buckets, liveSections, collapsedSections, logbook, display, labels, directory, manualOrder, dayParts, closedList, doneToday, focus, picked, upcomingToday, todayDisplay, todayContextFilter, sub.list, subLabelList, slotStart, slotViews, fold])
   // Upcoming's projected occurrences (series-occurrences D4): off by default, per device; never rows. A project's empty sections hidden (hide-empty-sections).
   const projectedGroups = useUpcomingGroups(route.view === 'upcoming', useEmptySections(groups, route.view === 'project' && !board && !layout.timeline ? projectId : null, display, collapsed, showCompleted ? NO_DONE : doneBySection), { allTasks, projects, today, zone, duration: filterKey ? duration : null, queryTest, resolved: dt.resolved })
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups])
   // Context and Done today are visible without becoming members of the open list.
-  // An open sub-project's rows are not the project's own (subproject-inline).
-  const ownRows = useMemo(() => route.view === 'today'
-    ? groups.filter((g) => g.key !== 'done').flatMap((g) => g.rows.filter((r) => !r.contextual)) : sub.list ? groups.filter((g) => !g.subProject).flatMap((g) => g.rows) : rows, [route.view, groups, rows, sub.list])
+  const ownRows = useMemo(() => ownRowsOf(route.view, groups, rows, !!(sub.list || subLabelList)), [route.view, groups, rows, sub.list, subLabelList])
   const siblingPos = useMemo(() => siblingPositions(groups), [groups])
   // The time column (rows-v2 D2): one fact of the whole list, from its visible rows; cards have none.
   // A task a calendar slot holds shows the slot's start there (calendar-slots D8).

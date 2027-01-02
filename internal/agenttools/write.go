@@ -159,11 +159,12 @@ func init() {
 	}, plan: (*Registry).planCreateProject})
 
 	register(tool{def: func(Caller) Definition {
-		return writeDef("create_label", "Create a label", "Create a label. When a label with the same name exists in the same workspace, its id is returned and nothing changes.",
+		return writeDef("create_label", "Create a label", "Create a label, optionally as a sublabel of another label of its workspace (parent). When a label with the same name exists in the same workspace, its id is returned and nothing changes.",
 			object([]string{"name"}, map[string]any{
 				"name":              map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "Label name."},
 				"color":             map[string]any{"type": "string", "description": "Colour as #rrggbb, optional."},
 				"icon":              iconProp,
+				"parent":            labelParentProp,
 				"workspace_id":      labelWorkspaceProp,
 				"client_request_id": requestIDProp,
 				"id":                chosenIDProp,

@@ -9,7 +9,7 @@ import { lazy } from '../../lib/lazy'
 import { setCompletedDisplay } from '../../lib/completedDisplay'
 import { takeRowMenuRequest, takeRowPickerRequest, takeSelectRequest, reportSelecting, useRowMenuRequest, useRowPickerRequest, useSelectRequest } from '../../lib/surfaceRequests'
 import { withoutLate } from '../../lib/briefing'
-import { DONE_OPEN_KEY, subProjectLead } from '../../lib/listGroups'
+import { DONE_OPEN_KEY, subLabelTrail, subProjectLead } from '../../lib/listGroups'
 import { LOGBOOK_PAGE } from '../../lib/logbook'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import type { AccountRole } from '../../lib/types'
@@ -195,7 +195,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
             // A briefing that says the day is done or clear already speaks for an empty Today (phone-ease D2).
             : isToday && (s.briefing?.mode === 'done' || s.briefing?.mode === 'clear') ? null
             // A project led by its Sub-projects group has content at the top: no empty page above it (#3180).
-            : subProjectLead(taskGroups) ? null
+            : subProjectLead(taskGroups) || subLabelTrail(taskGroups) ? null
             : <div data-phone-empty><EmptyState view={route.view} waiting={groups.find((g) => g.key === 'blocked')?.count ?? 0} readOnly={m.projectReadOnly} completed={hiddenDone} onShowCompleted={showCompleted} /></div>)}
 
           <GroupedList groups={groups} view={route.view} project={currentProject} fieldColumns={false} projectFieldDefs={m.projectFieldDefs} siblingPos={m.treeView || m.nested ? m.siblingPos : undefined} reveal={selectedId}
