@@ -32,9 +32,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      # A merged pull request whose tree is exactly the one its own run already tested
-      # (the branch was up to date with main) is not tested again: the deploy goes out
-      # about half an hour sooner. Any other push to main, upstream syncs included, is tested.
+      # A merged pull request whose head was up to date with main and has the merged tree is
+      # not tested again, since its own run already tested that tree: the deploy goes out about
+      # half an hour sooner. Any other push to main is tested.
       - name: Tested already?
         id: tested
         if: github.event_name == 'push'
@@ -43,15 +43,15 @@ jobs:
           REPO: ${{ github.repository }}
         # The decision and its tests: scripts/fork-deploy-tested.mjs (the runner's own Node runs it).
         run: node scripts/fork-deploy-tested.mjs >> "$GITHUB_OUTPUT" || echo "skip=false" >> "$GITHUB_OUTPUT"
-      - if: steps.tested.outputs.skip != 'true'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - if: steps.tested.outputs.skip != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.tested.outputs.skip != 'true'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
+        if: steps.tested.outputs.skip != 'true'
       - if: steps.tested.outputs.skip != 'true'
         run: npm ci --no-audit --no-fund
         working-directory: web

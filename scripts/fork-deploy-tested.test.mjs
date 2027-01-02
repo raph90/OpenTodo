@@ -1,10 +1,14 @@
 // The deploy's skip decision (fork/CHANGES.md "Deploy reuses PR tests"), with Git and Actions mocked.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countOf, runsArgs, testedAlready } from './fork-deploy-tested.mjs'
+import { behindArgs, behindOf, countOf, runsArgs, testedAlready as decide } from './fork-deploy-tested.mjs'
 
-const repo = ({ head = 'pr', trees = { 'HEAD^{tree}': 't1', 'pr^{tree}': 't1' } } = {}) => (args) => {
+// Up to date by default: the head lacks none of main's commits.
+const testedAlready = (io) => decide({ behind: () => 0, ...io })
+
+const repo = ({ head = 'pr', base = 'main', trees = { 'HEAD^{tree}': 't1', 'pr^{tree}': 't1' } } = {}) => (args) => {
   if (args[0] === 'rev-parse' && args.includes('HEAD^2')) return head
+  if (args[0] === 'rev-parse' && args.includes('HEAD^1')) return base
   return trees[args.at(-1)] ?? ''
 }
 
@@ -50,4 +54,25 @@ test('the lookup asks only for this workflow\'s successful pull_request runs of 
 test('gh\'s empty or garbled answer counts as no run', () => {
   assert.equal(countOf('2\n'), 2)
   for (const out of ['', '\n', 'null', '-1', '1.5', 'error: HTTP 502']) assert.equal(countOf(out), 0, JSON.stringify(out))
+})
+
+test('a stale head tests even with the merged tree, as after a revert on main (PR 221 review)', () => {
+  let asked
+  assert.equal(testedAlready({ git: repo(), behind: (base, head) => { asked = [base, head]; return 2 }, runs: () => 1 }), false)
+  assert.deepEqual(asked, ['main', 'pr'])
+})
+
+test('a failed or unreadable compare tests', () => {
+  assert.equal(testedAlready({ git: repo(), behind: () => { throw new Error('HTTP 502') }, runs: () => 1 }), false)
+  assert.equal(testedAlready({ git: repo(), behind: () => -1, runs: () => 1 }), false)
+})
+
+test('the compare asks how far the head is behind main before the merge', () => {
+  assert.deepEqual(behindArgs('o/r', 'main', 'pr'), ['api', 'repos/o/r/compare/main...pr', '--jq', '.behind_by'])
+  assert.equal(behindOf('0\n'), 0)
+  for (const out of ['', 'null', 'error']) assert.equal(behindOf(out), -1, JSON.stringify(out))
+})
+
+test('no first parent to compare with tests', () => {
+  assert.equal(testedAlready({ git: repo({ base: '' }), runs: () => 1 }), false)
 })
