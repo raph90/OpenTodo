@@ -12,6 +12,7 @@ import { t } from '../../lib/i18n'
 import { monthEnd } from '../../lib/month'
 import { isOccurrenceRecord } from '../../lib/recurring'
 import { createStore } from '../../lib/store'
+import type { Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, Popover } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -32,20 +33,26 @@ const toast = (r: Result) => { if (r) showUndoToast(r.label, r.entry?.id ?? null
 export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod', null)
 
 /** The day a drag just landed on: the plan showing it opens that week in its own folds, then clears it. */
-export const planLanded = createStore<string | null>('goalPlanLanded', null)
+/** Where a drag landed: the day, and the task it moved when it moved one. */
+export interface PlanLanding { date: string; taskId?: string }
+export const planLanded = createStore<PlanLanding | null>('goalPlanLanded', null)
+
+/** Whether the tasks show a drop's own write yet: the moved task, or a record of it, on the day it landed on. */
+export const dropReflected = (tasks: readonly Pick<Task, 'id' | 'series_id' | 'due' | 'deleted_at'>[], drop: PlanLanding) =>
+  !drop.taskId || tasks.some((x) => !x.deleted_at && (x.id === drop.taskId || x.series_id === drop.taskId) && x.due?.date === drop.date)
 
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
 
 /** Drag onto a day of `period`, whose weeks (and the Plan tab's days) open while it drags. */
-export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void) {
+export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void, taskId?: string) {
   if (e.button !== 0) return
   let dropped: string | null = null
   beginDrag(e.nativeEvent, {
     label,
     onStart: () => planDragPeriod.set(period),
     // The week it lands in is opened in the plan's own folds, so what was dropped is seen on its day.
-    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set(dropped) },
+    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set({ date: dropped, taskId }) },
     onDrop: (target) => {
       swallowNextClick()
       if (!target.startsWith(PLAN_DAY)) return
@@ -184,7 +191,7 @@ function SectorRow({ item, days: all, today }: { item: SectorItem; days: readonl
   return (
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-sector-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-sector"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, period, move) }}>
+      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, period, move, task.id) }}>
       <button type="button" onClick={() => act(completePlanned(task.id, { done: !done }).then(toast))} aria-pressed={done}
         aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')}`} data-plan-tick={item.status}>

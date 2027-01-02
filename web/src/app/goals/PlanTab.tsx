@@ -14,7 +14,7 @@ import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKe
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOnto, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
+import { completeItem, dragOnto, dragOpens, dropReflected, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
@@ -139,19 +139,22 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const landed = planLanded.use()
   // The goals with a heading before a drag, kept while it runs.
   const headedAtDrag = useRef<ReadonlySet<string>>(new Set())
-  // Those a drop may give a heading once its write lands: read at the first change of the tasks after it, then forgotten.
+  // Those a drop may give a heading once its own write shows in the tasks: read then, once, and forgotten.
   const awaitingHeading = useRef<Set<string>>(new Set())
   const tasksAtLanding = useRef<readonly Task[] | null>(null)
+  const pendingDrop = useRef<PlanLanding | null>(null)
   useEffect(() => {
     if (!landed) return
+    const { date: landedOn } = landed
     let next = folds
-    const b = blocks.find((x) => x.from <= landed && landed <= x.to)
+    const b = blocks.find((x) => x.from <= landedOn && landedOn <= x.to)
     if (b && folded(b)) next = rememberFold(next, b.from, true)
-    const day = `day:${landed}`
-    if (!(next[day] ?? landed >= today)) next = rememberFold(next, day, true)
+    const day = `day:${landedOn}`
+    if (!(next[day] ?? landedOn >= today)) next = rememberFold(next, day, true)
     // The goals folded with no heading when the drag began (only month extras): the one the drop gives a heading opens (PR 227 review).
     awaitingHeading.current = new Set(view.goals.map((g) => g.goalId).filter((id) => !headedAtDrag.current.has(id) && next[`goal:${id}`] === false))
     tasksAtLanding.current = tasks
+    pendingDrop.current = landed
     if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -229,8 +232,10 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   useEffect(() => {
     if (drag) { awaitingHeading.current.clear(); return }
     headedAtDrag.current = headed
-    // The drop's write is the first change of the tasks after it: only what it heads opens, the rest is forgotten (PR 227 review).
-    if (!awaitingHeading.current.size || tasks === tasksAtLanding.current) return
+    // Only once the drop's own write shows (a sync of another task may come first): what it heads opens, the rest is forgotten (PR 227 review).
+    const drop = pendingDrop.current
+    if (!awaitingHeading.current.size || !drop || tasks === tasksAtLanding.current || !dropReflected(tasks, drop)) return
+    pendingDrop.current = null
     const now = [...awaitingHeading.current].filter((id) => headed.has(id))
     awaitingHeading.current.clear()
     if (!now.length) return
@@ -348,7 +353,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       // Dragged through the period's drag state, so folded days open to take it (PR 227 review).
-      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move) }}>
+      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move, task.id) }}>
       <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}

@@ -309,3 +309,17 @@ it('a row dragged onto a folded day opens the day while it drags and keeps it op
   expect(q(`[data-plan-day-fold="${target}"]`)!.getAttribute('aria-expanded')).toBe('true')
   await page.unmount()
 })
+
+// PR 227 review: a goal's fold reopens only once the drop's own write shows, not at a sync of another task first.
+it('reads a drop as reflected only once its task is on the day it landed on', async () => {
+  const { dropReflected } = await import('./planLinked')
+  const drop = { date: '2026-02-10', taskId: 'speech' }
+  const other = { id: 'other', series_id: null, due: { date: '2026-02-10' }, deleted_at: null } as never
+  const before = { id: 'speech', series_id: null, due: null, deleted_at: null } as never
+  expect(dropReflected([other, before], drop)).toBe(false)
+  expect(dropReflected([other, { ...(before as object), due: { date: '2026-02-10' } } as never], drop)).toBe(true)
+  // A habit's record of the moved series, on that day.
+  expect(dropReflected([{ id: 'rec', series_id: 'speech', due: { date: '2026-02-10' }, deleted_at: null } as never], drop)).toBe(true)
+  // A circle placed on a day moves no task: the next change reads.
+  expect(dropReflected([], { date: '2026-02-10' })).toBe(true)
+})
