@@ -3,7 +3,7 @@
 // list reserves the same leading slot, so checkboxes align across flat and tree
 // views, and the metadata line exists only when there is metadata.
 import 'fake-indexeddb/auto'
-import { act } from 'react'
+import { act, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
 import { createProject, createTask, resetDeviceId } from '../lib/ops'
@@ -756,6 +756,41 @@ describe('completion feedback (8.2) and the shared checkbox slot (8.3)', () => {
     const after = [...r.container.querySelector('[data-task-id]')!.children].map((c) => (c.hasAttribute('data-leading-slot') ? 'slot' : c.hasAttribute('data-row-controls') ? 'controls' : c.hasAttribute('data-row-actions') ? 'actions' : c.hasAttribute('data-row-trailing') ? 'trailing' : c.tagName.toLowerCase()))
     expect(after).toEqual(children)
     expect(r.container.querySelector('[data-row-controls]')!.hasAttribute('data-selecting')).toBe(true)
+    await r.unmount()
+  })
+})
+
+// A desktop click on the selection box fills it like a Cmd-click on the row does (bulk-actions
+// "Bulk selection does not shift rows"): the box shows the list's ticked set, however a row joined it.
+describe('the selection box', () => {
+  function Ticking({ start = false }: { start?: boolean }) {
+    const [ticked, setTicked] = useState(start)
+    return <ul><TaskRow task={task({})} selected={false} showProject={false} onToggle={() => {}} onOpen={() => {}} showCheckbox ticked={ticked} onTick={() => setTicked((v) => !v)} /></ul>
+  }
+
+  it('a plain click fills an empty box and empties a filled one', async () => {
+    const r = await render(<Ticking />)
+    const box = () => r.container.querySelector<HTMLInputElement>('[data-tick]')!
+    expect(box().checked).toBe(false)
+    await act(async () => { box().click() })
+    expect(r.container.querySelector('[data-task-id]')!.className).toMatch(/bg-accent-soft/)
+    expect(box().checked).toBe(true)
+    await act(async () => { box().click() })
+    expect(box().checked).toBe(false)
+    await r.unmount()
+  })
+
+  it('a Shift-click reports a range and fills the box', async () => {
+    const onTick = vi.fn()
+    function Ranged() {
+      const [ticked, setTicked] = useState(false)
+      return <ul><TaskRow task={task({})} selected={false} showProject={false} onToggle={() => {}} onOpen={() => {}} showCheckbox ticked={ticked} onTick={(range) => { onTick(range); setTicked(true) }} /></ul>
+    }
+    const r = await render(<Ranged />)
+    const box = r.container.querySelector<HTMLInputElement>('[data-tick]')!
+    await act(async () => { box.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true })) })
+    expect(onTick).toHaveBeenCalledWith(true)
+    expect(r.container.querySelector<HTMLInputElement>('[data-tick]')!.checked).toBe(true)
     await r.unmount()
   })
 })

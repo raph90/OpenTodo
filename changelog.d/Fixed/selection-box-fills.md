@@ -1,0 +1,1 @@
+- Desktop multiselect: clicking a row's square adds it to the selection and fills the square, just as ⌘/Ctrl-click does; clicking a filled square empties it. A goal plan's day boxes fill the same way.
