@@ -69,7 +69,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         : draw(props)
     }
     const selectionId = placement?.id ?? task.id
-    return <CalendarTaskItem key={task.id} task={task} placement={placement}>
+    return <CalendarTaskItem key={selectionId} task={task} placement={placement}>
       <button type="button" data-cal-id={selectionId} data-agenda-task={task.id} onClick={(e) => tapTask(e, selectionId, onSelect, onOpen)} onDoubleClick={() => onOpen(selectionId)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onOpen(selectionId) } }}
         className={`ui-block title-phone-row flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past || task.completed_at ? 'ui-block--past' : ''} ${selectedId === selectionId ? 'ring-1 ring-accent' : ''}`}
@@ -104,7 +104,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         : <li key={x.id}><ProjectedItem p={x.projection} hue={projectionHue?.(x.projection)} variant="large" /></li>
     })
     const projected = dayProjections(d).sort((a, b) => (a.time ?? '99') < (b.time ?? '99') ? -1 : (a.time ?? '99') > (b.time ?? '99') ? 1 : 0)
-    const blocks = d.layout.blocks.map((b) => ({ b, t: taskMap.get(b.id) })).filter((x): x is { b: typeof x.b; t: Task } => !!x.t)
+    const blocks = d.layout.blocks.map((b) => ({ b, t: d.blocks.get(b.id)?.task ?? taskMap.get(b.id) })).filter((x): x is { b: typeof x.b; t: Task } => !!x.t) // one of several placements carries its habit (calendar-habit-placements D3)
     const dayFrames = [...(frames?.get(d.date) ?? [])].sort((a, b) => a.start - b.start)
     const dayDeadlines = deadlines?.get(d.date) ?? []
     // Each frame heading goes before the first timed task that starts at or after its start.

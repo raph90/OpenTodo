@@ -37,13 +37,13 @@ Kept habits fold under **Done today**; skipped or failed ones under **Skipped / 
 
 ## Habits in Today
 
-Today starts with cards for due habits. Each shows a title, ring and, when wide, **5 of last 7** or similar. Press the ring to check in, the card to open it, **+N** for more. Cards don't count toward the [Today limit](today-limit.md). Timed habits and those assigned a part of day appear as rows.
+Today starts with cards for due habits. Each shows a title, ring and, when wide, **5 of last 7**. Press the ring to check in, the card to open it, **+N** for more. Cards don't count toward the [Today limit](today-limit.md). Timed habits and those with a part of day are rows.
 
 On phones, swipe the top card aside for the next.
 
 Drag a card into Today's list (hold first on phones). **When?** moves today's next occurrence only; **Every day at…** keeps that time.
 
-For multiple daily times, complete all to count the day. In Day or Week, drag a block or untimed habit from the top row to today's desired time. Its reminder follows.
+For multiple daily times, complete all to count the day. In Day or Week, drag a block or untimed habit from the top row to a time today; its reminder follows. An amount habit without times stays there until dragged once per step.
 
 ## A habit's page
 
