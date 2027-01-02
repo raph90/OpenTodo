@@ -330,6 +330,9 @@ it('opens a goal folded in another month once a drop gives it a heading', async 
   await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-02-10', 'due set')
   await waitFor(() => !!q(`[data-plan-goal="${g}"] [data-plan-item="${speech}"]`), 'seen under its goal')
   expect(q(`[data-plan-goal-fold="${g}"]`)!.getAttribute('aria-expanded')).toBe('true')
+  // A later edit that gives the other goal a heading leaves its fold as it was.
+  await createTask({ title: 'Return the book', project_id: books, due: { date: '2026-02-12' } })
+  await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal headed, still folded')
   await click(q('[data-plan-prev]')!)
   await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal still folded in January')
   await page.unmount()

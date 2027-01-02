@@ -139,8 +139,9 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const landed = planLanded.use()
   // The goals with a heading before a drag, kept while it runs.
   const headedAtDrag = useRef<ReadonlySet<string>>(new Set())
-  // Those a drop may give a heading once its write lands; the next drag or period forgets them.
+  // Those a drop may give a heading once its write lands: read at the first change of the tasks after it, then forgotten.
   const awaitingHeading = useRef<Set<string>>(new Set())
+  const tasksAtLanding = useRef<readonly Task[] | null>(null)
   useEffect(() => {
     if (!landed) return
     let next = folds
@@ -150,6 +151,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     if (!(next[day] ?? landed >= today)) next = rememberFold(next, day, true)
     // The goals folded with no heading when the drag began (only month extras): the one the drop gives a heading opens (PR 227 review).
     awaitingHeading.current = new Set(view.goals.map((g) => g.goalId).filter((id) => !headedAtDrag.current.has(id) && next[`goal:${id}`] === false))
+    tasksAtLanding.current = tasks
     if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -227,10 +229,13 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   useEffect(() => {
     if (drag) { awaitingHeading.current.clear(); return }
     headedAtDrag.current = headed
+    // The drop's write is the first change of the tasks after it: only what it heads opens, the rest is forgotten (PR 227 review).
+    if (!awaitingHeading.current.size || tasks === tasksAtLanding.current) return
     const now = [...awaitingHeading.current].filter((id) => headed.has(id))
+    awaitingHeading.current.clear()
     if (!now.length) return
     let next = storedFolds.get()
-    for (const id of now) { awaitingHeading.current.delete(id); next = rememberFold(next, `goal:${id}`, true) }
+    for (const id of now) next = rememberFold(next, `goal:${id}`, true)
     storedFolds.set(next)
   })
   useEffect(() => () => awaitingHeading.current.clear(), [range.from])
