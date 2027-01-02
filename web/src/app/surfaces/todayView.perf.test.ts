@@ -3,7 +3,9 @@
 // the subtask progress are the phone Today's own and already made; this measures what the
 // channel adds on each change: the rows, their facts and actions, the tiles and cards.
 //
-// Measured as this thread's CPU time, the median of seven runs (derive.perf.test.ts).
+// Measured as this thread's CPU time, the median of seven runs (derive.perf.test.ts). A shared
+// CI runner can still stretch one measurement past the budget, so it is tried up to three times
+// (fork: 8.09 ms once failed a pull request that changed only Go).
 import { describe, expect, it } from 'vitest'
 import type { ListGroup, ListRow } from '../../lib/listGroups'
 import { progressMap } from '../../lib/subtasks'
@@ -41,7 +43,7 @@ const input: TodayInput = {
 }
 
 describe('the today view', () => {
-  it('takes under 8 ms of CPU for 200 rows on the 10,000-task account', () => {
+  it('takes under 8 ms of CPU for 200 rows on the 10,000-task account', { timeout: 60_000, retry: 2 }, () => {
     for (let i = 0; i < 10; i++) todayView(input)
     const ms = median(Array.from({ length: 7 }, () => {
       const t0 = cpuMs()
@@ -50,5 +52,5 @@ describe('the today view', () => {
     }))
     expect(todayView(input).sections.reduce((n, s) => n + s.rows.length, 0)).toBe(200)
     expect(ms, `${ms.toFixed(2)} ms for 200 rows`).toBeLessThan(8)
-  }, 60_000)
+  })
 })
