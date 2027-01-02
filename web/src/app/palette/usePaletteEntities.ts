@@ -5,9 +5,10 @@ import { useEffect, useMemo } from 'react'
 import { ensureSearchEvents } from '../../lib/calendarFeeds'
 import { eventSecondary, searchableEvents } from '../../lib/eventSearch'
 import { useShowEvents, useVisibleCalendarEvents } from '../../lib/liveData'
-import { usePersonRows, useWorkspaceState } from '../../lib/localData'
+import { useGoalRows, usePersonRows, useWorkspaceState } from '../../lib/localData'
+import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { usePeopleEnabled } from '../../lib/peoplePrefs'
-import type { Label, Project, Task, User, View } from '../../lib/types'
+import type { Goal, Label, Project, Task, User, View } from '../../lib/types'
 import { Partition, type WorkspaceState } from '../../lib/workspaces'
 import { prepareCached } from '../../ui'
 import { useViewerZone } from '../useViews'
@@ -28,17 +29,21 @@ export function elsewhereOf(state: WorkspaceState, everyProject: readonly Projec
   }
 }
 
+const NO_GOALS: Goal[] = []
+
 export function usePaletteEntities(user: User | null, today: string, projects: Project[], labels: Label[], views: View[], tasks: Task[], searching = true): Entry[] {
   const workspaceState = useWorkspaceState()
   const people = usePersonRows(usePeopleEnabled())
+  const goalRows = useGoalRows()
+  const goals = useGoalsEnabled() ? goalRows : NO_GOALS
   // The current workspace's tasks and projects only, every shown workspace's in All workspaces,
   // where each result names its workspace (workspace-search-scope, GitHub issue #3209).
   const elsewhere = useMemo(() => (workspaceState.all ? elsewhereOf(workspaceState, projects, tasks) : undefined), [workspaceState, projects, tasks])
   // The entities do not follow the text typed (ctx does): built once per data change,
   // so the combobox folds their text once (performance-10k).
   const events = usePaletteEvents(today, searching)
-  return useMemo(() => buildEntries({ tasks, projects, labels, views, people, user, today, elsewhere, events }),
-    [tasks, projects, labels, views, people, user, today, elsewhere, events])
+  return useMemo(() => buildEntries({ tasks, projects, labels, views, people, goals, user, today, elsewhere, events }),
+    [tasks, projects, labels, views, people, goals, user, today, elsewhere, events])
 }
 
 /** Folds an entry's text as the bar's combobox does (label; secondary text and keywords), into the shared cache. */
