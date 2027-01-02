@@ -40,16 +40,20 @@ export function DayNoteDialog({ seriesId, date: displayDate, occurrenceDate, sou
   const date = source === 'today' ? habitCheckDay(series, displayDate, tasks) : occurrenceDate ?? displayDate
   if (!date) return null
   // A plan's check-in names its record: after "This and following" it can stay on the first piece (PR 192 review).
-  const rid = recordId ?? occurrenceId(pieceFor(series, tasks, date).id, date)
+  const piece = pieceFor(series, tasks, date)
+  const rid = recordId ?? occurrenceId(piece.id, date)
+  // A finite habit's last check-in completes the series itself, with no record (PR 218 review): the
+  // dialog then shows its activities only, since the series' own notes are the habit's, not the day's.
   const record = tasks.find((x) => x.id === rid && !x.deleted_at && x.completed_at)
+    ?? (!recordId && piece.completed_at && !piece.deleted_at && piece.due?.date === date ? piece : undefined)
   const pick = (choice: DayChoice) => act(recordId ? pickPlanned(recordId, choice) : pickDay(seriesId, date, choice))
   const title = `${series.title || t('Untitled')} · ${formatDate(displayDate, 'full', undefined, today)}`
   return (
     <Dialog title={title} onClose={onClose} size="md" testId="day-note">
       {record ? (
         <>
-          {measureUnit(series) !== null && !record.skipped && !record.slipped && !record.failed && <DayValue key={record.id} record={record} unit={measureUnit(series)!} />}
-          <TaskNotes task={record} readOnly={false} />
+          {record !== piece && measureUnit(series) !== null && !record.skipped && !record.slipped && !record.failed && <DayValue key={record.id} record={record} unit={measureUnit(series)!} />}
+          {record !== piece && <TaskNotes task={record} readOnly={false} />}
           {!record.skipped && !record.slipped && !record.failed && <CheckInActivities record={record} date={displayDate} tasks={tasks} today={today} />}
         </>
       ) : (

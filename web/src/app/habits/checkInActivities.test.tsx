@@ -250,6 +250,20 @@ describe('activities inside a check-in', () => {
     await page.unmount()
   })
 
+  it('a finite habit\'s last day lists its activities in the day\'s dialog (PR 218 review)', async () => {
+    const habit = await createTask({ title: 'Salad bar', due: { date: today }, recurrence: 'every day until 2026-11-11' })
+    await updateTask(habit, { habit: true })
+    await checkIn(habit, false, { today })
+    expect((await db.tasks.get(habit))!.completed_at).toBeTruthy()
+    const fish = await createActivity({ title: 'Fish', unit: 'g', serving: 100 })
+    await logActivity(fish, { add: 150 }, { today, checkin: habit })
+    const { DayNoteDialog } = await import('./DayNoteDialog')
+    const r = await render(<DayNoteDialog seriesId={habit} date={today} onClose={() => {}} />)
+    await waitFor(() => !!q('[data-checkin-activity]'), 'the last day\'s activity')
+    expect(q('[data-checkin-activities]')!.textContent).toContain('Fish')
+    await r.unmount()
+  })
+
   it('a check-in without activities keeps the plain Undo toast', async () => {
     const { habit } = await saladBar()
     await uncheckWithUndo(habit)

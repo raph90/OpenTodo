@@ -105,9 +105,12 @@ func TestCheckInActivitiesOnAFiniteHabitsLastDay(t *testing.T) {
 	}
 	logs := f.mustCall(agent("u1"), "list_activity_logs", map[string]any{"id": "fish", "from": "2026-10-12", "to": "2026-10-12"})["logs"].([]map[string]any)
 	tally := f.row("u1", "habit_tally", logs[0]["id"].(string))
-	course := f.get("u1", "course")
-	got := habits.CheckInIndex("course", course, []opsync.Entity{course, f.get("u1", "fish")}, []opsync.Entity{tally}, nil)("2026-10-12")
-	if len(got) != 1 || got[0].ID != "fish" {
-		t.Fatalf("the last day's activities = %+v", got)
+	if tally.String("checkin_id") != "course" {
+		t.Fatalf("checkin_id = %q", tally.String("checkin_id"))
+	}
+	// get_habit answers for the ended habit, its last day holding the activity (PR 218 review).
+	days := f.mustCall(agent("u1"), "get_habit", map[string]any{"id": "course", "from": "2026-10-12", "to": "2026-10-12"})["days"].([]habits.DayOut)
+	if len(days) != 1 || len(days[0].Activities) != 1 || days[0].Activities[0].ID != "fish" {
+		t.Fatalf("days = %+v", days)
 	}
 }

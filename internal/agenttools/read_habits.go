@@ -191,11 +191,8 @@ func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, writt
 	if err != nil {
 		return nil, err
 	}
-	lookup := snap.habitOf
-	if written {
-		lookup = snap.writtenHabitOf
-	}
-	t, err := lookup(id)
+	// An ended habit answers too, with its last days and the activities inside their check-ins (PR 218 review).
+	t, err := snap.writtenHabitOf(id)
 	if err != nil {
 		return nil, err
 	}
