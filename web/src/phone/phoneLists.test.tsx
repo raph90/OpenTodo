@@ -297,7 +297,7 @@ describe('the row\'s menu in the phone list', () => {
     // Asked for before its row exists, as when the native list is ahead of the web one.
     const later = crypto.randomUUID()
     requestSelect('project', [later])
-    await new Promise((done) => setTimeout(done, 50))
+    await waitFor(() => !!row(s.late).querySelector('[data-phone-tick]'), 'select mode')
     expect(seen).toHaveLength(0)
     await createTask({ title: 'Arrives later', project_id: s.work }, new Date(), later)
     await waitFor(() => seen.some((el) => el === row(later)), 'the late row scrolled into view')
