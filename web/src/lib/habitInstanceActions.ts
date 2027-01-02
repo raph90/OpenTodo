@@ -1,5 +1,6 @@
 // Writing a habit day's instances (OpenSpec change habit-times D3, D4): one batch and one Undo
 // per action; the instance that keeps the day writes the day record in the same batch (checkIn's extra).
+import { withPlaceLock } from './placeLock'
 import { t } from './i18n'
 import { db } from './db'
 import { applyChanges, checkIn } from './habitActions'
@@ -186,14 +187,11 @@ async function unslotChanges(today: string, id: string, to: string) {
  * or the person only views the habit's project. `from` is the set time moved ('' for an untimed habit).
  */
 type Placed = { entry: { id: string }; label: string; from: string; many?: boolean } | null
-// One placement at a time: each reads the day's records and picks its key only after the last one is
-// written, so two quick drags never take the same key (PR 222 review).
-let placing: Promise<unknown> = Promise.resolve()
-
+// One placement at a time (PR 222 review): each reads the day's records and picks its key only after the
+// last one is written, across the tabs of this device (Web Locks, as tallyLock does), so two quick drags never
+// take the same key.
 export function placeHabit(seriesId: string, to: string, o: Opts & { key?: string } = {}): Promise<Placed> {
-  const run = placing.then(() => placeNow(seriesId, to, o))
-  placing = run.catch(() => undefined)
-  return run
+  return withPlaceLock(() => placeNow(seriesId, to, o))
 }
 
 async function placeNow(seriesId: string, to: string, o: Opts & { key?: string }): Promise<Placed> {

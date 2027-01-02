@@ -1,5 +1,5 @@
 // Placing a habit from its card (OpenSpec change today-habit-deck, tasks 1.1 to 1.4), on the data layer.
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkIn, createHabit, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
@@ -265,5 +265,20 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     const [a, b] = await Promise.all([placeHabit(id, '09:00', o), placeHabit(id, '13:00', o)])
     expect([a?.from, b?.from]).toEqual(['', '#2'])
     expect(placementsToday(id, await records(), TODAY, 3).map((p) => p.record.moved_to)).toEqual(['09:00', '13:00'])
+  })
+
+  it('an amount habit with set times places once, by its times (PR 222 review)', () => {
+    expect(placementsOf({ habit_amount: 3, habit_step: 1, habit_mode: '' }, ['09:00'])).toBe(1)
+    expect(placementsOf({ habit_amount: 3, habit_step: 1, habit_mode: '' }, [])).toBe(3)
+  })
+
+  it('placements hold a Web Lock across tabs where the browser has them (PR 222 review)', async () => {
+    const id = await habit('Drink water', { habit_amount: 3, habit_step: 1 })
+    const names: string[] = []
+    vi.stubGlobal('navigator', { ...navigator, locks: { request: (name: string, fn: () => Promise<unknown>) => { names.push(name); return fn() } } })
+    try {
+      await placeHabit(id, '09:00', o)
+    } finally { vi.unstubAllGlobals() }
+    expect(names).toEqual(['opentodo-habit-place'])
   })
 })

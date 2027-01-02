@@ -11,7 +11,7 @@ import { getTask } from '../lib/localData'
 import { occurrenceId } from '../lib/ids'
 import { createSlot } from '../lib/slots'
 import { createTask, resetDeviceId, updateTask } from '../lib/ops'
-import { click, key, render, waitFor } from '../ui/test-utils'
+import { click, key, minWidthPx, render, waitFor } from '../ui/test-utils'
 import { DEFAULT_SCALE } from '../lib/gridScale'
 import { CalendarView } from './CalendarView'
 import { resetPanel } from './panel'
@@ -330,6 +330,24 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     await waitFor(async () => (await times(id)).length === 1, 'a placement')
     expect(row()).not.toBeNull()
     await r.unmount()
+  })
+
+  it('the narrow Week agenda keys each placement by its record, not its series (PR 222 review)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: minWidthPx(q) <= 390, media: q, onchange: null,
+      addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+      await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+      for (const at of ['09:00', '13:00', '17:00']) await placeHabit(id, at, { today: DAY })
+      const r = await render(<CalendarView mode="week" />)
+      await waitFor(() => r.container.querySelectorAll(`[data-week-agenda] [data-agenda-task="${id}"]`).length === 3, 'three rows')
+      expect(errors.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('same key'))).toEqual([])
+      await r.unmount()
+    } finally { window.matchMedia = original }
   })
 
   it('a habit placed once a day still turns its row into its block', async () => {

@@ -167,7 +167,8 @@ type Placeable = Pick<Task, 'id' | 'habit' | 'habit_amount' | 'habit_mode' | 'ha
  * 1: 3); any other 1. A habit with instances places those instead.
  */
 export function placementsOf(series: Pick<Task, 'habit_amount' | 'habit_mode' | 'habit_step'> & { habit_times?: readonly string[] | null }, times: readonly string[]): number {
-  if (hasInstances(series, times) || isAvoidHabit(series)) return 1
+  // Set times are instances of their own, whether or not the habit has an amount (PR 222 review).
+  if (times.length > 0 || hasInstances(series, times) || isAvoidHabit(series)) return 1
   const goal = habitGoal(series)
   return goal > 0 ? Math.min(MAX_PLACEMENTS, Math.max(1, Math.ceil(goal / habitStep(series) - 1e-9))) : 1
 }

@@ -69,7 +69,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         : draw(props)
     }
     const selectionId = placement?.id ?? task.id
-    return <CalendarTaskItem key={task.id} task={task} placement={placement}>
+    return <CalendarTaskItem key={selectionId} task={task} placement={placement}>
       <button type="button" data-cal-id={selectionId} data-agenda-task={task.id} onClick={(e) => tapTask(e, selectionId, onSelect, onOpen)} onDoubleClick={() => onOpen(selectionId)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onOpen(selectionId) } }}
         className={`ui-block title-phone-row flex min-h-11 w-full items-center gap-2 px-2 py-1 text-start text-body ${past || task.completed_at ? 'ui-block--past' : ''} ${selectedId === selectionId ? 'ring-1 ring-accent' : ''}`}
