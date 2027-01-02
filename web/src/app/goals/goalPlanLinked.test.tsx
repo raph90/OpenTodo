@@ -171,6 +171,21 @@ it('shows a goal\'s linked task on the Plan tab', async () => {
   await page.unmount()
 })
 
+// PR 227 review: a start row's goal names stay on one line, as a due row's do.
+it('keeps a linked start row\'s goal names on one line', async () => {
+  const g = await goal()
+  const wedding = await createProject({ name: 'Wedding' })
+  const band = await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-20' } })
+  await updateTask(band, { start: '2026-01-15' })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-grouping]'), 'switch')
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  await waitFor(() => q(`[data-plan-start="${band}"] [data-plan-note]`)?.textContent === 'Wedding ready', 'the goal named')
+  expect(q(`[data-plan-start="${band}"] [data-plan-note]`)!.className).toContain('truncate')
+  await page.unmount()
+})
+
 // PR 202 review.
 it('shows a monthly habit\'s circles above the weeks of the Plan tab\'s month', async () => {
   const g = await goal()
@@ -180,6 +195,25 @@ it('shows a monthly habit\'s circles above the weeks of the Plan tab\'s month', 
   await waitFor(() => !!q('[data-plan-length]'), 'switch')
   await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
   await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'month circles')
+  await page.unmount()
+})
+
+// PR 227 review.
+it('folds a goal\'s monthly circles with the goal in the Plan tab\'s Month', async () => {
+  const g = await goal()
+  const read = await habit('Read a chapter', { habit_target: 4, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const wedding = await createProject({ name: 'Wedding' })
+  await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-15' } })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4 && !!q(`[data-plan-goal-fold="${g}"]`), 'month circles')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 0, 'folded with the goal')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'open again')
   await page.unmount()
 })
 

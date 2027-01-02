@@ -234,7 +234,8 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
         : <>
           {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary><Tally kept={view.kept} counted={view.counted} pending={view.pending} /></p>}
           {/* A month's circles and sector tasks, whose periods no week holds, once above its weeks (PR 202 review). */}
-          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
+          {/* By goal, a folded goal's month extras fold with it (PR 227 review). */}
+          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.filter((g) => byDay || openAt(`goal:${g.goalId}`, true)).map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
           {blocks.map((block) => {
             // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
             const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))

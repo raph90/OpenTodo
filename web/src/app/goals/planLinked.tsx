@@ -101,7 +101,7 @@ export function StartRow({ item, className = '', note }: { item: PlanItem; class
         <span className="flex size-6 shrink-0 items-center justify-center text-muted"><Icon name="play" size="xs" /></span>
         <span className="flex min-w-0 flex-col py-1">
           <span className="min-w-0 truncate text-body text-default">{t('{title} starts', { title: item.task.title })}</span>
-          {note && <span className="text-meta text-muted" data-plan-note>{note}</span>}
+          {note && <span className="min-w-0 truncate text-meta text-muted" data-plan-note>{note}</span>}
         </span>
       </button>
     </li>
