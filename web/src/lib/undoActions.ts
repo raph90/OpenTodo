@@ -25,7 +25,7 @@ import { linkChanges } from './linkAttachment'
 import { originOf } from './taskOrigin'
 import { labelKey } from './labels'
 import { descendants } from './tree'
-import { dayPartFields, dayPartName, dayPartOf, doOnPatch, type DayPart, type DoOnChoice } from './dayParts'
+import { dayPartFields, dayPartName, dayPartOf, doOnPatch, partPatch, type DayPart, type DoOnChoice } from './dayParts'
 import { energyName, type Energy } from './energy'
 import { isRequest, isRequestStatus, requestStatusName, type RequestStatus } from './requests'
 import { sectorPatch } from './sectorWrites'
@@ -887,13 +887,14 @@ const movedTo = (part: DayPart | null) => (part ? t('Moved to {part}', { part: d
  * task, with Undo; a task already in that part writes nothing.
  */
 export async function dayPartUndoable(ids: readonly string[], part: DayPart | null): Promise<UndoableResult> {
-  const { tasks } = await readTicked(ids)
+  const { tasks, all } = await readTicked(ids)
   const fields = dayPartFields(part)
   const changes: Change[] = tasks
-    .filter((task) => dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part)
-    .map((task) => ({ entity: 'task', entityId: task.id, patch: { ...fields } }))
+    .filter((task) => dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part || !!task.due?.time)
+    .map((task) => ({ entity: 'task', entityId: task.id, patch: partPatch(task, part) }))
   if (!changes.length) return { entry: null, label: '' }
-  return apply(changes, movedTo(part))
+  // A timed task loses its time (part-from-time), a date change the series check sees.
+  return changes.some((c) => 'due' in c.patch) ? applyDates(changes, all, () => movedTo(part)) : apply(changes, movedTo(part))
 }
 
 /**
@@ -910,12 +911,15 @@ export async function partDropUndoable(ids: readonly string[], part: DayPart | n
     const patch: Partial<Task> = {}
     const late = overdueInToday(task, today) ? dayDropPatch(task, today, today) : null
     if (late) { Object.assign(patch, late); dated = true }
-    if (dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part) Object.assign(patch, fields)
+    const due = (patch.due ?? task.due) as Task['due']
+    if (dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part || !!due?.time) {
+      Object.assign(patch, partPatch({ due }, part))
+    }
     return Object.keys(patch).length ? [{ entity: 'task', entityId: task.id, patch }] : []
   })
   if (!changes.length) return { entry: null, label: '' }
   const label = part === null && dated ? t('Scheduled for today') : movedTo(part)
-  return dated ? applyDates(changes, all, () => label) : apply(changes, label)
+  return dated || changes.some((c) => 'due' in c.patch) ? applyDates(changes, all, () => label) : apply(changes, label)
 }
 
 /** Set the status of the requests among `ids` (a board column, the status menu): one step with Undo, named after the status. */
@@ -936,10 +940,11 @@ export async function requestStatusUndoable(ids: readonly string[], status: Requ
 export async function eveningUndoable(id: string, evening: boolean): Promise<void> {
   const held = editScopesHeld()
   const part: DayPart | null = evening ? 'evening' : null
-  const fields = dayPartFields(part)
   const task = await db.tasks.get(id)
   if (!task) return
-  const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part
+  // A timed task loses its time too (part-from-time), or the time would keep it where it was.
+  const fields = partPatch(task, part)
+  const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part && !task.due?.time
   if (task.recurrence) {
     await seriesEditUndoable(id, fields, movedTo(part), held)
     return

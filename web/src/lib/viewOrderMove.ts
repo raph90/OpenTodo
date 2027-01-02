@@ -23,7 +23,7 @@ import { compareDueThenPriority, planMove as planPosition, positionAtEnd, type P
 import { keepWorkspaceFor } from './workspaces'
 import type { Change } from './ops'
 import { compareDueWithParts } from './dayLists'
-import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
+import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, partPatch, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
 import { refusedSeries, seriesDateRefusal } from './seriesDates'
 
@@ -150,17 +150,19 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
   if (!task || task.completed_at) return null
   const patch: Record<string, unknown> = {}
   let label = t('Order changed')
-  if (drop.part !== undefined) {
-    const fields = dayPartFields(drop.part)
-    if (dayPartOf(task) !== drop.part || (task.day_part ?? null) !== fields.day_part) {
-      Object.assign(patch, fields)
-      label = movedToPart(drop.part)
-    }
-  }
   const dated = drop.date ? dayDropPatch(task, drop.date, today) : null
   if (dated) {
     Object.assign(patch, dated)
     label = t('Date changed')
+  }
+  if (drop.part !== undefined) {
+    const fields = dayPartFields(drop.part)
+    const due = (patch.due ?? task.due) as Task['due']
+    // A timed task loses its time too (part-from-time), keeping the drop's date.
+    if (dayPartOf(task) !== drop.part || (task.day_part ?? null) !== fields.day_part || !!due?.time) {
+      Object.assign(patch, partPatch({ due }, drop.part))
+      if (!dated) label = movedToPart(drop.part)
+    }
   }
   const memberships = await membershipMap()
   const writes = Object.keys(patch).length > 0

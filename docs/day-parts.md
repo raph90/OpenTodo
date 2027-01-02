@@ -19,7 +19,7 @@ Day parts are off until you turn on **Group by day part** in **Settings → Toda
 
 With day parts on, Today lists the day's tasks under **Today** (no part and no time), then **Morning**, **Afternoon** and **This Evening**. Empty groups are left out, and Earlier and Blocked stay as they were.
 
-A task with a time but no part goes to the part of its time: before 12:00 Morning, from 12:00 to 17:59 Afternoon, from 18:00 This Evening. A part you chose always wins over the time. Habits sit in their part like any task, so a morning stretch no longer needs a made-up time.
+A task with a time goes to the part of its time: before 12:00 Morning, from 12:00 to 17:59 Afternoon, from 18:00 This Evening. The time wins over a part, so a morning habit moved to 14:00 on the calendar is in the afternoon. Habits sit in their part like any task, so a morning stretch no longer needs a made-up time.
 
 Turning day parts off puts Today back as it was. Nothing is changed on your tasks: a task with a part shows it as a small chip on its row.
 
@@ -30,15 +30,15 @@ Turning day parts off puts Today back as it was. Nothing is changed on your task
 - The task's **Actions** menu has **Day part**, for one task or a selection.
 - The command palette has **Move to Morning**, **Afternoon**, **Evening** and **Any time** for the selected task.
 
-Each one can be undone. <kbd>Shift</kbd>+<kbd>E</kbd> still toggles This Evening and keeps the time. Outside Today the part is a chip on the row (**Tomorrow · morning**), in the place of the evening one. Someone who can only view a shared project sees the part but can't change it.
+Each one can be undone. <kbd>Shift</kbd>+<kbd>E</kbd> still toggles This Evening. Giving a timed task a part removes its time and keeps its date. Outside Today the part is a chip on the row (**Tomorrow · morning**), in the place of the evening one. Someone who can only view a shared project sees the part but can't change it.
 
 ## When on that day
 
 Under the calendar of the **When** editor's **Do on**, one row says when on the day: **Any time**, **Evening** or **Time**, plus **Morning** and **Afternoon** while day parts are on. It works once the task has a date, and arrow keys move through it.
 
 - **Time** opens a line with the time and its suggestions, and at its end the [time zone](dates-and-times.md#fix-a-time-to-a-time-zone): **Floating** or a city.
-- In this row a part and a time are one or the other: a part removes the time, and a time sets the part to **Any time**. One **Undo** brings both back. Only this row removes a time.
-- A task that holds both, for example from an older app, shows its part selected and its time under the row; nothing changes until you choose.
+- In this row a part and a time are one or the other: a part removes the time, and a time sets the part to **Any time**. One **Undo** brings both back.
+- A task that holds both, for example from an older app, is placed by its time and shows its part selected; nothing changes until you choose.
 
 ## Type it
 

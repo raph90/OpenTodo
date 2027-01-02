@@ -111,7 +111,8 @@ export function compareDueWithParts(desc = false, slotStart?: (task: Task) => st
       // A slotted task keeps the part of its own fields, else takes its slot's, and sorts at the slot's start (slot-list-order D2, today-due-sort).
       const slotted = due && !time ? slotStart?.(task) : null
       const at = time ?? slotted
-      key = { date: due?.date ?? null, part: DUE_PART_RANK[own ?? (at ? partOfTime(at) : 'none')], time: at ?? '99:99' }
+      // A due time gives the part (part-from-time); an untimed task keeps its own, else its slot's.
+      key = { date: due?.date ?? null, part: DUE_PART_RANK[time ? partOfTime(time) : own ?? (slotted ? partOfTime(slotted) : 'none')], time: at ?? '99:99' }
       keys.set(task, key)
     }
     return key
