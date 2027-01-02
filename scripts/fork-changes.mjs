@@ -6,6 +6,7 @@
 //   node scripts/fork-changes.mjs --table  print them all as one Markdown table
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 const dir = join(import.meta.dirname, '..', 'fork', 'changes')
 
@@ -30,7 +31,8 @@ function load() {
     .map((file) => ({ file, ...parseChange(readFileSync(join(dir, file), 'utf8')) }))
 }
 
-if (import.meta.main) {
+// The entry-point check every script uses: import.meta.main is Node 22.18+ only (PR 219 review).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const changes = load()
   if (process.argv.includes('--table')) {
     const cell = (s) => s.replaceAll('|', '\\|').replaceAll('](../../', '](../')
