@@ -48,6 +48,14 @@ export function doOnPatch(task: Pick<Task, 'due'>, choice: DoOnChoice, zone?: st
   return timed ? { due: { date: view.date }, ...dayPartFields(choice.part) } : dayPartFields(choice.part)
 }
 
+/**
+ * The fields that set `part` on a task (part-from-time): a due time would outrank the part,
+ * so a timed task also loses its time, keeping its date, as the Do on row does.
+ */
+export function partPatch(task: Pick<Task, 'due'>, part: DayPart | null, zone?: string): Partial<Task> {
+  return doOnPatch(task, { part }, zone) ?? dayPartFields(part)
+}
+
 /** The part of a wall-clock time "HH:MM": before 12:00 Morning, 12:00–17:59 Afternoon, from 18:00 Evening (fixed, D3). */
 export function partOfTime(time: string): DayPart {
   if (time < '12:00') return 'morning'
@@ -55,14 +63,13 @@ export function partOfTime(time: string): DayPart {
 }
 
 /**
- * Where Today places a task while day parts are on (D3): its part, else the part
- * of its due time in the viewer's zone, else none (the Today group).
+ * Where Today places a task while day parts are on (D3): the part of its due time in the
+ * viewer's zone, else its stored part, else none (the Today group). A time always wins
+ * (part-from-time): a Morning task moved to 14:00 is in the afternoon.
  */
 export function placedPart(task: Pick<Task, 'evening' | 'day_part' | 'due'>): DayPart | null {
-  const own = dayPartOf(task)
-  if (own) return own
   const time = localDueOf(task.due)?.time
-  return time ? partOfTime(time) : null
+  return time ? partOfTime(time) : dayPartOf(task)
 }
 
 /** The part's name as a heading or a chip ("Morning", "Afternoon", "Evening"). */

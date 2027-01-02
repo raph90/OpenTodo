@@ -202,6 +202,7 @@ export function dayPartItem(ids: readonly string[], d: Pick<Data, 'tasks' | 'mem
   const set = (part: DayPart | null) => async () => {
     const r = await dayPartUndoable(ids, part)
     if (r.entry) showUndoToast(r.label, r.entry.id)
+    else if (r.label) showUndoToast(r.label, null)
   }
   return [{ kind: 'submenu', id: 'day-part', label: t('Day part'), icon: 'sun', items: ([null, ...DAY_PARTS] as (DayPart | null)[]).map((part) => ({
     kind: 'check' as const, id: `part-${part ?? 'none'}`, label: dayPartName(part), checked: common === part, onSelect: set(part),

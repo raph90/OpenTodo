@@ -25,7 +25,7 @@ import type { Change } from './ops'
 import { compareDueWithParts } from './dayLists'
 import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
-import { refusedSeries, seriesDateRefusal } from './seriesDates'
+import { partWrite, refusedSeries, seriesDateRefusal } from './seriesDates'
 
 /** The row whose personal order the page shows; the day order's page names the sort a first move switches. */
 export interface OrderHost {
@@ -150,25 +150,31 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
   if (!task || task.completed_at) return null
   const patch: Record<string, unknown> = {}
   let label = t('Order changed')
-  if (drop.part !== undefined) {
-    const fields = dayPartFields(drop.part)
-    if (dayPartOf(task) !== drop.part || (task.day_part ?? null) !== fields.day_part) {
-      Object.assign(patch, fields)
-      label = movedToPart(drop.part)
-    }
-  }
   const dated = drop.date ? dayDropPatch(task, drop.date, today) : null
   if (dated) {
     Object.assign(patch, dated)
     label = t('Date changed')
+  }
+  if (drop.part !== undefined) {
+    const fields = dayPartFields(drop.part)
+    const due = (patch.due ?? task.due) as Task['due']
+    // A timed task loses its time too (part-from-time), keeping the drop's date.
+    if (dayPartOf(task) !== drop.part || (task.day_part ?? null) !== fields.day_part || !!due?.time) {
+      Object.assign(patch, partWrite(task, drop.part, due))
+      if (!dated) label = movedToPart(drop.part)
+    }
   }
   const memberships = await membershipMap()
   const writes = Object.keys(patch).length > 0
   if (writes && !canEditTasks(roleOf(task.project_id ?? null, memberships))) return null
   const taskChanges: Change[] = writes ? [{ entity: 'task', entityId: moved, patch }] : []
   if (dated && !refusedSeries(taskChanges, all).changes.length) {
-    return { entry: null, label: await seriesDateRefusal(moved, dated.due) ?? t('Lists sorted by date or priority keep their order.') }
+    // The final due: a part drop may have moved a zoned date again (PR 225 review).
+    return { entry: null, label: await seriesDateRefusal(moved, (patch.due ?? dated.due) as Task['due']) ?? t('Lists sorted by date or priority keep their order.') }
   }
+  // A part drop that drops a zoned time can move a series' stored date too (PR 225 review).
+  const partRefused = !dated && patch.due ? await seriesDateRefusal(moved, patch.due as Task['due']) : null
+  if (partRefused) return { entry: null, label: partRefused }
   // A task that changes group is pinned at the line even where the sequence already agrees.
   const order = await orderPatch(host, row, tasks, moved, drop.at, writes ? moved : undefined)
   if (!order && !writes) return null
