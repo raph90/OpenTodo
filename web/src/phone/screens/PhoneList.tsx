@@ -4,7 +4,7 @@
 // tasks, groups, order, selection, drag and every write are the same; this file
 // draws it for a phone: the phone header, each list's own parts, the groups with the
 // phone row, the selection bar and the prompts. No add line: the add button adds.
-import { Suspense, useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazy } from '../../lib/lazy'
 import { setCompletedDisplay } from '../../lib/completedDisplay'
 import { takeRowMenuRequest, takeRowPickerRequest, takeSelectRequest, reportSelecting, useRowMenuRequest, useRowPickerRequest, useSelectRequest } from '../../lib/surfaceRequests'
@@ -60,6 +60,9 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const coarse = useMediaQuery('(pointer: coarse)')
   // The native Today's Select (native-today-android D5): this list starts selection mode.
   const selectAsk = useSelectRequest()
+  // The list a native Select's row belongs to: its view and its project or label.
+  const listKey = `${route.view}:${'id' in route ? route.id ?? '' : ''}`
+  const [scrollTo, setScrollTo] = useState<{ id: string; list: string } | null>(null)
   // A native list's More actions (native-list-select) brings the ticks it had.
   const { set: tickIds } = selection
   useEffect(() => {
@@ -67,7 +70,29 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
     setSelectMode(true)
     if (selectAsk.ids.length) tickIds(selectAsk.ids)
     takeSelectRequest()
-  }, [selectAsk, route.view, setSelectMode, tickIds])
+    // The web list takes over from the native one where the swipe was, not at its top (fix: native select jumped up).
+    setScrollTo(selectAsk.ids[0] ? { id: selectAsk.ids[0], list: listKey } : null)
+  }, [selectAsk, route.view, setSelectMode, tickIds, listKey])
+  // The swiped row may mount later (the list loading, a later batch): watch for it until it does,
+  // and give up on leaving the list (PR 224 review).
+  const listRoot = s.listRoot
+  const wanted = selectMode && scrollTo?.list === listKey ? scrollTo.id : null
+  // Another list (a view, a project, a label) or closing Select drops the target, so nothing replays (PR 224 review).
+  useEffect(() => { if (scrollTo && (scrollTo.list !== listKey || !selectMode)) setScrollTo(null) }, [scrollTo, listKey, selectMode])
+  useEffect(() => {
+    if (!wanted) return
+    const root = listRoot.current ?? document.body
+    const find = () => {
+      const row = root.querySelector(`[data-phone-row="${CSS.escape(wanted)}"]`)
+      if (!row) return false
+      row.scrollIntoView({ block: 'center' })
+      setScrollTo(null)
+      return true
+    }
+    let frame = requestAnimationFrame(() => { if (!find()) observer.observe(root, { childList: true, subtree: true }) })
+    const observer = new MutationObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (find()) observer.disconnect() }) })
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+  }, [wanted, listRoot])
   // A native list's Move to project (native-lists-android D4): the row's actions, opened into the picker.
   const pickerAsk = useRowPickerRequest()
   const { setSelectedId, ui: listUi } = s
