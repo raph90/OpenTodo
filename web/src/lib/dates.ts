@@ -1,6 +1,7 @@
 import { t } from './i18n/catalog'
 import type { Due } from './types'
 import type { DateTimePrefs } from './userPrefs'
+import { resettable } from './moduleState'
 import { createSignal } from './store'
 import { onPageVisibility, platform } from './platform'
 import { addDaysISO, daysInMonth, pad, resolveWallTime, todayISO } from './dateParts'
@@ -286,7 +287,8 @@ export function dueFromView(original: Due | null | undefined, view: Due | null, 
 
 /** A task (or any row with a due) as displayed: its due converted to the viewer's zone. */
 /** The stored due of a task `viewedTask` converted, so marks that compare stored dates read it (PR 223 review). */
-const storedDue = new WeakMap<object, Due | null>()
+let storedDue = new WeakMap<object, Due | null>()
+resettable('storedDue', () => { storedDue = new WeakMap() })
 export const storedDueOf = <T extends { due: Due | null }>(item: T): Due | null => storedDue.get(item) ?? item.due
 
 export function viewedTask<T extends { due: Due | null }>(item: T, zone?: string): T {

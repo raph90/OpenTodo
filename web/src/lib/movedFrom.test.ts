@@ -21,4 +21,9 @@ describe('movedFrom (moved-occurrence-mark D1)', () => {
     expect(viewedTask(moved, 'UTC').due?.date).toBe('2027-01-02')
     expect(movedFrom(viewedTask(moved, 'UTC'))).toBe('2027-01-02')
   })
+
+  it('the stored dates viewedTask remembers are reset between tests (PR 223 review)', async () => {
+    const { resettableNames } = await import('./moduleState')
+    expect(resettableNames()).toContain('storedDue')
+  })
 })
