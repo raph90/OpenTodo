@@ -12,7 +12,7 @@ import { createProject, createTask, resetDeviceId } from '../../lib/ops'
 import { createPerson } from '../../lib/personActions'
 import { setPeopleOn } from '../../lib/peoplePrefs'
 import { recordPick } from '../../lib/pickRank'
-import type { Person, Task, User } from '../../lib/types'
+import type { Goal, Person, Task, User } from '../../lib/types'
 import { click, flush, key, render, type, waitFor } from '../../ui/test-utils'
 import { registerListState, type ListState } from '../listActions'
 import { navigate, parseRoute, routePath } from '../router'
@@ -131,8 +131,15 @@ describe('goals', () => {
     const legacy = [...document.querySelectorAll<HTMLElement>('[data-palette] [role="option"]')].find((o) => o.textContent?.includes('Old squat goal'))
     expect(legacy!.textContent).toContain('Get fit')
     await click(found()!)
-    await waitFor(() => location.pathname.includes(id), 'its page')
+    await waitFor(() => location.pathname === `/goals/${id}`, 'its page')
     await r.unmount()
+  })
+
+  it('lists open goals before done ones, marks the done ones and leaves deleted ones out (PR 226 review)', () => {
+    const goal = (id: string, extra: Partial<Goal> = {}) => ({ id, title: id, deleted_at: null, done_at: null, parent_id: null, ...extra }) as Goal
+    const list = buildEntries({ tasks: [], projects: [], labels: [], views: [], user: null, goalLinks: [],
+      goals: [goal('Finished', { done_at: 1 }), goal('Gone', { deleted_at: 1 }), goal('Running')] }).filter((e) => e.kind === 'goal')
+    expect(list.map((e) => [e.label, e.marker])).toEqual([['Running', undefined], ['Finished', 'completed']])
   })
 })
 
