@@ -1,7 +1,7 @@
 // The Plan tab of the Goals space (fork change goal-plan-tab): every goal's planned
 // items for a day, a week or a month, by goal or by day, to do them and to see how
 // each plan is kept. Built from the device's tasks with the goal plans' own rules.
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { createPersistedStore } from '../../lib/deviceStorage'
 import { formatDateHeading, formatDateParts, formatDateRange, weekStartOf } from '../../lib/dates'
 import { circleKey, periodDays, periodOf, periodWeeks, planGoals, planPeriod, stepPeriod, type PeriodGoal, type PeriodLength, type PeriodLinks, type PlanItem, type PlanPeriodView, type PlanRange } from '../../lib/goalPlan'
@@ -137,6 +137,8 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const flipAt = (key: string, byDefault: boolean) => storedFolds.set(rememberFold(folds, key, !(folds[key] ?? byDefault)))
   // The week and the day a drag landed on open in the stored folds, once, so the row is seen (PR 227 review).
   const landed = planLanded.use()
+  // The goals with a heading before a drag, kept while it runs.
+  const headedAtDrag = useRef<ReadonlySet<string>>(new Set())
   useEffect(() => {
     if (!landed) return
     let next = folds
@@ -144,6 +146,11 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     if (b && folded(b)) next = rememberFold(next, b.from, true)
     const day = `day:${landed}`
     if (!(next[day] ?? landed >= today)) next = rememberFold(next, day, true)
+    // A goal that had no heading when the drag began (only month extras) gets one now: it opens, whatever fold it kept (PR 227 review).
+    for (const g of view.goals) {
+      const key = `goal:${g.goalId}`
+      if (!headedAtDrag.current.has(g.goalId) && next[key] === false) next = rememberFold(next, key, true)
+    }
     if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,6 +225,7 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   })
   // The goals a shown week gives a heading (and so a fold).
   const headed = new Set(weeks.flatMap(({ v }) => v?.goals.map((g) => g.goalId) ?? []))
+  useEffect(() => { if (!drag) headedAtDrag.current = headed })
 
   return (
     <PlanHabitsProvider tasks={tasks}>
