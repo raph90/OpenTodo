@@ -15,7 +15,6 @@ concurrency:
 
 permissions:
   contents: read
-  actions: read # the test job reads whether a pull request's run already tested this tree
 
 jobs:
   test:
@@ -28,43 +27,18 @@ jobs:
       LC_ALL: C.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      # A merged pull request whose tree is exactly the one its own run already tested
-      # (the branch was up to date with main) is not tested again: the deploy goes out
-      # about half an hour sooner. Any other push to main, upstream syncs included, is tested.
-      - name: Tested already?
-        id: tested
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          skip=false
-          if head=$(git rev-parse -q --verify HEAD^2) && [ "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$head^{tree}")" ]; then
-            # Optional: if the lookup fails (an API outage, a rate limit), the tests simply run.
-            ok=$(gh run list -R "$REPO" --workflow fork-deploy.yml --event pull_request --commit "$head" --status success --json databaseId --jq length) || ok=0
-            if [ "${ok:-0}" -gt 0 ]; then skip=true; echo "The tree of $head already passed on its pull request; not testing again."; fi
-          fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
-      - if: steps.tested.outputs.skip != 'true'
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
-      - if: steps.tested.outputs.skip != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
-      - if: steps.tested.outputs.skip != 'true'
-        run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
         working-directory: web
-      - if: steps.tested.outputs.skip != 'true'
-        run: make web
-      - if: steps.tested.outputs.skip != 'true'
-        run: go test ./...
-      - if: steps.tested.outputs.skip != 'true'
-        run: npx vitest run
+      - run: make web
+      - run: go test ./...
+      - run: npx vitest run
         working-directory: web
 
   deploy:
