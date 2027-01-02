@@ -25,6 +25,7 @@ import { linkChanges } from './linkAttachment'
 import { originOf } from './taskOrigin'
 import { labelKey } from './labels'
 import { descendants } from './tree'
+import { habitTimesOf } from './habitTimes'
 import { dayPartFields, dayPartName, dayPartOf, doOnPatch, type DayPart, type DoOnChoice } from './dayParts'
 import { energyName, type Energy } from './energy'
 import { isRequest, isRequestStatus, requestStatusName, type RequestStatus } from './requests'
@@ -879,6 +880,21 @@ export async function unparkUndoable(id: string): Promise<UndoableResult> {
   return apply([{ entity: 'task', entityId: id, patch: withStartTime(task, { start: null }) }], t('Back from Someday'))
 }
 
+/**
+ * A habit with several times is in the part of each time (part-from-time): a part choice
+ * leaves it alone and says so, rather than clearing times and reminders (PR 225 review).
+ */
+async function withoutTimedHabits(tasks: Task[]): Promise<{ tasks: Task[]; timed: boolean }> {
+  const habits = tasks.filter((task) => task.habit)
+  if (!habits.length) return { tasks, timed: false }
+  const reminders = await db.reminders.where('task_id').anyOf(habits.map((task) => task.id)).toArray()
+  const live = reminders.filter((r) => !r.deleted_at)
+  const multi = new Set(habits.filter((task) => habitTimesOf(task, live.filter((r) => r.task_id === task.id)).length >= 2).map((task) => task.id))
+  return { tasks: tasks.filter((task) => !multi.has(task.id)), timed: multi.size > 0 }
+}
+
+const timesSetPart = () => t('Its times set its part of the day')
+
 /** The toast after a part is set: "Moved to Morning", "Moved to Any time". */
 const movedTo = (part: DayPart | null) => (part ? t('Moved to {part}', { part: dayPartName(part) }) : t('Moved to Any time'))
 
@@ -887,12 +903,13 @@ const movedTo = (part: DayPart | null) => (part ? t('Moved to {part}', { part: d
  * task, with Undo; a task already in that part writes nothing.
  */
 export async function dayPartUndoable(ids: readonly string[], part: DayPart | null): Promise<UndoableResult> {
-  const { tasks, all } = await readTicked(ids)
+  const { tasks: ticked, all } = await readTicked(ids)
+  const { tasks, timed } = await withoutTimedHabits(ticked)
   const fields = dayPartFields(part)
   const changes: Change[] = tasks
     .filter((task) => dayPartOf(task) !== part || (task.day_part ?? null) !== fields.day_part || !!task.due?.time)
     .map((task) => ({ entity: 'task', entityId: task.id, patch: partWrite(task, part) }))
-  if (!changes.length) return { entry: null, label: '' }
+  if (!changes.length) return { entry: null, label: timed ? timesSetPart() : '' }
   // A timed task loses its time (part-from-time), a date change the series check sees.
   return changes.some((c) => 'due' in c.patch) ? applyDates(changes, all, () => movedTo(part)) : apply(changes, movedTo(part))
 }
@@ -903,7 +920,8 @@ export async function dayPartUndoable(ids: readonly string[], part: DayPart | nu
  * Undo; a series whose today is already taken by one of its records is refused as a day drop is.
  */
 export async function partDropUndoable(ids: readonly string[], part: DayPart | null, today = logicalToday()): Promise<UndoableResult> {
-  const { tasks, all } = await readTicked(ids)
+  const { tasks: ticked, all } = await readTicked(ids)
+  const { tasks, timed } = await withoutTimedHabits(ticked)
   const fields = dayPartFields(part)
   let dated = false
   const changes = tasks.flatMap((task): Change[] => {
@@ -917,7 +935,7 @@ export async function partDropUndoable(ids: readonly string[], part: DayPart | n
     }
     return Object.keys(patch).length ? [{ entity: 'task', entityId: task.id, patch }] : []
   })
-  if (!changes.length) return { entry: null, label: '' }
+  if (!changes.length) return { entry: null, label: timed ? timesSetPart() : '' }
   const label = part === null && dated ? t('Scheduled for today') : movedTo(part)
   return dated || changes.some((c) => 'due' in c.patch) ? applyDates(changes, all, () => label) : apply(changes, label)
 }
@@ -940,13 +958,16 @@ export async function requestStatusUndoable(ids: readonly string[], status: Requ
 export async function eveningUndoable(id: string, evening: boolean): Promise<void> {
   const held = editScopesHeld()
   const part: DayPart | null = evening ? 'evening' : null
+  const redirected = editRedirected(id, held)
   const task = await db.tasks.get(id)
   if (!task) return
+  if ((await withoutTimedHabits([task])).timed) throw new Error(timesSetPart())
   // A timed task loses its time too (part-from-time), or the time would keep it where it was.
   const fields = partWrite(task, part)
   const same = dayPartOf(task) === part && (task.day_part ?? null) === fields.day_part && !task.due?.time
   // Dropping a zoned time can move the stored date: one an occurrence holds is refused (PR 225 review).
-  const refused = await seriesDateRefusal(id, fields.due as Task['due'])
+  // This and following writes a new piece whose dates the split plans, so the old series' are not checked.
+  const refused = redirected ? null : await seriesDateRefusal(id, fields.due as Task['due'])
   if (refused) throw new Error(refused)
   if (task.recurrence) {
     await seriesEditUndoable(id, fields, movedTo(part), held)

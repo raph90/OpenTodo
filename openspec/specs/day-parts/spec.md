@@ -94,6 +94,14 @@ Writers outside the web app (REST, MCP, the CLI, rules) SHALL write the part alo
 - **WHEN** the user presses `Shift+E` on a task due today at 09:00
 - **THEN** the task is Evening, due today without a time, and is listed under This Evening
 
+#### Scenario: Shift+E on a timed series
+- **WHEN** the user presses `Shift+E` on a Morning series due at 09:00 with All occurrences chosen
+- **THEN** its open records still at 09:00 with the series' part become Evening without a time in the same batch, a record with its own part keeps its time, and one Undo restores them all
+
+#### Scenario: A habit with several times
+- **WHEN** the user chooses a part, or presses `Shift+E`, on a habit with times 09:00 and 13:00
+- **THEN** nothing changes and a toast reads "Its times set its part of the day"
+
 #### Scenario: An older client reads the result
 - **WHEN** the user chose Afternoon in the Do on row and a 1.0 client syncs the task
 - **THEN** the 1.0 client shows the task as Afternoon without a due time

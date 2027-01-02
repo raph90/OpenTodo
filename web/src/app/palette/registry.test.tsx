@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from '../../lib/db'
-import { createTask, resetDeviceId } from '../../lib/ops'
+import { createTask, mutate, resetDeviceId } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
 import type { Label, Project, Section, Task, User, View } from '../../lib/types'
 import type { ListState } from '../listActions'
@@ -113,6 +113,13 @@ describe('day part commands', () => {
   })
   it('a timed task is offered every part, its own included', () => {
     expect(parts({ ...task, due: { date: '2026-10-14', time: '14:00' } } as Task)).toEqual(['task:part:morning', 'task:part:afternoon', 'task:part:evening', 'task:part:none'])
+  })
+  it('a refused part choice says why (PR 225 review)', async () => {
+    const id = await createTask({ title: 'Water', recurrence: 'every day', due: { date: '2026-10-14', time: '09:00' } } as never)
+    await mutate('task', id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const habit = (await db.tasks.get(id))!
+    await commands({ ...base, list, task: habit }).find((x) => x.id === 'task:part:evening')!.run()
+    expect(bulkToast()?.label).toBe('Its times set its part of the day')
   })
 })
 

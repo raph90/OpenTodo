@@ -6,11 +6,11 @@ import { compareDueWithParts } from './dayLists'
 import { entryPart, type DayEntry } from './dayTimeline'
 import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
-import { createTask, mutate } from './ops'
+import { createTask, mutate, redirectNextEdit } from './ops'
 import { dropInDay } from './viewOrderMove'
 import type { Task } from './types'
 import { dayPartUndoable, eveningUndoable } from './undoActions'
-import { undoBatch } from './undo'
+import { topUndo, undoBatch } from './undo'
 
 const today = logicalToday()
 const task = (id: string, extra: Partial<Task>) => ({ id, title: id, due: { date: today }, ...extra }) as Task
@@ -93,5 +93,40 @@ describe('part from time', () => {
     const r = await dropInDay(host, [(await db.tasks.get(id))!, (await db.tasks.get(other))!], id, { kind: 'day', at: { after: other }, date: '2027-03-13', part: 'morning' })
     expect(r?.entry ?? null).toBeNull()
     expect(r?.label).toMatch(/was skipped/)
+  })
+
+  // PR 225 review: Shift+E on a timed series reaches its open records as a pair, time and part.
+  it('Shift+E on a timed Morning series moves its open records to Evening, with Undo; one with its own part keeps its time', async () => {
+    const id = await createTask({ title: 'Stretch', due: { date: '2027-03-10', time: '09:00' }, day_part: 'morning', recurrence: 'every day' } as never)
+    const series = (await db.tasks.get(id))!
+    const record = (date: string, extra: Partial<Task>) => db.tasks.put({ ...series, id: occurrenceId(id, date), recurrence: null, series_id: id, occurrence_date: date, due: { date, time: '09:00' }, ...extra } as Task)
+    await record('2027-03-12', {})
+    await record('2027-03-13', { day_part: 'afternoon' })
+    await eveningUndoable(id, true)
+    expect(await db.tasks.get(occurrenceId(id, '2027-03-12'))).toMatchObject({ evening: true, day_part: null, due: { date: '2027-03-12' } })
+    expect((await db.tasks.get(occurrenceId(id, '2027-03-12')))?.due?.time).toBeUndefined()
+    expect(await db.tasks.get(occurrenceId(id, '2027-03-13'))).toMatchObject({ day_part: 'afternoon', due: { date: '2027-03-13', time: '09:00' } })
+    await undoBatch(topUndo(await db.assistantUndo.toArray())!.id)
+    expect(await db.tasks.get(occurrenceId(id, '2027-03-12'))).toMatchObject({ evening: false, day_part: 'morning', due: { date: '2027-03-12', time: '09:00' } })
+  })
+
+  it('a habit with several times keeps them: a part choice says its times set its part', async () => {
+    const id = await createTask({ title: 'Water', recurrence: 'every day', due: { date: today, time: '09:00' } } as never)
+    await mutate('task', id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const r = await dayPartUndoable([id], 'evening')
+    expect(r.entry).toBeNull()
+    expect(r.label).toBe('Its times set its part of the day')
+    expect(await db.tasks.get(id)).toMatchObject({ due: { date: today, time: '09:00' }, habit_times: ['09:00', '13:00'] })
+    await expect(eveningUndoable(id, true)).rejects.toThrow('Its times set its part of the day')
+  })
+
+  it('This and following skips the old series\' date check: the split plans the new piece', async () => {
+    const id = await zoned()
+    await takenDay(id)
+    let ran = false
+    const drop = redirectNextEdit(id, async () => { ran = true; return null })
+    await eveningUndoable(id, true)
+    drop()
+    expect(ran).toBe(true)
   })
 })
