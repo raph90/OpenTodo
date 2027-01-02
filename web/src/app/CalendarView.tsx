@@ -516,7 +516,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   const header = (d: DayData, part: 'all' | 'head' | 'body') => (
     <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={mode !== 'day'} selectedId={selectedId} subMap={subMap} zone={zone}
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
-      onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move', habitDate: placedSeveral(taskMap.get(id)) ? today : undefined })} hueOf={hueOf} projectionHue={projectionHue}
+      onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move', slotTime: placedSeveral(taskMap.get(id)) })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}
       spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} dropping={!!drag} folded={folded ? foldedCount(d) : undefined} />
   )

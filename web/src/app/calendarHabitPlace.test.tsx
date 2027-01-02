@@ -303,6 +303,20 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     await r.unmount()
   })
 
+  it('its row still drags to another day in Week (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    const r = await render(<CalendarView mode="week" />)
+    const row = () => r.container.querySelector(`[data-lane-task="${id}"]`)
+    await waitFor(() => !!row(), 'the row')
+    layout(0, 30)
+    document.elementFromPoint = () => r.container.querySelector<HTMLElement>('[data-drop-day="2026-10-15"]')!
+    await drag(row()!, y(0), y(10 * 60))
+    await waitFor(async () => (await getTask(id))?.due?.date === '2026-10-15', 'moved to tomorrow')
+    expect(await times(id)).toEqual([])
+    await r.unmount()
+  })
+
   it('its row dropped on a slot\'s time places it there, not the series into the slot (PR 222 review)', async () => {
     const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
     await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
