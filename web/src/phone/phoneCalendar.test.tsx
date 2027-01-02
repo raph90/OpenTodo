@@ -224,6 +224,8 @@ describe('the date sheet from a calendar row', () => {
     const item = () => document.querySelector(`[data-week-agenda] [data-phone-row="${rec}"]`)
     await waitFor(() => !!item(), 'the moved occurrence')
     expect(item()!.querySelector('[data-fact="moved"] [data-moved-pill]')).not.toBeNull()
+    // It gives way on a narrow row, as the project does (PR 223 review); its label keeps the full date.
+    expect(item()!.querySelector('[data-fact="moved"]')!.className).toMatch(/\bshrink\b(?!-)/)
     expect(item()!.textContent).toContain('moved from')
     await r.unmount()
   })
