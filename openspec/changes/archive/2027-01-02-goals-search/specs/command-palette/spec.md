@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Goals in search
-While Goals is on, the palette's Search mode SHALL list the user's goals under **Goals**, matched by title from local data only: open goals first, then done ones marked completed. A sub-goal SHALL show its parent goals, outermost first, as secondary text. Picking a goal SHALL open its page. While Goals is off no goal SHALL be listed, and a deleted goal never.
+While Goals is on, the palette's Search mode SHALL list the user's goals under **Goals**, matched by title from local data only: open goals first, then done ones marked completed. A sub-goal SHALL show its parent goals, each it is linked under, by name, as secondary text. Picking a goal SHALL open its page. While Goals is off no goal SHALL be listed, and a deleted goal never.
 
 #### Scenario: Open a goal
 - **WHEN** Goals is on and the user presses Cmd+K, types "squat" and picks "Reach 90kg squat" under Goals

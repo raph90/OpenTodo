@@ -10,7 +10,8 @@ import { originText } from '../../lib/originText'
 import { livePeople, waysOf } from '../../lib/persons'
 import { originOf } from '../../lib/taskOrigin'
 import { revealedEvent } from '../../lib/eventSearch'
-import type { CalendarEvent, Goal, Label, Person, Project, Task, User, View } from '../../lib/types'
+import type { CalendarEvent, Goal, GoalLink, Label, Person, Project, Task, User, View } from '../../lib/types'
+import { goalRelationships } from '../../lib/goalRelationships'
 import { navigate } from '../router'
 import { SETTINGS_SECTIONS, visibleSections } from '../settingsSections'
 import { openSetting, visibleEntries } from '../settingsIndex'
@@ -27,6 +28,8 @@ export interface IndexSource {
   people?: readonly Person[]
   /** The goals' rows; none while Goals is off (goals-search). */
   goals?: readonly Goal[]
+  /** The goal links, which hold a sub-goal's parents. */
+  goalLinks?: readonly GoalLink[]
   user: User | null
   today?: string
   /** The name of another workspace an entry belongs to, shown as its marker (workspaces "Palette crosses workspaces"); undefined for the current one. */
@@ -83,17 +86,17 @@ function personEntry(p: Person): Entry {
   return { ...entry, secondary: said || undefined, keywords: [!raw.lives_in && p.lives_in, ...waysOf(p).map((w) => w.value)].filter(Boolean).join(' ') }
 }
 
-/** The goals as entries: open before done, a sub-goal's parents as its secondary text. */
-function goalEntries(goals: readonly Goal[]): Entry[] {
+/**
+ * The goals as entries: open before done, a sub-goal's parents as its secondary text, from
+ * its goal links and a legacy parent alike (PR 226 review).
+ */
+function goalEntries(goals: readonly Goal[], links: readonly GoalLink[]): Entry[] {
   const live = goals.filter((g) => !g.deleted_at)
   const byId = new Map(live.map((g) => [g.id, g]))
-  const path = (g: Goal) => {
-    const out: string[] = []
-    for (let p = g.parent_id ? byId.get(g.parent_id) : undefined; p && out.length < 8; p = p.parent_id ? byId.get(p.parent_id) : undefined) out.unshift(p.title)
-    return out
-  }
+  const { parents } = goalRelationships(live, links)
+  const above = (g: Goal) => (parents.get(g.id) ?? []).flatMap((id) => byId.get(id)?.title ?? []).sort((a, b) => a.localeCompare(b))
   const entry = (g: Goal): Entry => ({
-    kind: 'goal', key: `goal:${g.id}`, label: g.title || t('Untitled'), secondary: path(g).join(' › ') || undefined,
+    kind: 'goal', key: `goal:${g.id}`, label: g.title || t('Untitled'), secondary: above(g).join(', ') || undefined,
     marker: g.done_at ? 'completed' : undefined, run: () => navigate({ view: 'goals', id: g.id }),
   })
   return [...live.filter((g) => !g.done_at).map(entry), ...live.filter((g) => g.done_at).map(entry)]
@@ -120,7 +123,7 @@ export function buildEntries(src: IndexSource): Entry[] {
     ...projects.filter((p) => !p.archived).map(projectEntry),
     ...projects.filter((p) => p.archived).map(projectEntry),
     // Goals (goals-search): open ones, then done, each opening its page; a sub-goal names its parents.
-    ...goalEntries(src.goals ?? []),
+    ...goalEntries(src.goals ?? [], src.goalLinks ?? []),
     ...livePeople(src.people ?? []).map(personEntry),
     ...(src.events ?? []).map(({ ev, day, secondary, calendar }): Entry => ({
       kind: 'event', key: `event:${ev.id}`, label: ev.summary, secondary, keywords: [ev.location, calendar].filter(Boolean).join(' ') || undefined,

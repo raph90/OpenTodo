@@ -111,7 +111,12 @@ describe('goals', () => {
     const { createGoal } = await import('../../lib/goalActions')
     const { setGoalsOn } = await import('../../lib/goalPrefs')
     const parent = await createGoal({ title: 'Get fit', start_date: null, target_date: null })
-    const id = await createGoal({ title: 'Reach 90kg squat', start_date: null, target_date: null, parent_id: parent })
+    const strong = await createGoal({ title: 'Get strong', start_date: null, target_date: null })
+    // Two parents through the form's links (PR 226 review), and a legacy one.
+    const id = await createGoal({ title: 'Reach 90kg squat', start_date: null, target_date: null, parentEdits: [
+      { action: 'add', parentId: parent, weight: 1, contributes: true }, { action: 'add', parentId: strong, weight: 1, contributes: true },
+    ] })
+    await createGoal({ title: 'Old squat goal', start_date: null, target_date: null, parent_id: parent })
     navigate({ view: 'inbox' })
     const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
     await waitFor(() => !!field())
@@ -122,7 +127,9 @@ describe('goals', () => {
     await act(async () => { await setGoalsOn(true) })
     await type(field(), 'squat ')
     await waitFor(() => !!found(), 'the goal')
-    expect(found()!.textContent).toContain('Get fit')
+    expect(found()!.textContent).toContain('Get fit, Get strong')
+    const legacy = [...document.querySelectorAll<HTMLElement>('[data-palette] [role="option"]')].find((o) => o.textContent?.includes('Old squat goal'))
+    expect(legacy!.textContent).toContain('Get fit')
     await click(found()!)
     await waitFor(() => location.pathname.includes(id), 'its page')
     await r.unmount()
