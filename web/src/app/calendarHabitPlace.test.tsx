@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { movedTimes } from '../lib/habitInstances'
+import { instanceId, movedTimes, placementsToday } from '../lib/habitInstances'
 import { placeHabit } from '../lib/habitInstanceActions'
 import { getTask } from '../lib/localData'
 import { occurrenceId } from '../lib/ids'
@@ -212,6 +212,51 @@ describe('an untimed habit in the calendar', () => {
     await waitFor(() => !!r.container.querySelector(`[data-slot-habit="${id}"]`), 'the placement inside the slot')
     expect(r.container.querySelector(`[data-block="${id}"], [data-projected^="proj:${id}:${DAY}"]`)).toBeNull()
     expect((await db.tasks.toArray()).filter(task => task.series_id === id)).toHaveLength(0)
+    await r.unmount()
+  })
+})
+
+describe('an amount habit placed several times a day (calendar-habit-placements)', () => {
+  const blockOf = (id: string, key: string) => `[data-block="${instanceId(id, DAY, key)}"]`
+  const times = async (id: string) => placementsToday(id, await db.habitInstances.toArray(), DAY, 3).map((p) => p.record.moved_to)
+
+  it('keeps one row while a placement is left, a block for each, each moving on its own', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1, habit_unit: 'glasses' })
+    const r = await render(<CalendarView mode="day" />)
+    const row = () => r.container.querySelectorAll(`[data-lane-task="${id}"]`)
+    await waitFor(() => row().length === 1, 'the row to schedule')
+    layout(0, 30)
+    await drag(row()[0], y(0), y(9 * 60))
+    await waitFor(() => !!r.container.querySelector(blockOf(id, '')), 'the first block')
+    expect(row()).toHaveLength(1)
+    await drag(row()[0], y(0), y(13 * 60))
+    await waitFor(() => !!r.container.querySelector(blockOf(id, '#2')), 'the second block')
+    expect(row()).toHaveLength(1)
+    expect(await times(id)).toEqual(['09:00', '13:00'])
+    vi.restoreAllMocks()
+    layout(13 * 60, 30)
+    await drag(r.container.querySelector(blockOf(id, '#2'))!, y(13 * 60 + 10), y(14 * 60 + 10))
+    await waitFor(async () => (await times(id))[1] === '14:00', 'the second block moved')
+    expect((await times(id))[0]).toBe('09:00')
+    vi.restoreAllMocks()
+    layout(0, 30)
+    await drag(row()[0], y(0), y(17 * 60))
+    await waitFor(() => !!r.container.querySelector(blockOf(id, '#3')), 'the third block')
+    await waitFor(() => row().length === 0, 'the row leaves once every placement is made')
+    expect((await getTask(id))?.due).toEqual({ date: DAY })
+    await r.unmount()
+  })
+
+  it('a habit placed once a day still turns its row into its block', async () => {
+    const id = await createTask({ title: 'Read', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true })
+    const r = await render(<CalendarView mode="day" />)
+    await waitFor(() => !!r.container.querySelector(`[data-lane-task="${id}"]`), 'the row')
+    layout(0, 30)
+    await drag(r.container.querySelector(`[data-lane-task="${id}"]`)!, y(0), y(20 * 60))
+    await waitFor(() => !!r.container.querySelector(`[data-block="${id}"]`), 'its block')
+    expect(r.container.querySelector(`[data-lane-task="${id}"]`)).toBeNull()
     await r.unmount()
   })
 })

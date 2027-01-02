@@ -1,0 +1,1 @@
+- An amount habit without set times, such as 3 glasses of water, can be dragged from the calendar's top row once per step of its goal, each drag adding a block for today.

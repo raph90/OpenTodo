@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkIn, createHabit, everyDayAt, skipToday } from './habitActions'
 import { checkInInstance, placeHabit } from './habitInstanceActions'
-import { dayInstances, instanceId, movedTimes, placeCount, placedTimes } from './habitInstances'
+import { dayInstances, instanceId, movedTimes, placeCount, placedTimes, placementsOf, placementsToday } from './habitInstances'
 import { habitTimesOf, instanceReminderId } from './habitTimes'
 import { entryPart, habitEntries } from './dayTimeline'
 import { createTask, getDeviceId, resetDeviceId, updateTask } from './ops'
@@ -216,5 +216,47 @@ describe('Every day at… (1.4)', () => {
     await placeHabit(id, '21:00', o)
     await everyDayAt(id, '', '21:00', TODAY, NOW + 1)
     expect((await row(id)).due?.time).toBe('21:00')
+  })
+})
+
+describe('an amount habit placed several times a day (calendar-habit-placements)', () => {
+  it('counts its placements from its goal and step, at most 12, and 1 for any other untimed habit', () => {
+    expect(placementsOf({ habit_amount: 3, habit_step: 1 }, [])).toBe(3)
+    expect(placementsOf({ habit_amount: 2000, habit_step: 250 }, [])).toBe(8)
+    expect(placementsOf({ habit_amount: 2.5, habit_step: 1 }, [])).toBe(3)
+    expect(placementsOf({ habit_amount: 100, habit_step: 1 }, [])).toBe(12)
+    expect(placementsOf({ habit_amount: 0 }, [])).toBe(1)
+    expect(placementsOf({ habit_amount: 3, habit_step: 1, habit_mode: 'avoid' }, [])).toBe(1)
+  })
+
+  it('Drink water places three times, each its own record, counting down to none', async () => {
+    const id = await habit('Drink water', { habit_amount: 3, habit_step: 1, habit_unit: 'glasses' })
+    expect(await count(id)).toBe(3)
+    expect((await placeHabit(id, '09:00', o))?.from).toBe('')
+    expect((await placeHabit(id, '13:00', o))?.from).toBe('#2')
+    expect(await count(id)).toBe(1)
+    expect((await placeHabit(id, '17:00', o))?.from).toBe('#3')
+    expect(await count(id)).toBe(0)
+    expect(await placeHabit(id, '20:00', o)).toBeNull()
+    expect(placementsToday(id, await records(), TODAY, 3).map((p) => [p.key, p.record.moved_to])).toEqual([['', '09:00'], ['#2', '13:00'], ['#3', '17:00']])
+  })
+
+  it('a placed block moves on its own, and Undo takes back that one placement', async () => {
+    const id = await habit('Drink water', { habit_amount: 3, habit_step: 1 })
+    await placeHabit(id, '09:00', o)
+    await placeHabit(id, '13:00', o)
+    const moved = await placeHabit(id, '14:00', { ...o, key: '#2' })
+    expect(moved?.from).toBe('#2')
+    expect(placementsToday(id, await records(), TODAY, 3).map((p) => p.record.moved_to)).toEqual(['09:00', '14:00'])
+    await undoBatch(moved!.entry.id)
+    expect(placementsToday(id, await records(), TODAY, 3).map((p) => p.record.moved_to)).toEqual(['09:00', '13:00'])
+    expect(await count(id)).toBe(1)
+  })
+
+  it('a habit placed once a day still moves again from its block', async () => {
+    const id = await habit('Journal')
+    await placeHabit(id, '09:00', o)
+    expect((await placeHabit(id, '10:00', o))?.from).toBe('')
+    expect(placementsToday(id, await records(), TODAY, 1).map((p) => p.record.moved_to)).toEqual(['10:00'])
   })
 })

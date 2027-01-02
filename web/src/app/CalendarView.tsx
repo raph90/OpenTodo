@@ -236,8 +236,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
   const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target, habitDate, copy) => {
-    const task = taskMap.get(id)
-    if (commitHabitDrop(task, target, today, toHHMM, habitDate)) return
+    const placed = placements.get(id), key = placed?.key // one of several placements is dragged by its record's id (calendar-habit-placements D4)
+    if (commitHabitDrop(taskMap.get(id) ?? (key !== undefined ? taskMap.get(placed!.seriesId) : undefined), target, today, toHHMM, habitDate, key)) return
     if (isEventDrag(id)) commitEvent(id, target)
     else if (commitTimeBlockDrop(id, target, !!copy, rawMap)) setSelectedId(blockTaskId(id))
     else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)

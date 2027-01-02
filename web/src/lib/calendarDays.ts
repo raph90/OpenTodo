@@ -17,9 +17,10 @@ import { blockSpan, timeBlockId } from './timeBlockEdits'
 import { spanCovers, spanOf, type Span } from './span'
 
 /** Selection belongs to the displayed placement, not the series row earlier in the week. */
-export interface HabitPlacement { id: string; seriesId: string; date: string; time: string }
+/** `key`, one of several placements of the day (calendar-habit-placements D2): its block is keyed by the record's id, not the task's. */
+export interface HabitPlacement { id: string; seriesId: string; date: string; time: string; key?: string }
 export type CalendarTask = Task & { placement?: HabitPlacement }
-type TaskBlock = Block & { placement?: HabitPlacement }
+type TaskBlock = Block & { placement?: HabitPlacement; task?: Task }
 
 export interface DayData {
   date: string
@@ -111,7 +112,9 @@ export function calendarDays(dates: readonly string[], shown: readonly CalendarT
       const b = blockFor(task)
       const placed = task.placement?.id
       if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start, ...(placed ? { instance: placed } : {}) }), placed)) continue
-      if (b) blocks.set(task.id, task.placement ? { ...b, placement: task.placement } : b)
+      // One of several placements of a habit: its own block, under its record's id (calendar-habit-placements D3).
+      if (b && task.placement?.key !== undefined) blocks.set(task.placement.id, { ...b, id: task.placement.id, placement: task.placement, task })
+      else if (b) blocks.set(task.id, task.placement ? { ...b, placement: task.placement } : b)
       else lane.push(task)
     }
     lane.sort((a, b) => a.priority - b.priority || compareByPosition(a, b))
