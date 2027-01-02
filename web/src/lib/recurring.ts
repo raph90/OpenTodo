@@ -353,3 +353,12 @@ export function plainTask(t: Task, byId: ReadonlyMap<string, Task>): boolean {
   const series = byId.get(t.series_id)
   return !!series && !series.deleted_at && !series.habit
 }
+
+/**
+ * The series date a moved occurrence belongs to (moved-occurrence-mark D1): a record whose due
+ * date is not its occurrence date. A record on its own date, the series and a plain task give null.
+ */
+export function movedFrom(task: Pick<Task, 'series_id' | 'occurrence_date' | 'due'>): string | null {
+  const from = task.series_id ? task.occurrence_date : undefined
+  return from && task.due?.date && task.due.date !== from ? from : null
+}

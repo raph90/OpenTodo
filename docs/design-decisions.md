@@ -13,6 +13,7 @@ Each row is a design choice the maintainer made, newest first. Read this page be
 
 | Date | Decision | From |
 | --- | --- | --- |
+| 2027-01-02 | A moved occurrence shows the date it came from as a blue pill, "from Sat 26 Dec" (C), chosen by the maintainer. Pills on every repeating task and record (A) were rejected as noise, and an icon alone (B) as too easy to miss. The series keeps its repeat icon. | `moved-occurrence-mark` |
 | 2027-01-01 | Separate completed work on Today and in projects with a divider, shaded heading and checkmark (A). Shading every completed row (B) would give past work too much emphasis. Keep the same property columns across rows with different metadata. | `daily-list-and-habit-alerts` |
 | 2026-12-31 | Show one editable row per parent goal (A). A compact picker (B) saves space but hides the other weights. Rows let people compare contributions before saving. | `multi-parent-goals` |
 | 2026-12-31 | Review linked activity amounts in a sheet (B). Inline matching (A) leaves too little room to compare past entries on phones. | `linked-activity-logs` |

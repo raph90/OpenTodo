@@ -11,7 +11,9 @@ import type { Progress } from '../lib/subtasks'
 import type { Label, Project, RowProperty, Task, Workspace } from '../lib/types'
 import { workspaceLabel } from '../lib/workspaces'
 import { ruleWords } from '../lib/recurrenceWords'
+import { MovedFrom, movedFromName } from '../app/MovedFrom'
 import { ProjectMark } from '../app/ProjectMark'
+import { movedFrom } from '../lib/recurring'
 import { WorkspaceMark } from '../app/WorkspaceMark'
 import { shortAddresses } from '../lib/shortAddress'
 import { waitingFor, waitingLabel, waitingWords } from '../lib/waiting'
@@ -60,6 +62,9 @@ export function factsOf(task: Task, implied: ListRow['implied'], of: FactsOf): P
     const text = sameDay ? due.time : yesterday ? [t('Yesterday'), due.time].filter(Boolean).join(' ') : due.label
     if (text) facts.push({ id: 'due', text, tone: due.tone === 'overdue' ? 'danger' : due.tone === 'today' ? 'accent' : undefined })
   }
+  // A moved occurrence's series date, as a pill right after the date (moved-occurrence-mark D2).
+  const from = movedFrom(task)
+  if (from) facts.push({ id: 'moved', text: '', mark: <MovedFrom from={from} />, label: movedFromName(from) })
   // The deadline, as the desktop row says it: the countdown, or the date with deadlines as dates (phone-row-deadline D1).
   const deadline = task.completed_at || hides('deadline') ? null : describeDeadline(task.deadline, of.today, task.due ? localDueOf(task.due, of.zone).date : null)
   if (deadline) {

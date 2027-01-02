@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { ReactNode } from 'react'
 import { PhoneFrame } from '../stories/frame'
 import { BLUE, Dot, noop } from '../stories/sample'
+import { MovedFrom } from '../../app/MovedFrom'
 import { PhoneRow, type PhoneRowModel } from './PhoneRow'
 
 // One task on a phone list (phone-ui-trial "Phone task rows"): every state a row has.
@@ -15,6 +16,10 @@ const states: PhoneRowModel[] = [
   { ...base, id: 'four', title: 'Send the invoice to Northwind', priority: 1, facts: [
     { id: 'due', text: 'Tomorrow 09:30' }, { id: 'subtasks', text: '1/3', icon: 'list-checks' }, { id: 'repeat', text: 'every month', icon: 'repeat' },
     { id: 'project', text: 'Work and everything that belongs to the office', mark: <Dot c={BLUE} /> },
+  ] },
+  // A moved occurrence (moved-occurrence-mark): the series date it came from, as a pill after the time.
+  { ...base, id: 'moved', title: 'Wash microfiber cloths', priority: 1, facts: [
+    { id: 'due', text: '11:45', tone: 'accent' }, { id: 'moved', text: '', mark: <MovedFrom from="2026-12-26" />, label: 'moved from Saturday 26 December' },
   ] },
   { ...base, id: 'labels', title: 'Pick up the parcel', facts: [
     { id: 'due', text: '17:00', tone: 'accent' }, { id: 'project', text: 'Home', mark: <Dot c={BLUE} /> },

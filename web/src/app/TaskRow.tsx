@@ -55,6 +55,8 @@ import { dragFeedback, dropIndent, ROW_STEP_REM } from './listDrop'
 import { badgeText, fieldBadges, type FieldBadge } from '../lib/fields'
 import { useApplicableFields, useFieldDefs } from './useFields'
 import { t } from '../lib/i18n'
+import { movedFrom } from '../lib/recurring'
+import { MovedMark } from './MovedFrom'
 import { priorityAccessibleName, priorityShort } from '../lib/priority'
 import { originOf, rowOrigin } from '../lib/taskOrigin'
 import { trackedLabel, trackedText } from '../lib/time'
@@ -241,6 +243,8 @@ interface MetaValues {
   repeatLabel: string | null
   /** The task repeats (not an occurrence of a series). */
   recurring: boolean
+  /** A moved occurrence's series date (moved-occurrence-mark): its pill takes the repeat mark's place. */
+  movedFrom: string | null
   deadline: { label: string; tone: 'overdue' | 'soon' | 'later' } | null
   deadlineLabel: string
   startText: string | null
@@ -338,7 +342,7 @@ function CardMeta({ m }: { m: MetaValues }) {
       {m.planned && <PlanGoalsText task={m.planned} />}
       {m.breadcrumb && <ToneText icon="corner-down-right" label={t('In {breadcrumb}', { breadcrumb: m.breadcrumb })} data-breadcrumb="">{m.breadcrumb}</ToneText>}
       {m.hint && <ToneText tone="faint" data-zone-hint="" label={t('fixed to {zone}', { zone: m.zone })}>{m.hint}</ToneText>}
-      {m.repeat && <ToneText icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? undefined}>{m.repeat}</ToneText>}
+      {m.movedFrom ? <MovedMark from={m.movedFrom} /> : m.repeat && <ToneText icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? undefined}>{m.repeat}</ToneText>}
       {m.deadline && <ToneText tone={DEADLINE_TONE[m.deadline.tone]} icon="hourglass" data-deadline="" label={m.deadlineLabel}>{m.deadline.label}</ToneText>}
       {m.startText && <ToneText icon={m.someday ? 'archive' : 'calendar-days'} data-start="">{m.startText}</ToneText>}
       <BlockMark m={m} />
@@ -794,12 +798,12 @@ function useShortTitle(title: string, undecryptable: boolean) {
 /** The marks beside a list row's title in one run on its first baseline (sidebar-brand-and-row-grid D3): smaller than the title, 12 px icons. */
 function RowMarks({ priority, hiddenPriority, m, counts }: { priority: number | null; hiddenPriority: number | null; m: MetaValues; counts: RowCount[] }) {
   const spoken = hiddenPriority && <span className="sr-only">{priorityAccessibleName(hiddenPriority)}</span>
-  if (!priority && !m.repeat && counts.length === 0) return spoken
+  if (!priority && !m.repeat && !m.movedFrom && counts.length === 0) return spoken
   return (
     <span data-row-marks="" className="row-marks">
       {priority && <PriorityMark priority={priority} />}
       {spoken}
-      {m.repeat && <ToneText tone="faint" icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? m.repeat} className="shrink-0">{null}</ToneText>}
+      {m.movedFrom ? <MovedMark from={m.movedFrom} /> : m.repeat && <ToneText tone="faint" icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? m.repeat} className="shrink-0">{null}</ToneText>}
       {counts.length > 0 && <RowCounts counts={counts} />}
     </span>
   )
@@ -921,7 +925,7 @@ function FullRow({ task, contextual = false, project, labels = [], assignee, ass
     dateTone: dueDay ? ladderTone(dueDay, logicalToday()) : sector?.carried ? 'faint' : 'muted', whenTime: timeInColumn ? due!.time : null,
     sectorLabel: sector?.label ?? null,
     hint, zone: task.due?.tz ?? '', repeatLabel: repeatLabelOf(task),
-    repeat: task.recurrence ? t('repeats') : task.series_id ? t('occurrence') : null, recurring: !!task.recurrence,
+    repeat: task.recurrence ? t('repeats') : task.series_id ? t('occurrence') : null, recurring: !!task.recurrence, movedFrom: movedFrom(task),
     deadline: deadlineInColumn ? null : deadline, deadlineLabel,
     startText, someday: start === 'someday',
     estimate, energy: hides('energy') ? null : energyOf(task), request: project?.desk ? requestStatusOf(task) : null, blockedBy: done ? 0 : blockedBy, waitsFor: done ? null : waitsFor, streak: habit && !done ? habit : null,
