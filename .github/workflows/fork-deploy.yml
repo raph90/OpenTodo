@@ -42,7 +42,8 @@ jobs:
         run: |
           skip=false
           if head=$(git rev-parse -q --verify HEAD^2) && [ "$(git rev-parse HEAD^{tree})" = "$(git rev-parse "$head^{tree}")" ]; then
-            ok=$(gh run list -R "$REPO" --workflow fork-deploy.yml --event pull_request --commit "$head" --status success --json databaseId --jq length)
+            # Optional: if the lookup fails (an API outage, a rate limit), the tests simply run.
+            ok=$(gh run list -R "$REPO" --workflow fork-deploy.yml --event pull_request --commit "$head" --status success --json databaseId --jq length) || ok=0
             if [ "${ok:-0}" -gt 0 ]; then skip=true; echo "The tree of $head already passed on its pull request; not testing again."; fi
           fi
           echo "skip=$skip" >> "$GITHUB_OUTPUT"
