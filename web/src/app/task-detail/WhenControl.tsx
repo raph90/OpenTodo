@@ -6,8 +6,7 @@ import { useTaskDraft } from './taskDraft'
 // (when-picker). Every segment is the editor it replaces and writes exactly the
 // fields it wrote before.
 import { habitRule } from '../../lib/habits'
-import { habitTimesOf } from '../../lib/habitTimes'
-import { timesSetPart } from '../../lib/timedHabits'
+import { draftHasSeveralTimes, timesSetPart } from '../../lib/timedHabits'
 import { showActionToast } from '../bulk/toastStore'
 import { raisesKeyboard, touchOnly } from '../../lib/keyboardLikely'
 import { useSeriesRecords } from '../../lib/localData'
@@ -139,7 +138,7 @@ export function TimeOfDay({ task, readOnly, zone, viewer }: { task: Task; readOn
   const write = (choice: DoOnChoice) => {
     if (!draftTask) return act(doOnWithUndo(task.id, choice, zone))
     // A draft habit whose times set its parts keeps them, as a saved one does (PR 225 follow-up).
-    if ('part' in choice && task.habit && habitTimesOf(task, draftTask.reminders).length >= 2) return showActionToast(timesSetPart())
+    if ('part' in choice && draftHasSeveralTimes(task, draftTask.reminders)) return showActionToast(timesSetPart())
     draftTask.patch(doOnPatch(task, choice, zone) ?? {})
   }
   const choose = (choice: RowChoice) => {

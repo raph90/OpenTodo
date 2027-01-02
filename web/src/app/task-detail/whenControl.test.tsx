@@ -455,6 +455,19 @@ describe('WhenControl', () => {
       expect(patch).not.toHaveBeenCalled()
       expect(actionToast()?.label).toBe('Its times set its part of the day')
       await r.unmount()
+      // A template's habit with its times in reminders, as TemplateEditor ids them ("0", "1"), not in habit_times (PR 228 review).
+      hideActionToast()
+      const step = { ...task, id: 'draft', habit_times: undefined } as typeof task
+      const reminder = (id: string, offset: number) => ({ id, task_id: 'draft', kind: 'relative', offset_minutes: offset, deleted_at: null, _clock: {} }) as never
+      const draftPatch = vi.fn()
+      const d = await render(<TaskDraftContext.Provider value={{ task: step, patch: draftPatch, effects: [], reminders: [reminder('0', 0), reminder('1', 240)],
+        destination: vi.fn(), openEffects: vi.fn(), activity: vi.fn(), points: vi.fn(), reminder: vi.fn() }}>
+        <WhenControl task={step} focus="due" onDone={vi.fn()} />
+      </TaskDraftContext.Provider>)
+      await click(d.container.querySelector<HTMLElement>('[data-time-of-day] [data-segment="evening"]')!)
+      expect(draftPatch).not.toHaveBeenCalled()
+      expect(actionToast()?.label).toBe('Its times set its part of the day')
+      await d.unmount()
     })
 
     it('day parts off: Any time, Evening and Time; Evening on a later day writes the flag and never reads "This Evening"', async () => {
