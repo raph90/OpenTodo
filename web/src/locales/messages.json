@@ -13388,7 +13388,6 @@
     "web/src/app/views/ViewCards.tsx"
   ],
   "Move {name}": [
-    "web/src/app/LabelsView.tsx",
     "web/src/app/assistant/MemorySettings.tsx",
     "web/src/app/calendar/FramesDialog.tsx",
     "web/src/app/calendar/SlotDialog.tsx",
