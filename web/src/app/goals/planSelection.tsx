@@ -85,7 +85,7 @@ export function DayTick({ label, checked, mixed = false, reveal, onTick, ...hook
     <input type="checkbox" {...hooks} aria-label={label} checked={checked} aria-checked={mixed ? 'mixed' : checked}
       ref={(el) => { if (el) el.indeterminate = mixed }}
       className={`row-tick size-4 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${reveal ? 'ui-reveal' : ''}`}
-      onClick={(e) => { e.preventDefault(); onTick(e.shiftKey) }} onChange={() => {}} />
+      onClick={(e) => onTick(e.shiftKey)} onChange={() => {}} />
   )
 }
 
