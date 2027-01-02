@@ -169,7 +169,8 @@ function SlotHabitRow({ h, date, onOpen, onDragStart }: { h: SlotHabit; date: st
   const drag = (e: React.PointerEvent) => {
     e.stopPropagation()
     if (done || skipped) return
-    if (task) onDragStart(e, { taskId: task.id, kind: 'move', habitDate: task.due?.date })
+    // One of several placements moves its own record (calendar-habit-placements D4).
+    if (task) onDragStart(e, { taskId: task.placement?.key !== undefined ? task.placement.id : task.id, kind: 'move', habitDate: task.due?.date })
     else if (p && p.actionable !== false) onDragStart(e, { taskId: p.id, habitDate: p.instance || p.movableReminder ? p.date : undefined, kind: 'move' })
   }
   return (

@@ -74,6 +74,27 @@ async function swipe(el: HTMLElement, xs: number[]) {
 }
 
 describe('Week\'s list of days in the phone UI', () => {
+  it.each([0, -1])('lists each of an amount habit\'s placements today, due %i days from today (calendar-habit-placements)', async (offset) => {
+    const id = await createTask({ title: 'Drink water', due: { date: addDaysISO(today, offset) }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    for (const at of ['09:00', '13:00', '17:00']) await placeHabit(id, at)
+    const r = await open({ view: 'week' })
+    const rows = () => [...document.querySelectorAll(`[data-week-agenda] [data-agenda-day="${today}"] [data-row-open]`)].filter((el) => el.textContent?.includes('Drink water'))
+    await waitFor(() => rows().length === 3, 'a row per placement')
+    expect(rows().map((el) => el.closest('[data-calendar-row]')?.textContent?.match(/\d\d:\d\d/)?.[0])).toEqual(['09:00', '13:00', '17:00'])
+    await r.unmount()
+  })
+
+  it('counts each placement in today\'s total (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: addDaysISO(today, -1) }, recurrence: 'every day', estimate_minutes: 30 })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    for (const at of ['09:00', '13:00', '17:00']) await placeHabit(id, at)
+    const r = await open({ view: 'week' })
+    const head = () => document.querySelector(`[data-week-agenda] [data-agenda-day="${today}"] > div`)
+    await waitFor(() => !!head()?.textContent?.includes('1h 30m'), 'three placements of 30 minutes')
+    await r.unmount()
+  })
+
   it('right-clicking a placed habit opens its menu and moves only today’s time', async () => {
     const due = { date: addDaysISO(today, -1) }
     const id = await createTask({ title: 'Stretch', due, recurrence: 'every day' })

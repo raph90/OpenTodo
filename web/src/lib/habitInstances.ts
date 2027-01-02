@@ -4,7 +4,7 @@
 import { logicalDay } from './dates'
 import { hasInstances, normaliseTimes } from './habitTimes'
 import { habitExtraReminderId, habitReminderId } from './habitReminders'
-import type { DayCell } from './habits'
+import { habitGoal, habitStep, isAvoidHabit, type DayCell } from './habits'
 import { nameId } from './ids'
 import type { Change } from './ops'
 import type { HabitInstance, Task } from './types'
@@ -156,13 +156,44 @@ export function withShares(cells: DayCell[], series: Task, times: readonly strin
   })
 }
 
+/** The most placements a day an untimed habit gets (calendar-habit-placements D1). */
+export const MAX_PLACEMENTS = 12
+
+type Placeable = Pick<Task, 'id' | 'habit' | 'habit_amount' | 'habit_mode' | 'habit_step' | 'habit_times' | 'due' | 'completed_at' | 'deleted_at'>
+
+/**
+ * How many times a day a habit with no set times can be placed (calendar-habit-placements D1): an
+ * amount habit as many as its goal takes steps, rounded up, at most 12 (Drink water, 3 in steps of
+ * 1: 3); any other 1. A habit with instances places those instead.
+ */
+export function placementsOf(series: Pick<Task, 'habit_amount' | 'habit_mode' | 'habit_step'> & { habit_times?: readonly string[] | null }, times: readonly string[]): number {
+  // Set times are instances of their own, whether or not the habit has an amount (PR 222 review).
+  if (times.length > 0 || hasInstances(series, times) || isAvoidHabit(series)) return 1
+  const goal = habitGoal(series)
+  return goal > 0 ? Math.min(MAX_PLACEMENTS, Math.max(1, Math.ceil(goal / habitStep(series) - 1e-9))) : 1
+}
+
+/** The k-th placement's record key (D2): "" for the first, as a single placement has always been, then "#2", "#3"… */
+export const placementKey = (k: number): string => (k <= 1 ? '' : `#${k}`)
+
+/** Today's open placements of an untimed habit, by key (D3): the records with a time placed, in key order. */
+export function placementsToday(seriesId: string, records: readonly HabitInstance[], today: string, n: number): { key: string; record: HabitInstance }[] {
+  const out: { key: string; record: HabitInstance }[] = []
+  for (let k = 1; k <= n; k++) {
+    const key = placementKey(k)
+    const record = records.find((r) => r.series_id === seriesId && r.date === today && r.time === key && !r.deleted_at && r.moved_to && r.outcome === 'open')
+    if (record) out.push({ key, record })
+  }
+  return out
+}
+
 /**
  * Today's time a card's placement moves (OpenSpec change today-habit-deck D3): the first pending
  * instance not yet moved today, in set-time order; a habit without instances its first time, or ''
  * when it has none (its untimed record). Null when nothing is left to place: the day is kept or
  * skipped (the habit stands on another day), or that time was already placed.
  */
-export function placeTarget(series: Pick<Task, 'id' | 'habit' | 'habit_amount' | 'habit_times' | 'due' | 'completed_at' | 'deleted_at'>, times: readonly string[], records: readonly HabitInstance[], today: string): string | null {
+export function placeTarget(series: Placeable, times: readonly string[], records: readonly HabitInstance[], today: string): string | null {
   // A series standing on a missed day is still today's to place (stripHabits keeps it); a later one is not.
   if (!series.habit || series.completed_at || series.deleted_at || !series.due?.date || series.due.date > today) return null
   if (hasInstances(series, times)) {
@@ -172,13 +203,19 @@ export function placeTarget(series: Pick<Task, 'id' | 'habit' | 'habit_amount' |
   }
   const time = times[0] ?? series.due.time ?? ''
   if (time && !series.due.time) return null
-  const placed = records.some((r) => r.series_id === series.id && r.date === today && r.time === time && !r.deleted_at && (r.moved_to || r.outcome !== 'open'))
-  return placed ? null : time
+  const taken = (key: string) => records.some((r) => r.series_id === series.id && r.date === today && r.time === key && !r.deleted_at && (r.moved_to || r.outcome !== 'open'))
+  // An untimed habit placed several times a day: its next free placement (calendar-habit-placements D2).
+  const n = time ? 1 : placementsOf(series, times)
+  for (let k = 1; k <= n; k++) if (!taken(k === 1 ? time : placementKey(k))) return k === 1 ? time : placementKey(k)
+  return null
 }
 
 /** How many placements are left today (D4): a habit with instances its pending ones not yet moved, any other 1 or 0. */
 export function placeCount(series: Parameters<typeof placeTarget>[0], times: readonly string[], records: readonly HabitInstance[], today: string): number {
   if (placeTarget(series, times, records, today) === null) return 0
-  if (!hasInstances(series, times)) return 1
+  if (!hasInstances(series, times)) {
+    const n = series.due?.time ? 1 : placementsOf(series, times)
+    return n - placementsToday(series.id, records, today, n).length
+  }
   return dayInstances(series.id, today, times, records).filter((i) => i.state === 'pending' && !i.record?.moved_to && !i.standsFor).length
 }
