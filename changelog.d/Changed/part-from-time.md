@@ -1,0 +1,1 @@
+With day parts on, a task's time decides its part of the day: a morning habit moved to 14:00 on the calendar now shows in the afternoon. Giving a timed task a part (Shift+E, a drag onto a heading, the Day part menu) removes its time and keeps its date.

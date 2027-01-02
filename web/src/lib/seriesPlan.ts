@@ -156,6 +156,9 @@ export function copyReminders(seriesId: string, recordId: string, due: Due, remi
 /** Fields an All-occurrences edit carries to untouched open records (D6). */
 export const CARRIED_FIELDS = ['title', 'priority', 'labels', 'project_id', 'section_id', 'estimate_minutes', 'assignee_id', 'co_assignees', 'location'] as const
 
+/** A part of the day's pair of fields, carried only with the time it replaces. */
+const PART_FIELDS = ['day_part', 'evening'] as const
+
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 /**
@@ -177,9 +180,15 @@ export function planCarry(series: Task, patch: Record<string, unknown>, tasks: I
       if (same(rec[f], before[f])) carry[f] = patch[f]
     }
     const due = patch.due as Due | null | undefined
+    // A part choice that drops the time (part-from-time) carries as a pair: the record's time
+    // goes only with the new part, and a record with its own part keeps its time (PR 225 review).
+    const pair = PART_FIELDS.filter((f) => f in patch)
+    // Either field set apart from the series is the record's own part, even when the patch names only one.
+    const ownPart = pair.length > 0 && PART_FIELDS.some((f) => !same(rec[f], before[f]))
     if (due && series.due && r.task.due && (due.time !== series.due.time || due.tz !== series.due.tz)
-      && r.task.due.time === series.due.time && r.task.due.tz === series.due.tz) {
+      && r.task.due.time === series.due.time && r.task.due.tz === series.due.tz && !ownPart) {
       carry.due = due.time ? { date: r.task.due.date, time: due.time, ...(due.tz ? { tz: due.tz } : {}) } : { date: r.task.due.date }
+      for (const f of pair) if (!same(patch[f], rec[f])) carry[f] = patch[f]
     }
     if (Object.keys(carry).length) out.push({ entity: 'task', entityId: r.task.id, patch: carry })
   }

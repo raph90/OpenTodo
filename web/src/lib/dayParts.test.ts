@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayPartFields, dayPartOf, dayPartsOn, doOnPatch, partOfTime, placedPart, DAY_PARTS, type DoOnChoice } from './dayParts'
+import { dayPartFields, dayPartOf, dayPartsOn, doOnPatch, partOfTime, partPatch, placedPart, DAY_PARTS, type DoOnChoice } from './dayParts'
 import * as v10 from './testdata/dayParts-1.0'
 import type { Task } from './types'
 
@@ -17,9 +17,11 @@ describe('day parts', () => {
     expect(dayPartOf({ day_part: 'morning', evening: false })).toBe('morning')
     expect(dayPartOf({ day_part: 'night', evening: false })).toBeNull()
   })
-  it('places a task by its time only without a part: before 12:00, to 17:59, from 18:00', () => {
+  it('places a task by its time, over a stored part (part-from-time): before 12:00, to 17:59, from 18:00', () => {
     expect([partOfTime('11:59'), partOfTime('12:00'), partOfTime('17:59'), partOfTime('18:00')]).toEqual(['morning', 'afternoon', 'afternoon', 'evening'])
-    expect(placedPart({ due: { date: '2026-10-14', time: '20:00' }, day_part: 'morning' })).toBe('morning')
+    // A Morning habit's record moved to 14:00 on the calendar is in the afternoon.
+    expect(placedPart({ due: { date: '2026-10-14', time: '14:00' }, day_part: 'morning' })).toBe('afternoon')
+    expect(placedPart({ due: { date: '2026-10-14' }, day_part: 'morning' })).toBe('morning')
     expect(placedPart({ due: { date: '2026-10-14', time: '09:00' } })).toBe('morning')
     expect(placedPart({ due: { date: '2026-10-14' } })).toBeNull()
   })
@@ -58,9 +60,11 @@ describe('doOnPatch', () => {
   it('a typed date with a time writes both, also on an undated task', () => {
     expect(doOnPatch({ due: null }, { date: '2026-11-11', time: '15:00' }, ZONE)).toEqual({ due: { date: '2026-11-11', time: '15:00' }, day_part: null, evening: false })
   })
-  it('only the row is exclusive: Shift+E and the other writers set the pairing alone and keep the time, and the part wins for placement', () => {
+  it('every part write on a timed task drops the time, keeping the date (part-from-time)', () => {
     expect(Object.keys(dayPartFields('evening')).sort()).toEqual(['day_part', 'evening'])
-    expect(placedPart({ due: { date: '2026-11-10', time: '09:00' }, ...dayPartFields('evening') })).toBe('evening')
+    expect(partPatch({ due: { date: '2026-11-10', time: '09:00' } }, 'evening')).toEqual({ due: { date: '2026-11-10' }, day_part: null, evening: true })
+    expect(partPatch({ due: { date: '2026-11-10' } }, 'morning')).toEqual({ day_part: 'morning', evening: false })
+    expect(partPatch({ due: null }, 'afternoon')).toEqual({ day_part: 'afternoon', evening: false })
   })
   it('without a do date there is nothing to write', () => {
     expect(doOnPatch({ due: null }, { part: 'morning' }, ZONE)).toBeNull()

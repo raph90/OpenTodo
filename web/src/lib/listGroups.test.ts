@@ -181,7 +181,7 @@ describe('listGroups', () => {
     expect(listGroups(input({ view: 'upcoming', tasks: [], upcomingToday: true, picked: { name: 'Picked today', tasks: [undated] } })).some((g) => g.key === 'picked')).toBe(false)
   })
 
-  it('Today with day parts (day-parts D3): Today, Morning, Afternoon, This Evening; the time places a task without a part', () => {
+  it('Today with day parts (day-parts D3): Today, Morning, Afternoon, This Evening; a time places a task over its stored part (part-from-time)', () => {
     const untimed = task({ title: 'Untimed', due: { date: TODAY } })
     const habit = task({ title: 'Habit', due: { date: TODAY }, habit: true, recurrence: 'every day', day_part: 'morning' })
     const two = task({ title: 'Two', due: { date: TODAY, time: '14:00' } })
@@ -194,7 +194,8 @@ describe('listGroups', () => {
       ['today', 'Today', 'none'], ['morning', 'Morning', 'morning'], ['afternoon', 'Afternoon', 'afternoon'], ['evening', 'This Evening', 'evening'],
     ])
     // Within a part, timed tasks by time, then the untimed ones (day-manual-order D4).
-    expect(on.map(titles)).toEqual([['Untimed'], ['Twenty', 'Habit'], ['Two'], ['Night', 'Eve']])
+    // Twenty's 20:00 outranks its stored Morning (part-from-time).
+    expect(on.map(titles)).toEqual([['Untimed'], ['Habit'], ['Two'], ['Night', 'Twenty', 'Eve']])
     expect(on[1].rows[0].implied).toEqual({ date: TODAY, part: 'morning' })
     // Off: exactly as before, the 14:00 task back in the day group, nothing to drop on.
     const off = listGroups(input({ view: 'today', tasks }))

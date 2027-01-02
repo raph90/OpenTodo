@@ -57,11 +57,12 @@ describe('Today grouped by Time of day', () => {
     expect(r).toEqual({ indicator: { id: a.id, zone: 'before' }, drop: { kind: 'day', at: { before: a.id } } })
   })
 
-  it('a line in another part writes that part, named on the line; a timed task keeps out of the part-less group', () => {
+  it('a line in another part writes that part, named on the line; a timed task may go to the part-less group (part-from-time)', () => {
     render(groups)
     const r = dayOrderDrop(c, untimed, `task:${a.id}`, 0, rowY(groups, a.id, 'bottom'))
     expect(r).toEqual({ indicator: { id: a.id, zone: 'after', note: 'Move to Afternoon' }, drop: { kind: 'day', at: { after: a.id }, part: 'afternoon' } })
-    expect(dayOrderDrop(c, nine, `task:${untimed.id}`, 0, rowY(groups, untimed.id, 'top'))).toBeNull()
+    // The write drops its time (PR 225 review), so Any time is a real place for it.
+    expect(dayOrderDrop(c, nine, `task:${untimed.id}`, 0, rowY(groups, untimed.id, 'top'))?.drop).toMatchObject({ part: null })
     expect(dayOrderDrop(c, nine, `task:${a.id}`, 0, rowY(groups, a.id, 'top'))?.drop.part).toBe('afternoon')
   })
 
