@@ -35,9 +35,10 @@ const NO_LINKS: GoalLink[] = []
 export function usePaletteEntities(user: User | null, today: string, projects: Project[], labels: Label[], views: View[], tasks: Task[], searching = true): Entry[] {
   const workspaceState = useWorkspaceState()
   const people = usePersonRows(usePeopleEnabled())
-  const goalRows = useGoalRows()
-  const linkRows = useGoalLinkRows()
+  // With Goals off, no goal or link is read (PR 226 review).
   const goalsOn = useGoalsEnabled()
+  const goalRows = useGoalRows(goalsOn)
+  const linkRows = useGoalLinkRows(goalsOn)
   const goals = goalsOn ? goalRows : NO_GOALS
   const goalLinks = goalsOn ? linkRows : NO_LINKS
   // The current workspace's tasks and projects only, every shown workspace's in All workspaces,
