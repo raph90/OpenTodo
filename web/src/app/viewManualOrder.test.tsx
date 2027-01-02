@@ -80,6 +80,11 @@ describe('a label page with sublabel sections (nested-labels D3)', () => {
     await waitFor(() => titles().includes('Later'), 'the later task')
     expect(titles().join()).toBe('Agenda,Room,Both,Later')
     expect((await db.labels.get(work))?.manual_order ?? []).toEqual([])
+    // Its menu offers no move either: Reorder and its four items are left out.
+    await key(document.body, '.')
+    const menu = () => [...document.querySelectorAll<HTMLElement>('[data-menu-label]')].map((e) => e.getAttribute('data-menu-label'))
+    await waitFor(() => menu().includes('Move to Trash'), 'the row menu')
+    expect(menu().some((l) => l?.startsWith('Reorder'))).toBe(false)
     await r.unmount()
   })
 })

@@ -21,7 +21,7 @@ import { datesClash, datesOf, datesText } from '../../lib/projectDates'
 import { useProjects } from '../../lib/localData'
 import { projectLine } from '../projectLine'
 import { t } from '../../lib/i18n'
-import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, subLabelTrail, subProjectLead, type ListGroup } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, labelPageCount, subLabelTrail, subProjectLead, type ListGroup } from '../../lib/listGroups'
 import type { UndoableResult } from '../../lib/undoActions'
 import type { ReorderList } from '../../lib/listReorder'
 import { has } from '../../lib/shell'
@@ -147,7 +147,7 @@ export function useListView(path: string): LiveList {
     const notes = list === 'project' && project ? projectNoteCards(noteRows, project, m.dt) : undefined
     return listView({
       list, route: path, title,
-      subtitle: list === 'inbox' && inboxCount > 0 ? t('{n} to sort', { n: inboxCount }) : list === 'label' ? String(m.rows.length) : projectMeta || (briefing ? briefingHead(briefing) : undefined),
+      subtitle: list === 'inbox' && inboxCount > 0 ? t('{n} to sort', { n: inboxCount }) : list === 'label' ? String(labelPageCount(m.groups, m.rows)) : projectMeta || (briefing ? briefingHead(briefing) : undefined),
       groups, today: m.today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates, fullTitles, focus: (task) => taskOn(task, 'focus') && !m.isReadOnly(task), details,
       readOnly: m.projectReadOnly,
       // Tree rows carry their fold: a project or the Inbox, and Upcoming with Nest subtasks (native-lists-polish D2).

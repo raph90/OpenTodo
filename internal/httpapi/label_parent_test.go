@@ -60,6 +60,19 @@ func TestLabelParent(t *testing.T) {
 			t.Fatalf("workspace move of %s: %d %v", name, resp.StatusCode, out)
 		}
 	}
+	// null and the default workspace's own id are one workspace: nesting across them, or a
+	// workspace_id PATCH between them, is no move (review of #230).
+	def := defaultWorkspaceID(t, e)
+	explicit := label(map[string]any{"name": "Explicit default", "workspace_id": def})
+	resp, out = e.do("PATCH", "/api/v1/labels/"+explicit, map[string]any{"parent_id": work})
+	e.mustStatus(resp, 200, out)
+	for name, id := range map[string]string{"a sublabel": explicit, "a parent": work} {
+		resp, out := e.do("PATCH", "/api/v1/labels/"+id, map[string]any{"workspace_id": def})
+		e.mustStatus(resp, 200, out)
+		_ = name
+	}
+	resp, out = e.do("PATCH", "/api/v1/labels/"+work, map[string]any{"workspace_id": nil})
+	e.mustStatus(resp, 200, out)
 	loose := label(map[string]any{"name": "Loose", "parent_id": work})
 	resp, out = e.do("PATCH", "/api/v1/labels/"+loose, map[string]any{"workspace_id": sideWS, "parent_id": nil})
 	e.mustStatus(resp, 200, out)

@@ -23,7 +23,7 @@ import { db, getMeta, localEpoch, setMeta, type AttachmentBlob } from './db'
 import { rememberFieldNames } from './fieldNames'
 import { applicableFieldsLookup, fieldPlace, type FieldPlacement } from './fieldTree'
 import { t } from './i18n'
-import { activeLabels, readCollapsedLabels } from './labels'
+import { activeLabels, labelWorkspaceOf, readCollapsedLabels, type WorkspaceOf } from './labels'
 import { lineageRows } from './lineageRows'
 import { derived, liveSnapshot } from './liveSnapshot'
 import { compareByPosition } from './ordering'
@@ -842,4 +842,10 @@ export function usePlanLinkRows(on: boolean): { goals: Goal[]; stats: Stat[]; me
 const NO_FOLDS: ReadonlySet<string> = new Set()
 export function useCollapsedLabels(): ReadonlySet<string> {
   return useLiveQuery(readCollapsedLabels, [], NO_FOLDS as Set<string>)
+}
+
+/** The labels' workspaces as the current workspace state reads them (nested-labels: no parent across workspaces). */
+export function useLabelWorkspaceOf(): WorkspaceOf {
+  const state = useWorkspaceState()
+  return useMemo(() => labelWorkspaceOf(state), [state])
 }

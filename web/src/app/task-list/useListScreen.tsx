@@ -180,6 +180,8 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
     return stepInView(host, latest.current.rows.map((r) => r.task), siblingsOf(id), id, how)
   }, [host, siblingsOf])
   const edges = useCallback<ListReorder['edges']>(async (id) => {
+    // A sublabel section's row has no move at all (nested-labels D3): the menu leaves the items out.
+    if (latest.current.groups.some((g) => g.subLabel && g.rows.some((r) => r.task.id === id))) return null
     if (!today && !page) return { first: false, last: false }
     const siblings = siblingsOf(id)
     const i = siblings.findIndex((task) => task.id === id)
