@@ -14,6 +14,7 @@ import { createSlot } from '../lib/slots'
 import { undoBatch } from '../lib/undo'
 import { createSection, saveViewMode } from '../lib/sections'
 import type { User } from '../lib/types'
+import { act } from 'react'
 import { click, minWidthPx, render, type, waitFor } from '../ui/test-utils'
 import { resetPanel } from '../app/panel'
 import { navigate, type Route } from '../app/router'
@@ -301,6 +302,31 @@ describe('the row\'s menu in the phone list', () => {
     expect(seen).toHaveLength(0)
     await createTask({ title: 'Arrives later', project_id: s.work }, new Date(), later)
     await waitFor(() => seen.some((el) => el === row(later)), 'the late row scrolled into view')
+    spy.mockRestore()
+    await r.unmount()
+  })
+
+  it('leaving the list drops a pending Select scroll, so coming back replays nothing (PR 224 review)', async () => {
+    const s = await seed()
+    const home = await createProject({ name: 'Home' })
+    await createTask({ title: 'Fix the tap', project_id: home })
+    navigate({ view: 'project', id: s.work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(s.late), 'the project list')
+    const seen: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this) })
+    const { requestSelect } = await import('../lib/surfaceRequests')
+    const later = crypto.randomUUID()
+    requestSelect('project', [later])
+    await waitFor(() => !!row(s.late).querySelector('[data-phone-tick]'), 'select mode')
+    // Another project of the same view, then the row arrives and the person comes back.
+    await act(async () => { navigate({ view: 'project', id: home }) })
+    await waitFor(() => !row(s.late), 'the other project')
+    await createTask({ title: 'Arrives later', project_id: s.work }, new Date(), later)
+    await act(async () => { navigate({ view: 'project', id: s.work }) })
+    await waitFor(() => !!row(later), 'back, with the late row')
+    await waitFor(() => !!row(s.late), 'the list drawn')
+    expect(seen.filter((el) => el === row(later))).toHaveLength(0)
     spy.mockRestore()
     await r.unmount()
   })

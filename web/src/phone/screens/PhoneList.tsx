@@ -60,6 +60,9 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
   const coarse = useMediaQuery('(pointer: coarse)')
   // The native Today's Select (native-today-android D5): this list starts selection mode.
   const selectAsk = useSelectRequest()
+  // The list a native Select's row belongs to: its view and its project or label.
+  const listKey = `${route.view}:${'id' in route ? route.id ?? '' : ''}`
+  const [scrollTo, setScrollTo] = useState<{ id: string; list: string } | null>(null)
   // A native list's More actions (native-list-select) brings the ticks it had.
   const { set: tickIds } = selection
   useEffect(() => {
@@ -68,13 +71,14 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
     if (selectAsk.ids.length) tickIds(selectAsk.ids)
     takeSelectRequest()
     // The web list takes over from the native one where the swipe was, not at its top (fix: native select jumped up).
-    setScrollTo(selectAsk.ids[0] ? { id: selectAsk.ids[0], view: route.view } : null)
-  }, [selectAsk, route.view, setSelectMode, tickIds])
+    setScrollTo(selectAsk.ids[0] ? { id: selectAsk.ids[0], list: listKey } : null)
+  }, [selectAsk, route.view, setSelectMode, tickIds, listKey])
   // The swiped row may mount later (the list loading, a later batch): watch for it until it does,
   // and give up on leaving the list (PR 224 review).
-  const [scrollTo, setScrollTo] = useState<{ id: string; view: string } | null>(null)
   const listRoot = s.listRoot
-  const wanted = scrollTo?.view === route.view ? scrollTo.id : null
+  const wanted = scrollTo?.list === listKey ? scrollTo.id : null
+  // Another list (a view, a project, a label) drops the target, so coming back replays nothing (PR 224 review).
+  useEffect(() => { if (scrollTo && scrollTo.list !== listKey) setScrollTo(null) }, [scrollTo, listKey])
   useEffect(() => {
     if (!wanted) return
     const root = listRoot.current ?? document.body
