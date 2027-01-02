@@ -9634,6 +9634,7 @@
     "web/src/app/goals/GoalTrackers.tsx",
     "web/src/app/goals/GoalsScreen.tsx",
     "web/src/app/goals/goalsTabs.ts",
+    "web/src/app/palette/entries.ts",
     "web/src/lib/shortcuts.ts"
   ],
   "Goals and stats": [
