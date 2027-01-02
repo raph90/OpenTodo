@@ -212,6 +212,28 @@ describe('sublabels on the labels page (nested-labels 4)', () => {
   })
 })
 
+describe('dragging a label with two lists on screen (nested-labels D2)', () => {
+  it("nests under the row under the pointer, not the same label's row in the other list", async () => {
+    const [work, home] = await seed(['Work', 'Home'])
+    const r = await render(<><LabelsView route={route} /><LabelsView route={route} /></>)
+    await waitFor(() => document.querySelectorAll(`[data-label-row="${work}"]`).length === 2, 'both lists')
+    const second = (id: string) => document.querySelectorAll<HTMLElement>(`[data-label-row="${id}"]`)[1]
+    const over = second(work)
+    over.getBoundingClientRect = () => ({ top: 100, height: 40, bottom: 140, left: 0, right: 200, width: 200, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect
+    const real = document.elementFromPoint.bind(document)
+    document.elementFromPoint = () => over
+    try {
+      await act(async () => { second(home).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 120 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 120 })) })
+    } finally {
+      document.elementFromPoint = real
+    }
+    await waitFor(async () => (await db.labels.get(home))?.parent_id === work, 'Home under Work')
+    await r.unmount()
+  })
+})
+
 describe('label appearance (menus-one-order)', () => {
   async function openAppearance(labelId: string) {
     const labels = (await db.labels.toArray()).filter((l) => !l.deleted_at)

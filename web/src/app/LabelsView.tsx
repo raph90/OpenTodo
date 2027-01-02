@@ -250,9 +250,11 @@ export function useLabelDrag(tree: Tree<Label>) {
     const own = new Set(node ? flattenTree([node]).map((n) => n.id) : [label.id])
     beginDrag(e, {
       label: label.name,
-      onMove: (target, _x, y) => {
+      onMove: (target, x, y) => {
         const id = target?.startsWith('label:') ? target.slice('label:'.length) : null
-        const row = id ? document.querySelector(`[data-label-row="${CSS.escape(id)}"]`) : null
+        // The row under the pointer: the sidebar and the Labels page can both draw this label.
+        const under = id ? document.elementFromPoint?.(x, y)?.closest('[data-label-row]') : null
+        const row = under?.getAttribute('data-label-row') === id ? under : null
         autoScroll(row, y)
         const next = id && !own.has(id) && row ? labelDropAt(id, y, row.getBoundingClientRect().top, row.getBoundingClientRect().height) : null
         if (next?.id !== current?.id || next?.zone !== current?.zone) { current = next; setDrop(next) }
