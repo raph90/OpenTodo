@@ -63,7 +63,7 @@ import { meetingsByDay, type DayMeetings } from './calendar/meetingCapacity'
 import { useNowMinutes } from './calendar/useNowMinutes'
 import { useReplanPreview, type ReplanPreviewState } from './calendar/useReplanPreview'
 import type { ProjectionHue, ReplanGhosts } from './calendar/DayColumn'
-import { commitHabitDrop, commitProjectionDrop, useCalendarProjections } from './calendar/projections'
+import { commitHabitDrop, commitProjectionDrop, placedSeveral, severalSeriesOf, useCalendarProjections } from './calendar/projections'
 import { KeptSlotDay } from './calendar/keptSlotDay'
 import { commitTimeBlockDrop, timeBlockAsTask } from './calendar/timeBlockDrop'
 import { blockTaskId } from '../lib/timeBlockEdits'
@@ -169,7 +169,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   // Slots (calendar-slots): one block per slot with the tasks it shows, which are not drawn again.
   const show = useCalendarShow(taskMap) // the Show menu (fork: calendar-show-filter)
   const { slotViews, obstacles, allSlots } = useSlotViews(dates, taskMap, today, loaded, show), deadlines = useMemo(() => show.deadlines(dated), [show, dated])
-  const { projections, hue: projectionHue, own } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
+  const { projections, hue: projectionHue, own, placesSeveral } = useCalendarProjections({ raw: rawTasks, viewed: taskMap, projects, keeps: chrome.keeps, reminderInstances: true, hueOf: chrome.color.hueOf, today, from, to, zone, own: { drawn, shown } })
   const inHabit = useCallback((task: Task) => !!task.habit || (!!task.series_id && !!taskMap.get(task.series_id)?.habit), [taskMap]) // a habit or its day record joins the slot its time falls in (fork: habits-in-slots)
   const days = useMemo(() => withSlotLoad(calendarDays(dates, show.drawn(own.drawn), feeds.visibleEvents, zone, slotViews, show.projections(projections), inHabit), allSlots), [dates, own.drawn, feeds.visibleEvents, zone, slotViews, projections, inHabit, show, allSlots])
   const { slotIndex, heldBy } = useSlotIndex(allSlots)
@@ -236,8 +236,8 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
   usePlacementReturn(placing, placeFrom, scroller, tap.end)
 
   const { drag, start } = useCalendarDrag({ pxPerMinute: zoom.scale, scroller, busy: dragBusy, onDrop: (id, target, habitDate, copy) => {
-    const task = taskMap.get(id)
-    if (commitHabitDrop(task, target, today, toHHMM, habitDate)) return
+    const placed = placements.get(id), key = placed?.key, several = severalSeriesOf(id, today, placesSeveral) // a placement by its record's id, an overdue row by its projection (calendar-habit-placements D4)
+    if (commitHabitDrop(taskMap.get(several ?? id) ?? (key !== undefined ? taskMap.get(placed!.seriesId) : undefined), target, today, toHHMM, several ? today : habitDate, key)) return
     if (isEventDrag(id)) commitEvent(id, target)
     else if (commitTimeBlockDrop(id, target, !!copy, rawMap)) setSelectedId(blockTaskId(id))
     else if (!commitProjectionDrop(id, target, toHHMM, setSelectedId)) commit(id, target)
@@ -291,7 +291,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
     ? formatDate(anchor, 'heading', resolved)
     : `${formatShort(period[0])} – ${formatShort(period[period.length - 1])}`
   const projected = drag && projections.find((p) => p.habit && p.id === drag.taskId)
-  const dragTask = drag ? viewTaskOf(projected?.seriesId ?? drag.taskId, taskMap, activityMap) ?? timeBlockAsTask(drag.taskId, taskMap) : undefined
+  const dragTask = drag ? viewTaskOf(projected?.seriesId ?? placements.get(drag.taskId)?.seriesId ?? drag.taskId, taskMap, activityMap) ?? timeBlockAsTask(drag.taskId, taskMap) : undefined
   const dragSlot = drag ? slotIndex.get(drag.taskId) : undefined
   // Placing over a slot: Shift+Enter adds the task to it (calendar-slots D7).
   const placingSlot = placing ? slotAt(slotViews.get(placing.date), placing.start) : null
@@ -365,7 +365,7 @@ export function CalendarView({ mode, date }: { mode: 'day' | 'week' | 'days'; da
           {agenda ? (
             <WeekAgenda days={days} today={today} frames={frames} taskMap={taskMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} selectedId={selectedId} subMap={feeds.subMap} zone={zone}
               onSelect={select} onOpen={open} onAdd={(d) => chrome.add.add({ date: d })} dayLength={prefs.dayLength}
-              loadOf={(d) => dayLoad(shown, d.date, prefs.dayLength, meetings?.get(d.date)?.minutes ?? 0, slotCapacity([...d.slots.values()]), dayLoadProjections(d))} />
+              loadOf={(d) => dayLoad(own.shown, d.date, prefs.dayLength, meetings?.get(d.date)?.minutes ?? 0, slotCapacity([...d.slots.values()]), dayLoadProjections(d))} />
           ) : (
             <GridScaleContext value={zoom.scale}><CalendarGrid mode={mode} days={days} today={today} nowMinutes={nowMinutes} prefs={prefs} shown={own.shown} meetings={meetings} frames={frames} taskMap={taskMap} rawMap={rawMap} hueOf={hueOf} projectionHue={projectionHue} deadlines={deadlines} hidden={hidden} gestures={gestures} dragSlot={dragSlot}
               subMap={feeds.subMap} zone={zone} selectedId={selectedId} expanded={expanded} setExpanded={setExpanded} drag={drag} dragTask={dragTask}
@@ -516,7 +516,7 @@ function CalendarGrid({ mode, days, today, nowMinutes, prefs, shown, meetings, f
   const header = (d: DayData, part: 'all' | 'head' | 'body') => (
     <DayHeader key={d.date} part={part} day={d} today={today} tasks={shown} meetings={meetings?.get(d.date) ?? null} prefs={prefs} showName={mode !== 'day'} selectedId={selectedId} subMap={subMap} zone={zone}
       laneTarget={drag?.target?.type === 'lane' && drag.target.date === d.date} onSelect={onSelect} onOpen={onOpen}
-      onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move' })} hueOf={hueOf} projectionHue={projectionHue}
+      onPointerDown={(e, id) => onDragStart(e, { taskId: id, kind: 'move', slotTime: placedSeveral(taskMap.get(id)) })} hueOf={hueOf} projectionHue={projectionHue}
       deadlines={deadlines.get(d.date)} hidden={hidden.get(d.date) ?? 0} gestures={gestures}
       spanRows={spanRowsOn(d.date)} spanHidden={hiddenOn.get(d.date) ?? 0} onExtend={extend} compact={compact} dropping={!!drag} folded={folded ? foldedCount(d) : undefined} />
   )

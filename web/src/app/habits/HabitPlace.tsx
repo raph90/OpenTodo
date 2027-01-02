@@ -50,7 +50,7 @@ export async function movePlacementWithUndo(placement: HabitPlacement, title: st
   const record = await getHabitInstance(placement.id)
   if (placement.date !== logicalToday() || !record?.moved_to || record.deleted_at || record.outcome !== 'open') return
   const to = time(record.moved_to)
-  if (to !== record.moved_to) await placeWithUndo(placement.seriesId, title || t('Untitled'), to)
+  if (to !== record.moved_to) await placeWithUndo(placement.seriesId, title || t('Untitled'), to, placement.key)
 }
 
 /** "When?" for a card without dragging it: a right-click or a still hold (accessibility-aa D3). */
@@ -58,10 +58,12 @@ export function askWhen(seriesId: string, title: string): void {
   when.set({ seriesId, title, at: startOfGroup('today') })
 }
 
-/** Place today's next unplaced time at `to`, with Undo and Every day at… (D6). */
-export async function placeWithUndo(seriesId: string, title: string, to: string): Promise<void> {
-  const r = await placeHabit(seriesId, to)
+/** Place today's next unplaced time at `to`, with Undo and Every day at… (D6); `key`, the placement a block moves (calendar-habit-placements D4). */
+export async function placeWithUndo(seriesId: string, title: string, to: string, key?: string): Promise<void> {
+  const r = await placeHabit(seriesId, to, key === undefined ? {} : { key })
   if (!r?.entry) return
+  // A habit placed several times a day: its placements are today's only, so no Every day at… (calendar-habit-placements).
+  if (r.many) { showUndoToast(t('{title} at {time} today', { title, time: to }), r.entry.id); return }
   const label = r.from ? t('{title} {from} moved to {time}', { title, from: r.from, time: to }) : t('{title} at {time} today', { title, time: to })
   showBulkToast(label, r.entry.id, { ttl: ACTION_TOAST_MS, action: { label: t('Every day at {time}', { time: to }), run: () => act(everyDayAt(seriesId, r.from, to).then((e) => { if (e?.entry) showUndoToast(e.label, e.entry.id) })) } })
 }
