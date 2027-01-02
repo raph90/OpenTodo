@@ -271,6 +271,20 @@ describe('the row\'s menu in the phone list', () => {
     await r.unmount()
   })
 
+  it('a native list\'s Select brings the swiped row into view, not the list\'s top (fix: native select jumped up)', async () => {
+    const s = await seed()
+    navigate({ view: 'project', id: s.work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(s.late), 'the project list')
+    const seen: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this) })
+    const { requestSelect } = await import('../lib/surfaceRequests')
+    requestSelect('project', [s.late])
+    await waitFor(() => seen.some((el) => el === row(s.late)), 'the swiped row scrolled into view')
+    spy.mockRestore()
+    await r.unmount()
+  })
+
   it('Edit opens the field in the row', async () => {
     const s = await seed()
     navigate({ view: 'project', id: s.work })

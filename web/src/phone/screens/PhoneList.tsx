@@ -67,7 +67,10 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
     setSelectMode(true)
     if (selectAsk.ids.length) tickIds(selectAsk.ids)
     takeSelectRequest()
-  }, [selectAsk, route.view, setSelectMode, tickIds])
+    // The web list takes over from the native one where the swipe was, not at its top (fix: native select jumped up).
+    const first = selectAsk.ids[0]
+    if (first) requestAnimationFrame(() => s.listRoot.current?.querySelector(`[data-phone-row="${CSS.escape(first)}"]`)?.scrollIntoView({ block: 'center' }))
+  }, [selectAsk, route.view, setSelectMode, tickIds, s.listRoot])
   // A native list's Move to project (native-lists-android D4): the row's actions, opened into the picker.
   const pickerAsk = useRowPickerRequest()
   const { setSelectedId, ui: listUi } = s
