@@ -3,7 +3,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { addDaysISO, logicalToday, weekStartOf } from '../../lib/dates'
 import type { Goal, Task } from '../../lib/types'
-import { PlanTab } from './PlanTab'
+import { PlanTab, storedFolds, storedGrouping, storedLength } from './PlanTab'
 
 const today = logicalToday()
 const week = weekStartOf(today)
@@ -19,23 +19,14 @@ const tasks = [
   task('Lift at the gym', 2, ['fit', 'fat']), task('Do Rua lesson', 3, ['irish']), task('Book a DEXA scan', 4, ['fat']),
 ]
 
-// The tab remembers its switches on the device: each story sets them first.
-const withPlan = (grouping: 'goal' | 'day') => () => {
-  localStorage.setItem('ot.plan-tab.length', 'week')
-  localStorage.setItem('ot.plan-tab.grouping', grouping)
-  localStorage.removeItem('ot.plan-tab.folds')
-  return <div className="max-w-3xl p-4"><PlanTab goals={goals} tasks={tasks} today={today} /></div>
-}
+// The tab keeps its switches in stores read once on import: each story sets them first (PR 227 review).
+const withPlan = (grouping: 'goal' | 'day'): StoryObj => ({
+  loaders: [async () => { storedLength.set('week'); storedGrouping.set(grouping); storedFolds.set({}); return {} }],
+  render: () => <div className="max-w-3xl p-4"><PlanTab goals={goals} tasks={tasks} today={today} /></div>,
+})
 
 const meta: Meta = { title: 'Goals/Plan tab' }
 export default meta
 
-export const ByGoal: StoryObj = { render: withPlan('goal') }
-export const ByDay: StoryObj = {
-  render: withPlan('day'),
-  // The switch is read once per page, so the story picks By day as a person would.
-  play: async ({ canvasElement }) => {
-    const button = [...canvasElement.querySelectorAll<HTMLElement>('[data-plan-grouping] button')].find((b) => b.textContent === 'By day')
-    button?.click()
-  },
-}
+export const ByGoal: StoryObj = withPlan('goal')
+export const ByDay: StoryObj = withPlan('day')

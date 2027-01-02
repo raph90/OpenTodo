@@ -13,21 +13,21 @@ import { ActionMenu, type ActionItem, Button, EmptyState, Icon, IconButton, Prog
 import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKey } from '../panel'
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
-import { dragToPlan, goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
+import { goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
+import { completeItem, dragOnto, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
-const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
+export const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
   parse: (raw) => (LENGTHS as readonly string[]).includes(raw ?? '') ? raw as PeriodLength : 'week', serialize: (v) => v,
 })
 /**
  * Folds the user chose: a week of Month by its first day, a day as `day:<date>` and a goal as
  * `goal:<id>` (plan-tab-folds); others follow the default.
  */
-const storedFolds = createPersistedStore<Record<string, boolean>>('planTabFolds', 'ot.plan-tab.folds', {
+export const storedFolds = createPersistedStore<Record<string, boolean>>('planTabFolds', 'ot.plan-tab.folds', {
   parse: (raw) => { try { const v = JSON.parse(raw ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } },
   serialize: (v) => JSON.stringify(v),
 })
@@ -44,7 +44,7 @@ export function rememberFold(folds: Readonly<Record<string, boolean>>, week: str
 }
 
 type Grouping = 'goal' | 'day'
-const storedGrouping = createPersistedStore<Grouping>('planTabGrouping', 'ot.plan-tab.grouping', {
+export const storedGrouping = createPersistedStore<Grouping>('planTabGrouping', 'ot.plan-tab.grouping', {
   parse: (raw) => raw === 'day' ? 'day' : 'goal', serialize: (v) => v,
 })
 
@@ -135,12 +135,16 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   // a past day folded; while planning or dragging every one is open, to drop on.
   const openAt = (key: string, byDefault: boolean) => planning || !!drag || (folds[key] ?? byDefault)
   const flipAt = (key: string, byDefault: boolean) => storedFolds.set(rememberFold(folds, key, !(folds[key] ?? byDefault)))
-  // The week a drag landed in opens in the stored folds, once.
+  // The week and the day a drag landed on open in the stored folds, once, so the row is seen (PR 227 review).
   const landed = planLanded.use()
   useEffect(() => {
     if (!landed) return
+    let next = folds
     const b = blocks.find((x) => x.from <= landed && landed <= x.to)
-    if (b && folded(b)) storedFolds.set(rememberFold(folds, b.from, true))
+    if (b && folded(b)) next = rememberFold(next, b.from, true)
+    const day = `day:${landed}`
+    if (!(next[day] ?? landed >= today)) next = rememberFold(next, day, true)
+    if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -315,7 +319,8 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     // Right-click opens the row's menu (goal-plan-check-ins).
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (move && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragToPlan(e, task.title, move) }}>
+      // Dragged through the period's drag state, so folded days open to take it (PR 227 review).
+      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move) }}>
       <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}

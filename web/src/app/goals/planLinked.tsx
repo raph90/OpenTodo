@@ -37,8 +37,8 @@ export const planLanded = createStore<string | null>('goalPlanLanded', null)
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
 
-/** Drag onto a day of `period`, whose weeks open while it drags. */
-function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void) {
+/** Drag onto a day of `period`, whose weeks (and the Plan tab's days) open while it drags. */
+export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void) {
   if (e.button !== 0) return
   let dropped: string | null = null
   beginDrag(e.nativeEvent, {
