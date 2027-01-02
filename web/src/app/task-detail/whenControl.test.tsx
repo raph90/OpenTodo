@@ -19,7 +19,7 @@ import { click, key, render, type, waitFor } from '../../ui/test-utils'
 import { setupTaskDetailTests } from './taskDetail.testkit'
 import { WhenControl } from './WhenControl'
 import { TaskDraftContext } from './taskDraft'
-import { actionToast, hideActionToast } from '../bulk/toastStore'
+import { actionToast, bulkToast, hideActionToast, showUndoToast } from '../bulk/toastStore'
 
 setupTaskDetailTests()
 
@@ -457,6 +457,8 @@ describe('WhenControl', () => {
       await r.unmount()
       // A template's habit with its times in reminders, as TemplateEditor ids them ("0", "1"), not in habit_times (PR 228 review).
       hideActionToast()
+      // An Undo offer still showing gives way to the refusal, as the live path's does (PR 228 review).
+      showUndoToast('Moved to Morning', 'entry')
       const step = { ...task, id: 'draft', habit_times: undefined } as typeof task
       const reminder = (id: string, offset: number) => ({ id, task_id: 'draft', kind: 'relative', offset_minutes: offset, deleted_at: null, _clock: {} }) as never
       const draftPatch = vi.fn()
@@ -467,6 +469,7 @@ describe('WhenControl', () => {
       await click(d.container.querySelector<HTMLElement>('[data-time-of-day] [data-segment="evening"]')!)
       expect(draftPatch).not.toHaveBeenCalled()
       expect(actionToast()?.label).toBe('Its times set its part of the day')
+      expect(bulkToast()).toBeNull()
       await d.unmount()
     })
 
