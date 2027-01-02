@@ -11,7 +11,7 @@
 
 - Never base an upstream pull request on this fork's `main`: it carries the fork's own commits.
 - The fork changes whatever its owner wants, whenever they want; nothing waits for upstream. A change worth offering upstream too can land in the fork first, and the upstream pull request then uses the same commit (cherry-picked onto `upstream/main`).
-- A fork-only change (one upstream's specs disagree with) gets a row in `fork/CHANGES.md`: what differs, why, and the upstream issue or proposal. Update the docs it contradicts in the same change, and propose it upstream when it has proved itself.
+- A fork-only change (one upstream's specs disagree with) gets a file in `fork/changes/` (format in `fork/CHANGES.md`): what differs, why, and the upstream issue or proposal. Update the docs it contradicts in the same change, and propose it upstream when it has proved itself.
 - Change upstream's own files only as much as the change needs: every line the fork changes can conflict with the upstream sync. This is advice for keeping syncs clean, not a limit on what the fork may change.
 
 ## Strings are English only
@@ -45,7 +45,7 @@ Before adding a mechanism, find how the codebase already does it and use that.
 
 ## Before a pull request
 
-Bring the branch up to date with `git fetch origin && git merge origin/main`. When resolving conflicts in `fork/CHANGES.md`, keep every row.
+Bring the branch up to date with `git fetch origin && git merge origin/main`.
 
 Push and open the pull request without waiting for a full local CI run. List the local checks you ran and their results in the pull request body. GitHub runs the full suite and gates the merge.
 
@@ -54,6 +54,5 @@ When web imports or entry code change, check `make bundle-budget`. When the op s
 ## Merging
 
 - `main` requires the `CI result` and `test` checks (ruleset "main: CI must pass"). Open the pull request, then `gh pr merge <n> --auto --merge`: it merges itself once both pass, and a merge deploys within about 20 minutes. The ruleset also requires the branch to be up to date with `main`; `fork-update-prs.yml` updates auto-merge pull requests whenever `main` moves, so their checks run again against it.
-- When pull requests both add rows to `fork/CHANGES.md`, put a new row in the middle of the table, not at the end, so they do not conflict.
 - A deploy that fails on Fly's builder (`error reading from server: EOF`) is rerun with `gh run rerun <id> --failed`; any other failure is investigated first.
 - After a merge, check the live version: `curl -s https://raph-opentodo.fly.dev/api/v1/auth/status`.
