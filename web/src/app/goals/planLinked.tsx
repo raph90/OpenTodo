@@ -47,21 +47,21 @@ export function goalsShowingDrop(goals: readonly PeriodGoal[], drop: PlanLanding
   const key = drop.taskId
   if (!key) return []
   return goals.filter((g) => g.items.some((i) => i.day === drop.date && (i.task.id === key || landingKey(i.task) === key))
-    || g.circles.some((c) => c.day === drop.date && c.series.id === key)).map((g) => g.goalId)
+    || g.circles.some((c) => c.day === drop.date && (c.series.id === key || pieceOn(c, drop.date) === key))).map((g) => g.goalId)
 }
 
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
 
 /** Drag onto a day of `period`, whose weeks (and the Plan tab's days) open while it drags. */
-export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void, taskId?: string) {
+export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void, taskId?: string | ((date: string) => string)) {
   if (e.button !== 0) return
   let dropped: string | null = null
   beginDrag(e.nativeEvent, {
     label,
     onStart: () => planDragPeriod.set(period),
     // The week it lands in is opened in the plan's own folds, so what was dropped is seen on its day.
-    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set({ date: dropped, taskId }) },
+    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set({ date: dropped, taskId: typeof taskId === 'function' ? taskId(dropped) : taskId }) },
     onDrop: (target) => {
       swallowNextClick()
       if (!target.startsWith(PLAN_DAY)) return
@@ -168,7 +168,7 @@ function Circle({ circle: c, goalId, days, today }: { circle: PlanCircle; goalId
   return (
     <>
       <button ref={anchor} type="button" aria-label={label} className="rounded-full" data-plan-circle="empty" data-drag-id="goal-plan-circle"
-        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan, c.series.id)}>
+        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan, (date) => pieceOn(c, date))}>
         {mark}
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('Plan {title} on', { title })} width="sm:w-64">

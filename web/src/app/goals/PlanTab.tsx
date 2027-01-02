@@ -235,8 +235,10 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     if (!awaitingHeading.current.size || !drop) return
     const showing = new Set(goalsShowingDrop(weeks.flatMap(({ v }) => v?.goals ?? []), drop))
     const now = [...awaitingHeading.current].filter((id) => showing.has(id))
-    for (const id of now) awaitingHeading.current.delete(id)
     if (!now.length) return
+    // Seen once: the whole landing is done, so a later link edit matches nothing (PR 227 review).
+    awaitingHeading.current.clear()
+    pendingDrop.current = null
     let next = storedFolds.get()
     for (const id of now) next = rememberFold(next, `goal:${id}`, true)
     storedFolds.set(next)

@@ -321,12 +321,17 @@ it('names only the goals that show a drop on its day', async () => {
     goal('wedding', [item('speech', date)]),
     goal('unrelated', [item('other', date)]),
     goal('fit', [item('occ-gym-0210', date, 'gym')]),
-    goal('swim', [], [{ day: date, series: { id: 'gym' } } as never]),
+    goal('swim', [], [{ day: date, series: { id: 'gym' }, lineage: [] } as never]),
+    // A monthly habit split on 1 February: a drop on the 10th plans the later piece.
+    goal('split', [item('occ-read2-0210', date, 'read2')]),
     goal('elsewhere', [item('speech', '2026-02-11')]),
   ]
   expect(goalsShowingDrop(goals, { date, taskId: 'speech' })).toEqual(['wedding'])
   // A planned check-in moved: the landing watches its habit, so the new record (another id) counts, and the habit's circle.
   expect(goalsShowingDrop(goals, { date, taskId: landingKey({ id: 'occ-gym-0205', series_id: 'gym' }) })).toEqual(['fit', 'swim'])
+  const { pieceOn } = await import('../../lib/goalPlanLinks')
+  const read = { series: { id: 'read' }, lineage: [{ id: 'read', start: null }, { id: 'read2', start: '2026-02-01' }] } as never
+  expect(goalsShowingDrop(goals, { date, taskId: pieceOn(read, date) })).toEqual(['split'])
   // Before the drop's write shows, nothing.
   expect(goalsShowingDrop([goals[1]], { date, taskId: 'speech' })).toEqual([])
   expect(goalsShowingDrop(goals, { date })).toEqual([])

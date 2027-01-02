@@ -333,6 +333,11 @@ it('opens a goal folded in another month once a drop gives it a heading', async 
   // A later edit that gives the other goal a heading leaves its fold as it was.
   await createTask({ title: 'Return the book', project_id: books, due: { date: '2026-02-12' } })
   await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal headed, still folded')
+  // Linking it later to the dropped task's label matches the old landing no more: the landing is done.
+  const tally = q(`[data-plan-goal="${other}"] [data-plan-goal-tally]`)!.textContent
+  await setGoalLink(other, 'label', label)
+  await waitFor(() => q(`[data-plan-goal="${other}"] [data-plan-goal-tally]`)?.textContent !== tally, 'the other goal counts the speech')
+  expect(q(`[data-plan-goal-fold="${other}"]`)!.getAttribute('aria-expanded')).toBe('false')
   await click(q('[data-plan-prev]')!)
   await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal still folded in January')
   await page.unmount()
