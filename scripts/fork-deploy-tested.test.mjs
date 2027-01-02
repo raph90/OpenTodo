@@ -1,6 +1,6 @@
 // The deploy's skip decision (fork/CHANGES.md "Deploy reuses PR tests"), with Git and Actions mocked.
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -83,44 +83,88 @@ test('no first parent to compare with tests', () => {
   assert.equal(testedAlready({ git: repo({ base: '' }), runs: () => 1 }), false)
 })
 
-// End to end (PR 221 review): a real merge in a depth-2 clone, the script copied out of the repo
-// as the workflow runs it, and a stub gh answering the compare and the run list.
-test('as the workflow runs it, a depth-2 clone of an up-to-date merge skips; a stale one or a failing gh tests', () => {
+// End to end (PR 221 review): the workflow's own "Tested already?" step, run with bash in a
+// depth-2 clone of a real merge, with a stub gh answering the compare and the run list.
+const STEP = (() => {
+  const yml = readFileSync(fileURLToPath(new URL('../.github/workflows/fork-deploy.yml', import.meta.url)), 'utf8')
+  const block = yml.slice(yml.indexOf('- name: Tested already?'))
+  const lines = block.slice(block.indexOf('run: |') + 'run: |'.length + 1).split('\n')
+  const body = []
+  for (const line of lines) { if (!line.startsWith('          ')) break; body.push(line.slice(10)) }
+  return body.join('\n')
+})()
+const HELPER = readFileSync(fileURLToPath(new URL('./fork-deploy-tested.mjs', import.meta.url)), 'utf8')
+
+function fixture(dir, { helperOnMain = true, prHelper } = {}) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env }).trim()
+  const origin = join(dir, 'origin')
+  mkdirSync(join(origin, 'scripts'), { recursive: true })
+  sh(origin, 'init', '-q', '-b', 'main')
+  writeFileSync(join(origin, 'a'), '1')
+  if (helperOnMain) writeFileSync(join(origin, 'scripts', 'fork-deploy-tested.mjs'), HELPER)
+  sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'base')
+  const before = sh(origin, 'rev-parse', 'HEAD')
+  sh(origin, 'checkout', '-qb', 'pr')
+  writeFileSync(join(origin, 'b'), '2')
+  if (prHelper) writeFileSync(join(origin, 'scripts', 'fork-deploy-tested.mjs'), prHelper)
+  sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'pr')
+  sh(origin, 'checkout', '-q', 'main'); sh(origin, 'merge', '-q', '--no-ff', '-m', 'merge', 'pr')
+  const clone = join(dir, 'clone')
+  sh(dir, 'clone', '-q', '--depth', '2', `file://${origin}`, clone)
+  return { clone, before }
+}
+
+function step(dir, clone, { before, behind = 0, runs = 1, code = 0, hang = false }) {
+  const bin = join(dir, 'bin'), tmp = join(dir, 'tmp'), out = join(dir, `out-${Math.random()}`)
+  mkdirSync(bin, { recursive: true }); mkdirSync(tmp, { recursive: true }); writeFileSync(out, '')
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${hang ? 'sleep 20\n' : ''}[ ${code} -ne 0 ] && exit ${code}\ncase "$1" in api) echo ${behind};; *) echo ${runs};; esac\n`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  execFileSync('bash', ['-e', '-c', STEP], { cwd: clone, stdio: 'ignore', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REPO: 'o/r', BEFORE: before, RUNNER_TEMP: tmp, GITHUB_OUTPUT: out, GH_LOOKUP_TIMEOUT_MS: '500' } })
+  return readFileSync(out, 'utf8')
+}
+
+function inTemp(fn) {
   const dir = mkdtempSync(join(tmpdir(), 'fork-deploy-tested-'))
-  const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim()
-  try {
-    const origin = join(dir, 'origin')
-    mkdirSync(origin)
-    sh(origin, 'init', '-q', '-b', 'main')
-    writeFileSync(join(origin, 'a'), '1'); sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'base')
-    sh(origin, 'checkout', '-qb', 'pr'); writeFileSync(join(origin, 'b'), '2'); sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'pr')
-    sh(origin, 'checkout', '-q', 'main'); sh(origin, 'merge', '-q', '--no-ff', '-m', 'merge', 'pr')
-    const clone = join(dir, 'clone')
-    sh(dir, 'clone', '-q', '--depth', '2', `file://${origin}`, clone)
-    const script = join(dir, 'tested.mjs')
-    copyFileSync(fileURLToPath(new URL('./fork-deploy-tested.mjs', import.meta.url)), script)
-    const bin = join(dir, 'bin')
-    mkdirSync(bin)
-    const before = sh(clone, 'rev-parse', 'HEAD^1')
-    const run = (behind, runs, code = 0, hang = false) => {
-      writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${hang ? 'sleep 20\n' : ''}[ ${code} -ne 0 ] && exit ${code}\ncase "$1" in api) echo ${behind};; *) echo ${runs};; esac\n`)
-      chmodSync(join(bin, 'gh'), 0o755)
-      return execFileSync(process.execPath, [script], { cwd: clone, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REPO: 'o/r', BEFORE: before, GH_LOOKUP_TIMEOUT_MS: '500' } })
-    }
-    assert.equal(run(0, 1), 'skip=true\n')
-    assert.equal(run(3, 1), 'skip=false\n')
-    assert.equal(run(0, 0), 'skip=false\n')
-    assert.equal(run(0, 1, 1), 'skip=false\n') // a failing gh is caught: tests
-    const started = Date.now()
-    assert.equal(run(0, 1, 0, true), 'skip=false\n') // a stalled gh is killed: tests
-    assert.ok(Date.now() - started < 10_000, 'the lookup timed out')
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
+  try { fn(dir) } finally { rmSync(dir, { recursive: true, force: true }) }
+}
+
+test('the step skips an up-to-date merge with a passed run, and tests a stale head, no run, a failing or stalled gh', () => inTemp((dir) => {
+  const { clone, before } = fixture(dir)
+  assert.equal(step(dir, clone, { before }), 'skip=true\n')
+  assert.equal(step(dir, clone, { before, behind: 3 }), 'skip=false\n')
+  assert.equal(step(dir, clone, { before, runs: 0 }), 'skip=false\n')
+  assert.equal(step(dir, clone, { before, code: 1 }), 'skip=false\n')
+  const started = Date.now()
+  assert.equal(step(dir, clone, { before, hang: true }), 'skip=false\n')
+  assert.ok(Date.now() - started < 10_000, 'the lookup timed out')
+}))
+
+test('the step uses main\'s helper, not one the pull request changed', () => inTemp((dir) => {
+  const { clone, before } = fixture(dir, { prHelper: "process.stdout.write('skip=true\\n')\n" })
+  assert.equal(step(dir, clone, { before, behind: 3 }), 'skip=false\n')
+  assert.equal(step(dir, clone, { before }), 'skip=true\n')
+}))
+
+test('the step tests when main has no helper yet, or main\'s old tip is not the first parent', () => inTemp((dir) => {
+  const { clone, before } = fixture(dir, { helperOnMain: false })
+  assert.equal(step(dir, clone, { before }), 'skip=false\n')
+  assert.equal(step(dir, clone, { before: '' }), 'skip=false\n')
+}))
+
+test('the step tests when before is not the merge\'s first parent', () => inTemp((dir) => {
+  const { clone } = fixture(dir)
+  assert.equal(step(dir, clone, { before: '0'.repeat(40) }), 'skip=false\n')
+}))
 
 test('an octopus merge, or a first parent that was not main before the push, tests (PR 221 review)', () => {
   assert.equal(testedAlready({ git: repo({ third: 'other' }), runs: () => 1 }), false)
   assert.equal(testedAlready({ git: repo(), before: 'elsewhere', runs: () => 1 }), false)
   assert.equal(testedAlready({ git: repo(), before: '', runs: () => 1 }), false)
 })
+
+test('the step never loads the helper from a commit other than the merge\'s first parent', () => inTemp((dir) => {
+  const { clone } = fixture(dir, { prHelper: "process.stdout.write('skip=true\\n')\n" })
+  const prHead = execFileSync('git', ['rev-parse', 'HEAD^2'], { cwd: clone, encoding: 'utf8' }).trim()
+  assert.equal(step(dir, clone, { before: prHead }), 'skip=false\n')
+}))

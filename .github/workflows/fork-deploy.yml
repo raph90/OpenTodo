@@ -45,11 +45,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BEFORE: ${{ github.event.before }}
-        # The decision and its tests: scripts/fork-deploy-tested.mjs, run from main as it was before
-        # the merge, so a pull request cannot change the rule that lets its own merge skip (the
+        # The decision and its tests: scripts/fork-deploy-tested.mjs, run from main's tip before this
+        # push (the merge's first parent, checked), so a pull request cannot change the rule that lets its own merge skip (the
         # runner's own Node runs it). Without it there, or on any error, the tests run.
         run: |
-          git show HEAD^1:scripts/fork-deploy-tested.mjs > "$RUNNER_TEMP/tested.mjs" && node "$RUNNER_TEMP/tested.mjs" >> "$GITHUB_OUTPUT" || echo "skip=false" >> "$GITHUB_OUTPUT"
+          [ -n "$BEFORE" ] && [ "$(git rev-parse HEAD^1)" = "$BEFORE" ] && git show "$BEFORE:scripts/fork-deploy-tested.mjs" > "$RUNNER_TEMP/tested.mjs" && node "$RUNNER_TEMP/tested.mjs" >> "$GITHUB_OUTPUT" || echo "skip=false" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
