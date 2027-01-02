@@ -285,6 +285,26 @@ describe('the row\'s menu in the phone list', () => {
     await r.unmount()
   })
 
+  it('a native Select scrolls to a row that mounts after the request (PR 224 review)', async () => {
+    const s = await seed()
+    navigate({ view: 'project', id: s.work })
+    const r = await render(<Shell user={user} onLogout={() => {}} />)
+    await waitFor(() => !!row(s.late), 'the project list')
+    const seen: Element[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this) })
+    const { createTask } = await import('../lib/ops')
+    const { requestSelect } = await import('../lib/surfaceRequests')
+    // Asked for before its row exists, as when the native list is ahead of the web one.
+    const later = crypto.randomUUID()
+    requestSelect('project', [later])
+    await new Promise((done) => setTimeout(done, 50))
+    expect(seen).toHaveLength(0)
+    await createTask({ title: 'Arrives later', project_id: s.work }, new Date(), later)
+    await waitFor(() => seen.some((el) => el === row(later)), 'the late row scrolled into view')
+    spy.mockRestore()
+    await r.unmount()
+  })
+
   it('Edit opens the field in the row', async () => {
     const s = await seed()
     navigate({ view: 'project', id: s.work })

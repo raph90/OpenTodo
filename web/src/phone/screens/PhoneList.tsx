@@ -4,7 +4,7 @@
 // tasks, groups, order, selection, drag and every write are the same; this file
 // draws it for a phone: the phone header, each list's own parts, the groups with the
 // phone row, the selection bar and the prompts. No add line: the add button adds.
-import { Suspense, useEffect, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { lazy } from '../../lib/lazy'
 import { setCompletedDisplay } from '../../lib/completedDisplay'
 import { takeRowMenuRequest, takeRowPickerRequest, takeSelectRequest, reportSelecting, useRowMenuRequest, useRowPickerRequest, useSelectRequest } from '../../lib/surfaceRequests'
@@ -68,9 +68,27 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
     if (selectAsk.ids.length) tickIds(selectAsk.ids)
     takeSelectRequest()
     // The web list takes over from the native one where the swipe was, not at its top (fix: native select jumped up).
-    const first = selectAsk.ids[0]
-    if (first) requestAnimationFrame(() => s.listRoot.current?.querySelector(`[data-phone-row="${CSS.escape(first)}"]`)?.scrollIntoView({ block: 'center' }))
-  }, [selectAsk, route.view, setSelectMode, tickIds, s.listRoot])
+    setScrollTo(selectAsk.ids[0] ? { id: selectAsk.ids[0], view: route.view } : null)
+  }, [selectAsk, route.view, setSelectMode, tickIds])
+  // The swiped row may mount later (the list loading, a later batch): watch for it until it does,
+  // and give up on leaving the list (PR 224 review).
+  const [scrollTo, setScrollTo] = useState<{ id: string; view: string } | null>(null)
+  const listRoot = s.listRoot
+  const wanted = scrollTo?.view === route.view ? scrollTo.id : null
+  useEffect(() => {
+    if (!wanted) return
+    const root = listRoot.current ?? document.body
+    const find = () => {
+      const row = root.querySelector(`[data-phone-row="${CSS.escape(wanted)}"]`)
+      if (!row) return false
+      row.scrollIntoView({ block: 'center' })
+      setScrollTo(null)
+      return true
+    }
+    let frame = requestAnimationFrame(() => { if (!find()) observer.observe(root, { childList: true, subtree: true }) })
+    const observer = new MutationObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { if (find()) observer.disconnect() }) })
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
+  }, [wanted, listRoot])
   // A native list's Move to project (native-lists-android D4): the row's actions, opened into the picker.
   const pickerAsk = useRowPickerRequest()
   const { setSelectedId, ui: listUi } = s
