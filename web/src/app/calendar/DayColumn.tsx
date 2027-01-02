@@ -1,6 +1,8 @@
 // The Day and Week grid columns (OpenSpec `time-blocking`): the hour gutter, each
 // day's header with capacity and unscheduled lane, and the day column with its
 // task blocks, calendar events, "+N" overflow lists, ghosts and the now line.
+import { MovedFrom, MovedMark, movedFromName } from '../MovedFrom'
+import { movedFrom } from '../../lib/recurring'
 import { tapTask } from './tapTask'
 import { act } from '../actionError'
 import { completeWithUndo } from '../undoable'
@@ -176,6 +178,7 @@ export function DayHeader({ day, today, tasks, meetings, prefs, showName, select
         data-hue={hueOf(task)}
       >
         <span dir="auto" className={`truncate ${task.completed_at && !task.skipped ? 'line-through' : ''}`}>{task.title || t('Untitled')}</span>
+        <MovedMark from={movedFrom(task)} />
         {task.completed_at ? <span className="sr-only">{task.skipped ? t('Skipped') : t('(completed)')}</span> : null}
         {task.deadline === day.date && !task.completed_at && <><DeadlineDiamond past={day.date < today} /><span className="sr-only">, {deadlineMark(task, day.date)}</span></>}
         {task.estimate_minutes ? <span className="ms-auto shrink-0 text-hint tabular-nums">{formatMinutes(task.estimate_minutes)}</span> : null}
@@ -567,13 +570,14 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
       }}
     >
       {/* Named by its content (WCAG 2.5.3 Label in Name): the spoken text is visually hidden, the visible one is not read twice. */}
-      <span className="sr-only">{[task.title || t('Untitled'), task.completed_at ? (task.skipped ? t('Skipped') : t('(completed)')) : '', block.estimated ? t('{time} for {duration}', { time: formatTime(block.start), duration: formatMinutes(length!) }) : t('{time}, no estimate', { time: formatTime(block.start) }), nth, b.overlap ? t('overlaps another item') : '', movesTo !== undefined ? t('moves to {time}', { time: formatTime(movesTo) }) : '', task.completed_at ? '' : deadlineMark(task, date)].filter(Boolean).join(', ')}</span>
+      <span className="sr-only">{[task.title || t('Untitled'), movedFromName(movedFrom(task)), task.completed_at ? (task.skipped ? t('Skipped') : t('(completed)')) : '', block.estimated ? t('{time} for {duration}', { time: formatTime(block.start), duration: formatMinutes(length!) }) : t('{time}, no estimate', { time: formatTime(block.start) }), nth, b.overlap ? t('overlaps another item') : '', movesTo !== undefined ? t('moves to {time}', { time: formatTime(movesTo) }) : '', task.completed_at ? '' : deadlineMark(task, date)].filter(Boolean).join(', ')}</span>
       <div aria-hidden className="flex items-start gap-1">
         {/* The room the completion circle sits in: it is drawn beside the block, not inside its button. */}
         <span className="ui-block-check-room shrink-0" />
         {/* As much of the title as the block's height holds, then an ellipsis (rows-one-system D7). */}
         <span dir="auto" className={`min-w-0 flex-1 font-medium ${lines > 1 ? 'break-words' : 'truncate'} ${task.completed_at && !task.skipped ? 'line-through' : ''}`}
           style={lines > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' } : undefined}>{title}</span>
+        <MovedFrom from={movedFrom(task)} compact className="max-w-[60%]" />
         {!rangeLine && <span data-block-start className="shrink-0 text-hint tabular-nums text-muted">{formatTime(block.start)}</span>}
         {task.deadline === date && !task.completed_at && <DeadlineDiamond past={past} className="mt-1" />}
         {b.overlap && <span data-overlap-marker className="shrink-0 text-warning" aria-hidden>⧉</span>}

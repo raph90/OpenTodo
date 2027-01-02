@@ -49,8 +49,8 @@ Wednesday's study session to 19:00 without touching the others:
   time or anything else, and the series stays as it is. **All occurrences** switches
   to the series.
 
-A moved or edited occurrence is an ordinary task row on its new date, marked with the
-repeat icon ("One occurrence of …"); deleting it skips it. A completed one is in
+A moved or edited occurrence is an ordinary task row; a moved one shows where it
+came from, "from Sat 26 Dec". Deleting it skips it. A completed one is in
 Completed, and the series never stands on a date that has one: completing the series
 jumps over it. Renaming the series renames the moved ones that still had the old
 title. Viewers of a shared project and tasks that repeat after completion get Open

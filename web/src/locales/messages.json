@@ -29157,6 +29157,7 @@
     "web/src/app/MembersPanel.tsx"
   ],
   "from {date}": [
+    "web/src/app/MovedFrom.tsx",
     "web/src/lib/facets.ts"
   ],
   "from {habit}": [
@@ -29463,6 +29464,9 @@
   "morning": [
     "web/src/lib/dayParts.ts",
     "web/src/lib/testdata/dayParts-1.0.ts"
+  ],
+  "moved from {date}": [
+    "web/src/app/MovedFrom.tsx"
   ],
   "moved the due date to {date}": [
     "web/src/lib/activity.ts"
