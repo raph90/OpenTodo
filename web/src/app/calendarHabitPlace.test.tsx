@@ -303,6 +303,21 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     await r.unmount()
   })
 
+  it('its row dropped on a slot\'s time places it there, not the series into the slot (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    const slot = await createSlot({ title: 'Afternoon', date: DAY, start: '12:00', minutes: 120 })
+    const r = await render(<CalendarView mode="day" />)
+    const row = () => r.container.querySelector(`[data-lane-task="${id}"]`)
+    await waitFor(() => !!row(), 'the row')
+    layout(0, 30)
+    document.elementFromPoint = () => r.container.querySelector<HTMLElement>(`[data-drop-slot="${slot.id}"]`)!
+    await drag(row()!, y(0), y(12 * 60 + 30))
+    await waitFor(async () => (await times(id)).length === 1, 'a placement')
+    expect(row()).not.toBeNull()
+    await r.unmount()
+  })
+
   it('a habit placed once a day still turns its row into its block', async () => {
     const id = await createTask({ title: 'Read', due: { date: DAY }, recurrence: 'every day' })
     await updateTask(id, { habit: true })

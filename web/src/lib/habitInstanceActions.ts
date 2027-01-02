@@ -185,7 +185,18 @@ async function unslotChanges(today: string, id: string, to: string) {
  * set time, which gives it `to` for today only and no reminder. Null when nothing is left to place
  * or the person only views the habit's project. `from` is the set time moved ('' for an untimed habit).
  */
-export async function placeHabit(seriesId: string, to: string, o: Opts & { key?: string } = {}): Promise<{ entry: { id: string }; label: string; from: string; many?: boolean } | null> {
+type Placed = { entry: { id: string }; label: string; from: string; many?: boolean } | null
+// One placement at a time: each reads the day's records and picks its key only after the last one is
+// written, so two quick drags never take the same key (PR 222 review).
+let placing: Promise<unknown> = Promise.resolve()
+
+export function placeHabit(seriesId: string, to: string, o: Opts & { key?: string } = {}): Promise<Placed> {
+  const run = placing.then(() => placeNow(seriesId, to, o))
+  placing = run.catch(() => undefined)
+  return run
+}
+
+async function placeNow(seriesId: string, to: string, o: Opts & { key?: string }): Promise<Placed> {
   const today = o.today ?? logicalToday()
   const now = o.now ?? Date.now()
   const s = await load(seriesId, today)

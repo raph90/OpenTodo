@@ -238,6 +238,9 @@ export function moveInstanceTo(seriesId: string, time: string, to: string): Prom
   return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
 }
 
+/** An untimed habit placed several times a day: its today row, dropped on a slot's time, places the next there, not the series into the slot (PR 222 review). */
+export const placedSeveral = (task: Task | undefined): boolean => !!task?.habit && !task.completed_at && !task.due?.time && placementsOf(task, task.habit_times ?? []) > 1
+
 /** The series of today's untimed projection of a habit placed several times a day (an overdue habit's row), dragged (calendar-habit-placements D4). */
 export function severalSeriesOf(id: string, today: string, placesSeveral: (seriesId: string) => boolean): string | undefined {
   if (!id.startsWith('proj:') || id.includes('~')) return undefined

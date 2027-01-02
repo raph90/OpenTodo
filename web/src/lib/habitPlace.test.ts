@@ -259,4 +259,11 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     expect((await placeHabit(id, '10:00', o))?.from).toBe('')
     expect(placementsToday(id, await records(), TODAY, 1).map((p) => p.record.moved_to)).toEqual(['10:00'])
   })
+
+  it('two placements at once take two keys, not the same one (PR 222 review)', async () => {
+    const id = await habit('Drink water', { habit_amount: 3, habit_step: 1 })
+    const [a, b] = await Promise.all([placeHabit(id, '09:00', o), placeHabit(id, '13:00', o)])
+    expect([a?.from, b?.from]).toEqual(['', '#2'])
+    expect(placementsToday(id, await records(), TODAY, 3).map((p) => p.record.moved_to)).toEqual(['09:00', '13:00'])
+  })
 })
