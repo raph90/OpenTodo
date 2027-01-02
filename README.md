@@ -173,7 +173,7 @@ Download `opentodo-<os>-<arch>` for Linux, macOS or Windows (amd64 or arm64), or
 
 ### From source
 
-With Go 1.27+, Node 22+ and GNU make:
+With Go 1.27+, Node 24+ and GNU make:
 
 ```bash
 git clone https://github.com/OpenTodoApp/OpenTodo.git

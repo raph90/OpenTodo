@@ -1,0 +1,1 @@
+- **`npm test` runs in UTC with the C.UTF-8 locale on every machine.** The web tests no longer depend on the contributor's time zone and locale, as on CI, and contributors need Node 24 (`.nvmrc`), which CI uses.
