@@ -859,9 +859,13 @@ function rowPerson(task: Task, assignee: string | null | undefined, me: boolean 
 
 const NO_ROW_LABELS: Label[] = []
 
+/** A sublabel section's heading names its label (nested-labels D3): the row leaves its chip out, as the page's own label. */
+function chipLabels(labels: Label[], implied: TaskRowProps['implied']): Label[] {
+  return implied?.label ? labels.filter((l) => l.id !== implied.label) : labels
+}
+
 function FullRow({ task, contextual = false, project, labels: rowLabels = NO_ROW_LABELS, assignee, assigneeOthers, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, workspace: space, logbook = false, expanded = false, onExpand, layout, edge, notes = false, cover = false, score }: TaskRowProps) {
-  // A sublabel section's heading names its label (nested-labels D3): the row leaves its chip out, as the page's own label.
-  const labels = implied?.label ? rowLabels.filter((l) => l.id !== implied.label) : rowLabels
+  const labels = chipLabels(rowLabels, implied)
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -869,8 +873,7 @@ function FullRow({ task, contextual = false, project, labels: rowLabels = NO_ROW
   const hides = (p: RowProperty) => hidden.includes(p)
   const deadlineDates = useDeadlineDates()
   // One shared, ticking map for every row (time-tracking D4); stories and tests may pass the figure.
-  const trackedLive = useTaskTracked(task.id)
-  const tracked = trackedProp ?? trackedLive
+  const trackedLive = useTaskTracked(task.id), tracked = trackedProp ?? trackedLive
   const dt = useDateTimeFormat()
   const due = describeDue(task.due, undefined, undefined, dt.resolved)
   // The local day of the due, for the due ladder (page-rhythm D7).
