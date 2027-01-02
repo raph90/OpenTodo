@@ -25,20 +25,49 @@ jobs:
       TZ: UTC
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
+    permissions:
+      contents: read
+      actions: read # reads whether a pull request's run already tested this tree
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      # A merged pull request whose head was up to date with main and has the merged tree is
+      # not tested again, since its own run already tested that tree: the deploy goes out about
+      # half an hour sooner. Any other push to main is tested.
+      - name: Tested already?
+        id: tested
+        if: github.event_name == 'push'
+        # Bounded: a stalled lookup leaves the output unset, and the tests run.
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+        # The decision and its tests: scripts/fork-deploy-tested.mjs, run from main's tip before this
+        # push (the merge's first parent, checked), so a pull request cannot change the rule that lets its own merge skip (the
+        # runner's own Node runs it). Without it there, or on any error, the tests run.
+        run: |
+          [ -n "$BEFORE" ] && [ "$(git rev-parse HEAD^1)" = "$BEFORE" ] && git show "$BEFORE:scripts/fork-deploy-tested.mjs" > "$RUNNER_TEMP/tested.mjs" && node "$RUNNER_TEMP/tested.mjs" >> "$GITHUB_OUTPUT" || echo "skip=false" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
+        if: steps.tested.outputs.skip != 'true'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           package-manager-cache: false
-      - run: npm ci --no-audit --no-fund
+        if: steps.tested.outputs.skip != 'true'
+      - if: steps.tested.outputs.skip != 'true'
+        run: npm ci --no-audit --no-fund
         working-directory: web
-      - run: make web
-      - run: go test ./...
-      - run: npx vitest run
+      - if: steps.tested.outputs.skip != 'true'
+        run: make web
+      - if: steps.tested.outputs.skip != 'true'
+        run: go test ./...
+      - if: steps.tested.outputs.skip != 'true'
+        run: npx vitest run
         working-directory: web
 
   deploy:
