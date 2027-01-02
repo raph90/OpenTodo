@@ -9,11 +9,12 @@ import { fileURLToPath } from 'node:url'
 import { behindArgs, behindOf, countOf, runsArgs, testedAlready as decide } from './fork-deploy-tested.mjs'
 
 // Up to date by default: the head lacks none of main's commits.
-const testedAlready = (io) => decide({ behind: () => 0, ...io })
+const testedAlready = (io) => decide({ behind: () => 0, before: 'main', ...io })
 
-const repo = ({ head = 'pr', base = 'main', trees = { 'HEAD^{tree}': 't1', 'pr^{tree}': 't1' } } = {}) => (args) => {
+const repo = ({ head = 'pr', base = 'main', third = '', trees = { 'HEAD^{tree}': 't1', 'pr^{tree}': 't1' } } = {}) => (args) => {
   if (args[0] === 'rev-parse' && args.includes('HEAD^2')) return head
   if (args[0] === 'rev-parse' && args.includes('HEAD^1')) return base
+  if (args[0] === 'rev-parse' && args.includes('HEAD^3')) return third
   return trees[args.at(-1)] ?? ''
 }
 
@@ -100,16 +101,26 @@ test('as the workflow runs it, a depth-2 clone of an up-to-date merge skips; a s
     copyFileSync(fileURLToPath(new URL('./fork-deploy-tested.mjs', import.meta.url)), script)
     const bin = join(dir, 'bin')
     mkdirSync(bin)
-    const run = (behind, runs, code = 0) => {
-      writeFileSync(join(bin, 'gh'), `#!/bin/sh\n[ ${code} -ne 0 ] && exit ${code}\ncase "$1" in api) echo ${behind};; *) echo ${runs};; esac\n`)
+    const before = sh(clone, 'rev-parse', 'HEAD^1')
+    const run = (behind, runs, code = 0, hang = false) => {
+      writeFileSync(join(bin, 'gh'), `#!/bin/sh\n${hang ? 'sleep 20\n' : ''}[ ${code} -ne 0 ] && exit ${code}\ncase "$1" in api) echo ${behind};; *) echo ${runs};; esac\n`)
       chmodSync(join(bin, 'gh'), 0o755)
-      return execFileSync(process.execPath, [script], { cwd: clone, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REPO: 'o/r' } })
+      return execFileSync(process.execPath, [script], { cwd: clone, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REPO: 'o/r', BEFORE: before, GH_LOOKUP_TIMEOUT_MS: '500' } })
     }
     assert.equal(run(0, 1), 'skip=true\n')
     assert.equal(run(3, 1), 'skip=false\n')
     assert.equal(run(0, 0), 'skip=false\n')
     assert.equal(run(0, 1, 1), 'skip=false\n') // a failing gh is caught: tests
+    const started = Date.now()
+    assert.equal(run(0, 1, 0, true), 'skip=false\n') // a stalled gh is killed: tests
+    assert.ok(Date.now() - started < 10_000, 'the lookup timed out')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('an octopus merge, or a first parent that was not main before the push, tests (PR 221 review)', () => {
+  assert.equal(testedAlready({ git: repo({ third: 'other' }), runs: () => 1 }), false)
+  assert.equal(testedAlready({ git: repo(), before: 'elsewhere', runs: () => 1 }), false)
+  assert.equal(testedAlready({ git: repo(), before: '', runs: () => 1 }), false)
 })

@@ -38,9 +38,13 @@ jobs:
       - name: Tested already?
         id: tested
         if: github.event_name == 'push'
+        # Bounded: a stalled lookup leaves the output unset, and the tests run.
+        timeout-minutes: 3
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
         # The decision and its tests: scripts/fork-deploy-tested.mjs, run from main as it was before
         # the merge, so a pull request cannot change the rule that lets its own merge skip (the
         # runner's own Node runs it). Without it there, or on any error, the tests run.

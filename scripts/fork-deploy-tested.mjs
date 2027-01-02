@@ -11,14 +11,17 @@ import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 /**
- * @param {{ git: (args: string[]) => string, behind: (base: string, head: string) => number, runs: (sha: string) => number, log?: (line: string) => void }} io
+ * @param {{ git: (args: string[]) => string, behind: (base: string, head: string) => number, runs: (sha: string) => number, before?: string, log?: (line: string) => void }} io
+ *   `before`, main's tip before the push (github.event.before).
  *   `git` returns trimmed stdout, or '' when the command fails; `behind` counts the commits of
  *   `base` missing from `head`, `runs` the head's successful runs; both may throw.
  */
-export function testedAlready({ git, behind, runs, log = () => {} }) {
+export function testedAlready({ git, behind, runs, before = '', log = () => {} }) {
   const head = git(['rev-parse', '-q', '--verify', 'HEAD^2'])
-  if (!head) return false
+  if (!head || git(['rev-parse', '-q', '--verify', 'HEAD^3'])) return false
   const base = git(['rev-parse', '-q', '--verify', 'HEAD^1'])
+  // The first parent is main's tip before this push, not a parent of some other shape (PR 221 review).
+  if (!before || base !== before) return false
   const tree = git(['rev-parse', 'HEAD^{tree}'])
   if (!base || !tree || tree !== git(['rev-parse', `${head}^{tree}`])) return false
   let missing
@@ -48,14 +51,17 @@ export const behindArgs = (repo, base, head) => ['api', `repos/${repo}/compare/$
 export const behindOf = (out) => (/^\d+$/.test(out.trim()) ? Number(out.trim()) : -1)
 
 function behind(base, head) {
-  return behindOf(execFileSync('gh', behindArgs(process.env.REPO, base, head), { encoding: 'utf8' }))
+  return behindOf(execFileSync('gh', behindArgs(process.env.REPO, base, head), GH))
 }
 
+// A lookup that stalls is killed and tests (PR 221 review: gh sets no deadline of its own).
+const GH = { encoding: 'utf8', timeout: Number(process.env.GH_LOOKUP_TIMEOUT_MS) || 30_000 }
+
 function runs(sha) {
-  return countOf(execFileSync('gh', runsArgs(process.env.REPO, sha), { encoding: 'utf8' }))
+  return countOf(execFileSync('gh', runsArgs(process.env.REPO, sha), GH))
 }
 
 // Resolved, since the module's own URL is (a temp dir behind a symlink otherwise never matches).
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
-  process.stdout.write(`skip=${testedAlready({ git, behind, runs, log: (line) => console.error(line) })}\n`)
+  process.stdout.write(`skip=${testedAlready({ git, behind, runs, before: process.env.BEFORE ?? '', log: (line) => console.error(line) })}\n`)
 }
