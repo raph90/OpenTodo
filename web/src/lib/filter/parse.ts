@@ -10,7 +10,7 @@ import { isRequestStatus, type RequestStatus } from '../requests'
 //   or      := and ( "|" and )*
 //   and     := not ( "&" not )*
 //   not     := "!" not | "(" or ")" | term
-//   term    := "@" name | "##" name | "#" name | "p1".."p4"   (in a name `*` is a wildcard, `\*` a star: filter-wildcards)
+//   term    := "@@" name | "@" name | "##" name | "#" name | "p1".."p4"   (in a name `*` is a wildcard, `\*` a star: filter-wildcards)
 //            | ("due" | "created" | "deadline" | "start" | "completed") cmp date | keyword | "search:" text
 //            | "origin:" value                        (task origins, OpenSpec task-origin)
 //            | "energy:" ("deep" | "medium" | "low" | "minimal")   (task energy, OpenSpec task-energy)
@@ -34,7 +34,8 @@ export type Cmp = '<' | '<=' | '=' | '>=' | '>'
 export type Token =
   | { type: 'and' | 'or' | 'not' | 'lparen' | 'rparen'; pos: number; raw: string }
   | { type: 'cmp'; op: Cmp; pos: number; raw: string }
-  | { type: 'label'; name: string; pos: number; raw: string }
+  /** `descendants`: `@@name`, the label and its sublabels (nested-labels D5); absent for `@name`. */
+  | { type: 'label'; name: string; descendants?: true; pos: number; raw: string }
   | { type: 'project'; name: string; descendants: boolean; pos: number; raw: string }
   | { type: 'priority'; value: Priority; pos: number; raw: string }
   | { type: 'search'; text: string; pos: number; raw: string }
@@ -133,9 +134,10 @@ export function tokenize(src: string): Token[] {
       continue
     }
     if (c === '@') {
-      i++
-      const name = readName('label', '@', pos)
-      out.push({ type: 'label', name, pos, raw: src.slice(pos, i) })
+      const descendants = src[i + 1] === '@'
+      i += descendants ? 2 : 1
+      const name = readName('label', descendants ? '@@' : '@', pos)
+      out.push({ type: 'label', name, ...(descendants ? { descendants } : {}), pos, raw: src.slice(pos, i) })
       continue
     }
     if (c === '#') {
@@ -261,7 +263,8 @@ export type Node =
   | { kind: 'or'; items: Node[] }
   | { kind: 'and'; items: Node[] }
   | { kind: 'not'; item: Node }
-  | { kind: 'label'; name: string; pos: number }
+  /** `descendants`: `@@name` also matches the label's sublabels (nested-labels D5). */
+  | { kind: 'label'; name: string; descendants?: true; pos: number }
   | { kind: 'project'; name: string; descendants: boolean; pos: number }
   | { kind: 'priority'; value: Priority }
   | { kind: 'date'; field: DateField; op: Cmp; date: DateExpr }
@@ -419,7 +422,7 @@ export function parse(src: string): Node | null {
       case 'workspace':
       case 'section':
         i++
-        return { kind: tok.type, name: tok.name, pos: tok.pos }
+        return tok.type === 'label' && tok.descendants ? { kind: 'label', name: tok.name, descendants: true, pos: tok.pos } : { kind: tok.type, name: tok.name, pos: tok.pos }
       case 'word':
         return parseWordTerm(tok)
       case 'string':
@@ -697,7 +700,7 @@ export function printQuery(n: Node): string {
     case 'not':
       return `!${printQuery(n.item)}`
     case 'label':
-      return `@${quoteName(n.name)}`
+      return `${n.descendants ? '@@' : '@'}${n.name.startsWith('@') ? quoteNameAlways(n.name) : quoteName(n.name)}`
     case 'project':
       return `${n.descendants ? '##' : '#'}${quoteName(n.name)}`
     case 'priority':

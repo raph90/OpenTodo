@@ -468,6 +468,11 @@ var Schema = map[string]map[string]Field{
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 		// Workspace of the label, null for the default (OpenSpec change workspaces).
 		"workspace_id": {Kind: kNullableString, Default: `null`},
+		// The parent label (OpenSpec change nested-labels, design D1), null for a
+		// top-level label. The tree is derived on read like a project's: a parent
+		// that is deleted, unknown or in another workspace makes the label a root,
+		// and a cycle from concurrent moves is broken by the newest clock. Additive.
+		"parent_id": {Kind: kNullableString, Default: `null`},
 		// Display options of the label's page (OpenSpec change list-display-options,
 		// design D1): grouping, order and direction, enumerations carried as strings
 		// like a view's; "" or an unknown value reads as the default. Labels are

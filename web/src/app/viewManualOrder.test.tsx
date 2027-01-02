@@ -55,6 +55,40 @@ describe('a label page in Manual order', () => {
   })
 })
 
+describe('a label page with sublabel sections (nested-labels D3)', () => {
+  it("Alt+Up on a section's row writes no manual order and moves nothing; Select is offered with no own tasks", async () => {
+    const work = await createLabel({ name: 'Work' })
+    const meet = await createLabel({ name: 'Meetings' })
+    await db.labels.update(meet, { parent_id: work })
+    await createTask({ title: 'Agenda', labels: [meet] })
+    await createTask({ title: 'Room', labels: [meet] })
+    // Carrying Work and Meetings, it shows once, under its deepest label's section.
+    await createTask({ title: 'Both', labels: [work, meet] })
+    const r = await render(<TaskListView route={{ view: 'label', id: work }} />)
+    await waitFor(() => titles().join() === 'Agenda,Room,Both', 'the section rows')
+    expect(document.querySelector('[data-sub-label] [data-task-id]')).toBeTruthy()
+    // The page names Work and the section names Meetings: no row shows either chip.
+    expect(document.querySelectorAll('[data-task-id] [data-row-labels]')).toHaveLength(0)
+    // No task of its own, but its sections hold tasks: Select still acts on them.
+    expect(document.querySelector('[data-select-mode]')).toBeTruthy()
+    await key(document.body, 'j')
+    await key(document.body, 'j')
+    await key(document.body, 'ArrowUp', { altKey: true })
+    await key(document.body, 'ArrowUp', { altKey: true, shiftKey: true })
+    // A later write that shows: the moves, had they written, would have landed first.
+    await createTask({ title: 'Later', labels: [meet] })
+    await waitFor(() => titles().includes('Later'), 'the later task')
+    expect(titles().join()).toBe('Agenda,Room,Both,Later')
+    expect((await db.labels.get(work))?.manual_order ?? []).toEqual([])
+    // Its menu offers no move either: Reorder and its four items are left out.
+    await key(document.body, '.')
+    const menu = () => [...document.querySelectorAll<HTMLElement>('[data-menu-label]')].map((e) => e.getAttribute('data-menu-label'))
+    await waitFor(() => menu().includes('Move to Trash'), 'the row menu')
+    expect(menu().some((l) => l?.startsWith('Reorder'))).toBe(false)
+    await r.unmount()
+  })
+})
+
 describe('a saved view', () => {
   it('Alt+Down under another order switches the view to Manual order and moves the task within its group', async () => {
     await createTask({ title: 'A', priority: 1, due: { date: '2026-10-20' } })

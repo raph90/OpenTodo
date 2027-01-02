@@ -83,7 +83,7 @@ func (r *Registry) planCreateProject(ctx context.Context, c Caller, a args, over
 }
 
 func (r *Registry) planCreateLabel(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "name", "color", "icon", "workspace_id", "client_request_id", "id"); err != nil {
+	if err := a.only("", "name", "color", "icon", "workspace_id", "parent", "client_request_id", "id"); err != nil {
 		return Plan{}, err
 	}
 	icon, hasIcon, err := a.icon("")
@@ -139,6 +139,11 @@ func (r *Registry) planCreateLabel(ctx context.Context, c Caller, a args, overla
 	}
 	if hasIcon {
 		patch["icon"] = icon
+	}
+	if parent, has, err := snap.labelParentArg(a, "", ws); err != nil {
+		return Plan{}, err
+	} else if has {
+		patch["parent_id"] = parent
 	}
 	if err := checkPatch("", "label", id, patch); err != nil {
 		return Plan{}, err

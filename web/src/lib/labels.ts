@@ -2,14 +2,15 @@
 // `labels` array, so rename and recolour are one op each and never touch tasks.
 // The array itself is a whole-value LWW register (see docs/sync.md, "Task labels"),
 // which is why every write here reads the current array in the same transaction.
-import { db } from './db'
+import { db, getMeta, setMeta } from './db'
 import { getDeviceId, mutate, mutateMany, mutationTables, type Change } from './ops'
 import { compareByPosition, planMove, planStep, type Placement, type PositionChange } from './ordering'
 import type { Label, Task } from './types'
 import { HUES } from '../ui/tokens/palette'
 import { t } from './i18n'
 import { uuid } from './ids'
-import { ownIn, readWorkspaceState, workspaceFields } from './workspaces'
+import { ownIn, Partition, readWorkspaceState, workspaceFields, type WorkspaceState } from './workspaces'
+import { buildTree, isDescendant, type Tree } from './tree'
 
 // The canonical hexes of the design-system palette (src/ui/tokens/palette.ts). The
 // original nine keep their order so older clients and stored colours stay valid;
@@ -66,23 +67,101 @@ export async function updateLabel(id: string, patch: Partial<Pick<Label, 'name' 
   await mutate('label', id, patch)
 }
 
-async function writePositions(plan: PositionChange[] | null): Promise<void> {
-  if (!plan || plan.length === 0) return
-  await mutateMany(plan.map((c) => ({ entity: 'label' as const, entityId: c.id, patch: { position: c.position } })))
+// ---- the label tree (OpenSpec change nested-labels, design D1) ----
+
+/**
+ * The forest of live labels, siblings in sidebar order. Derived, never written: a parent
+ * that is deleted, unknown or outside `labels` makes its child a root, and a cycle from
+ * concurrent moves is broken at the label whose parent was set last (lib/tree).
+ */
+export function labelTree(labels: readonly Label[], wsOf?: WorkspaceOf): Tree<Label> {
+  const live = activeLabels([...labels])
+  if (!wsOf) return buildTree(live)
+  // A parent in another workspace is no parent: the label shows at its own workspace's top level.
+  const byId = new Map(live.map((l) => [l.id, l]))
+  return buildTree(live, { parentId: (l) => {
+    const parent = l.parent_id ? byId.get(l.parent_id) : undefined
+    return parent && wsOf(parent.workspace_id) !== wsOf(l.workspace_id) ? null : l.parent_id
+  } })
+}
+
+/** The workspace a stored workspace_id means: null, unknown and the default's own id read alike. */
+export type WorkspaceOf = (workspaceId: string | null | undefined) => string
+
+export function labelWorkspaceOf(state: WorkspaceState): WorkspaceOf {
+  const p = new Partition(state.defaultId, state.list.map((w) => w.id))
+  return (id) => p.own(id)
 }
 
 /**
- * Move a label one step up (-1) or down (+1), or to the top or bottom, on the shared
- * ordering helpers (labels-and-menus D4): an ordinary step is one op; neighbours are
- * renumbered only when their positions leave no gap.
+ * Whether `id` may go under `parentId` (null: the top level): never under itself or one of
+ * its sublabels, nor, with `wsOf`, under a label of another workspace.
  */
-export async function reorderLabel(id: string, step: -1 | 1 | 'top' | 'bottom'): Promise<void> {
-  await writePositions(planStep(activeLabels(await db.labels.toArray()), id, step))
+export function canNestLabel(id: string, parentId: string | null, labels: readonly Label[], wsOf?: WorkspaceOf): boolean {
+  if (parentId === null) return true
+  const live = labels.filter((l) => !l.deleted_at)
+  const parent = live.find((l) => l.id === parentId)
+  if (!parent) return false
+  const self = live.find((l) => l.id === id)
+  if (wsOf && self && wsOf(self.workspace_id) !== wsOf(parent.workspace_id)) return false
+  return !isDescendant(parentId, id, live)
 }
 
-/** Put a label at a placement (drag and drop: { before | after: id }), in one batch. */
-export async function moveLabelTo(id: string, placement: Placement): Promise<void> {
-  await writePositions(planMove(activeLabels(await db.labels.toArray()), id, placement))
+/** The current workspace's live labels and their tree: what the sidebar shows and a move reads. */
+async function labelContext(): Promise<{ live: Label[]; tree: Tree<Label>; wsOf: WorkspaceOf }> {
+  const state = await readWorkspaceState()
+  const live = activeLabels(ownIn(state, await db.labels.toArray()))
+  const wsOf = labelWorkspaceOf(state)
+  return { live, tree: labelTree(live, wsOf), wsOf }
+}
+
+const siblingsOf = (tree: Tree<Label>, parent: string | null): Label[] =>
+  (parent === null ? tree.roots : tree.nodes.get(parent)?.children ?? []).map((n) => n.item)
+
+async function writePositions(plan: PositionChange[] | null, extra?: { id: string; patch: Partial<Label> }): Promise<void> {
+  const changes: Change[] = (plan ?? []).map((c) => ({ entity: 'label' as const, entityId: c.id, patch: { position: c.position } }))
+  if (extra) {
+    const own = changes.find((c) => c.entityId === extra.id)
+    if (own) own.patch = { ...own.patch, ...extra.patch }
+    else changes.push({ entity: 'label', entityId: extra.id, patch: extra.patch })
+  }
+  if (changes.length === 0) return
+  await mutateMany(changes)
+}
+
+/**
+ * Move a label one step up (-1) or down (+1) among its siblings, or to the top or bottom
+ * of them, on the shared ordering helpers (labels-and-menus D4): an ordinary step is one
+ * op; neighbours are renumbered only when their positions leave no gap.
+ */
+export async function reorderLabel(id: string, step: -1 | 1 | 'top' | 'bottom'): Promise<void> {
+  const { tree } = await labelContext()
+  const node = tree.nodes.get(id)
+  if (!node) return
+  await writePositions(planStep(siblingsOf(tree, node.parent), id, step))
+}
+
+/**
+ * Put a label at a placement among the siblings of `parentId` (drag and drop: { before | after: id },
+ * 'top', 'bottom'), in one batch with its new parent when it changes. `parentId` undefined keeps
+ * the label's parent. Refused (false) for a parent that is the label itself or one of its sublabels.
+ */
+export async function moveLabelTo(id: string, placement: Placement, parentId?: string | null): Promise<boolean> {
+  const { live, tree, wsOf } = await labelContext()
+  const node = tree.nodes.get(id)
+  if (!node) return false
+  const parent = parentId === undefined ? node.parent : parentId
+  const reparent = parent !== node.parent || (parent === null && (node.item.parent_id ?? null) !== null)
+  if (reparent && !canNestLabel(id, parent, live, wsOf)) return false
+  const plan = planMove(siblingsOf(tree, parent), id, placement)
+  if (plan === null) return false
+  await writePositions(plan, reparent ? { id, patch: { parent_id: parent } } : undefined)
+  return true
+}
+
+/** Make `id` the last sublabel of `parentId`, or a top-level label (null). */
+export function nestLabel(id: string, parentId: string | null): Promise<boolean> {
+  return moveLabelTo(id, 'bottom', parentId)
 }
 
 /** Non-deleted tasks carrying the label: the same set deleteLabel and mergeLabels rewrite. */
@@ -124,7 +203,7 @@ async function tasksCarrying(labelId: string): Promise<Task[]> {
   return db.tasks.filter((task) => !task.deleted_at && task.labels.includes(labelId)).toArray()
 }
 
-/** Tombstone the label and drop its id from every non-deleted task, one op per task in one batch, so Undo takes it back as one step (undo-coverage). */
+/** Tombstone the label, drop its id from every non-deleted task (one op per task) and move its sublabels up one level, in one batch, so Undo takes it back as one step (undo-coverage, nested-labels D4). */
 export function planDeleteLabel(id: string, now = Date.now()): Promise<Change[]> {
   return relabel(id, now)
 }
@@ -132,6 +211,10 @@ export function planDeleteLabel(id: string, now = Date.now()): Promise<Change[]>
 /** Rewrite every carrier of `sourceId` to carry `targetId` (de-duplicated), then delete the source, in one batch; none when the two are one label. */
 export async function planMergeLabels(sourceId: string, targetId: string, now = Date.now()): Promise<Change[]> {
   if (sourceId === targetId) return []
+  const [source, target] = await db.labels.bulkGet([sourceId, targetId])
+  if (!source || source.deleted_at || !target || target.deleted_at) return []
+  const wsOf = labelWorkspaceOf(await readWorkspaceState())
+  if (wsOf(source.workspace_id) !== wsOf(target.workspace_id)) return []
   return relabel(sourceId, now, targetId)
 }
 
@@ -152,8 +235,52 @@ async function relabel(labelId: string, now: number, targetId?: string): Promise
       changes.push({ entity: 'measure', entityId: measure.id, patch: { labels: rewrite(measure.labels) } })
     }
   }
+  changes.push(...(await reparentChildren(labelId, targetId)))
   changes.push({ entity: 'label', entityId: labelId, patch: { deleted_at: now } })
   return changes
+}
+
+/**
+ * The sublabels of a label that goes away (nested-labels D4): deleted, each moves up one
+ * level, to the label's parent; merged, each moves under the target, or to the label's
+ * parent when its own subtree holds the target (which would make a cycle). Never deleted.
+ */
+async function reparentChildren(labelId: string, targetId?: string): Promise<Change[]> {
+  const all = await db.labels.toArray()
+  const live = all.filter((l) => !l.deleted_at)
+  const gone = all.find((l) => l.id === labelId)
+  const up = gone?.parent_id ?? null
+  const changes: Change[] = []
+  for (const child of live) {
+    if (child.parent_id !== labelId || child.id === labelId) continue
+    const to = targetId !== undefined && !isDescendant(targetId, child.id, live) ? targetId : up
+    changes.push({ entity: 'label', entityId: child.id, patch: { parent_id: to } })
+  }
+  return changes
+}
+
+/** How many sublabels deleting the label moves up one level. */
+export async function subLabelCount(id: string): Promise<number> {
+  return (await db.labels.filter((l) => !l.deleted_at && l.parent_id === id && l.id !== id).toArray()).length
+}
+
+// ---- per-device fold state of the label tree (local `meta`, never synced; nested-labels D2) ----
+
+export const COLLAPSED_LABELS_KEY = 'collapsedLabels'
+
+/** The labels folded on this device; a new device shows every label unfolded. */
+export async function readCollapsedLabels(): Promise<Set<string>> {
+  return new Set(await getMeta<string[]>(COLLAPSED_LABELS_KEY, []))
+}
+
+/** Fold or unfold one label on this device; `force` sets the state instead of toggling. */
+export async function toggleCollapsedLabel(id: string, force?: boolean): Promise<void> {
+  const set = await readCollapsedLabels()
+  const want = force ?? !set.has(id)
+  if (want === set.has(id)) return
+  if (want) set.add(id)
+  else set.delete(id)
+  await setMeta(COLLAPSED_LABELS_KEY, [...set])
 }
 
 // ---- display helpers (pure) ----

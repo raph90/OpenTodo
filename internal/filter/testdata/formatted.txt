@@ -45,6 +45,8 @@ due = today
 due <= today
 !!p1
 ##Work & !(#Home | no project)
+@@Work & !@Meetings
+@@"follow up" | p1
 search: milk
 search: "oat milk"
 search: x

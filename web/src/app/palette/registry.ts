@@ -9,7 +9,7 @@ import { openLogActivity } from '../habits/activities/logActivityStore'
 import { logicalToday } from '../../lib/dates'
 import { createLabel } from '../../lib/labels'
 import { createProject, detachOccurrence } from '../../lib/ops'
-import { reorderLabel, updateLabel } from '../../lib/labels'
+import { reorderLabel, updateLabel, type WorkspaceOf } from '../../lib/labels'
 import { renameSection, reorderSection } from '../../lib/sections'
 import { syncNow } from '../../lib/sync'
 import type { Label, Project, ProjectRole, Section, Task, User, View, Workspace } from '../../lib/types'
@@ -79,7 +79,7 @@ export interface PaletteContext {
   /** The project, saved view or label of the current route, and the selected task's section. */
   project?: { row: Project; role: ProjectRole; shared: boolean; targets: MoveTarget[]; subCount: number; shownSubs?: number; openTasks: number; pinned?: boolean; keptAway?: boolean; reviewEvery?: string }
   view?: { row: View; peers: View[]; isStart: boolean }
-  label?: { row: Label; labels: Label[]; pinned?: boolean }
+  label?: { row: Label; labels: Label[]; wsOf?: WorkspaceOf; pinned?: boolean }
   /** The standalone note open on the Notes page (notes-home D4): Pin note or Unpin note. */
   note?: { id: string; pinned: boolean }
   section?: { row: Section; first: boolean; last: boolean; layout: 'list' | 'board'; count: number }
@@ -450,6 +450,7 @@ export function commands(ctx: PaletteContext): Command[] {
   if (ctx.label) {
     const l = ctx.label
     out.push(...fromMenu(t('Label “{name}”', { name: l.row.name }), labelMenuGroups(l.row, l.labels, {
+      wsOf: l.wsOf,
       rename: () => prompt(t('Rename label'), t('Label name'), l.row.name, (n) => updateLabel(l.row.id, { name: n })),
       move: (to) => reorderLabel(l.row.id, to),
       pin: { checked: !!l.pinned, toggle: () => setFavourite('label', l.row.id, !l.pinned) },

@@ -21,7 +21,7 @@ import { datesClash, datesOf, datesText } from '../../lib/projectDates'
 import { useProjects } from '../../lib/localData'
 import { projectLine } from '../projectLine'
 import { t } from '../../lib/i18n'
-import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, subProjectLead, type ListGroup } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, EMPTY_SECTIONS, labelPageCount, hasSubLabelTasks, subLabelTrail, subProjectLead, type ListGroup } from '../../lib/listGroups'
 import type { UndoableResult } from '../../lib/undoActions'
 import type { ReorderList } from '../../lib/listReorder'
 import { has } from '../../lib/shell'
@@ -106,7 +106,8 @@ export function useListView(path: string): LiveList {
   const reorderable = useCallback((g: ListGroup): boolean => {
     if (!has('list-reorder')) return false
     if (list === 'upcoming') return !!g.daySlot
-    if (list === 'label') return true
+    // A sublabel's section keeps its order (nested-labels D3).
+    if (list === 'label') return !g.subLabel
     if (list === 'project' && !m.projectEditable) return false
     return !g.subProject && g.laterOf === undefined && g.key !== COMPLETED_SECTION && g.key !== EMPTY_SECTIONS
   }, [list, m.projectEditable])
@@ -135,18 +136,18 @@ export function useListView(path: string): LiveList {
   const view = useMemo((): ShellListView | null => {
     const title = list === 'project' ? project?.name ?? t('Project') : list === 'label' ? m.currentLabel?.name ?? t('Label') : list === 'inbox' ? t('Inbox') : t('Upcoming')
     // A board, a timeline, a gone project or label, or a route that is no list: the page shows.
-    if (!known || (list === 'project' && (!project || m.board || m.timeline)) || (list === 'label' && (!m.currentLabel || m.currentLabel.deleted_at))) return m.loaded || locked ? notNative(title) : null
+    if (!known || m.board || (list === 'project' && (!project || m.timeline)) || (list === 'label' && (!m.currentLabel || m.currentLabel.deleted_at))) return m.loaded || locked ? notNative(title) : null
     if (!m.loaded && !locked) return null
     const filtered = !!(m.duration || m.queryFilter?.query)
     // A project led by its Sub-projects group is not empty (#3180).
-    const quiet = m.ownRows.length === 0 && !upcomingCal.hasEvents && !groups.find((g) => g.key === 'all')?.folded && m.liveSections.length === 0
-      && (filtered || !subProjectLead(groups))
+    const quiet = m.ownRows.length === 0 && !hasSubLabelTasks(groups) && !upcomingCal.hasEvents && !groups.find((g) => g.key === 'all')?.folded && m.liveSections.length === 0
+      && (filtered || !(subProjectLead(groups) || subLabelTrail(groups)))
     // The note's first line with something to show, as plain text.
     const note = notesPreview(project?.description?.split('\n').find((l) => notesPreview(l)))
     const notes = list === 'project' && project ? projectNoteCards(noteRows, project, m.dt) : undefined
     return listView({
       list, route: path, title,
-      subtitle: list === 'inbox' && inboxCount > 0 ? t('{n} to sort', { n: inboxCount }) : list === 'label' ? String(m.rows.length) : projectMeta || (briefing ? briefingHead(briefing) : undefined),
+      subtitle: list === 'inbox' && inboxCount > 0 ? t('{n} to sort', { n: inboxCount }) : list === 'label' ? String(labelPageCount(m.groups, m.rows)) : projectMeta || (briefing ? briefingHead(briefing) : undefined),
       groups, today: m.today, zone: m.zone, dateTime: m.dt.resolved, projectMap: m.projectMap, labelMap: m.labelMap, progress: m.progress, hidden: m.display?.hidden, deadlineDates, fullTitles, focus: (task) => taskOn(task, 'focus') && !m.isReadOnly(task), details,
       readOnly: m.projectReadOnly,
       // Tree rows carry their fold: a project or the Inbox, and Upcoming with Nest subtasks (native-lists-polish D2).

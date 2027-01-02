@@ -6,7 +6,8 @@ import { parse, printQuery, type Node } from './parse'
 
 type LabelNode = Extract<Node, { kind: 'label' }>
 
-const isLabel = (n: Node): n is LabelNode => n.kind === 'label'
+// `@@name` (a label with its sublabels, nested-labels D5) is another term, not a checked label.
+const isLabel = (n: Node): n is LabelNode => n.kind === 'label' && !n.descendants
 /** `@a` or `@a | @b | …`: the clause the checkboxes own. */
 const labelClause = (n: Node): string[] | null =>
   isLabel(n) ? [n.name] : n.kind === 'or' && n.items.length > 0 && n.items.every(isLabel) ? n.items.map((i) => (i as LabelNode).name) : null

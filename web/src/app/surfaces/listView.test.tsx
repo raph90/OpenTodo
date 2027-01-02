@@ -5,13 +5,15 @@
 // folds it and the fold intent writes it; a board is not native.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useDatabase } from '../../lib/db'
+import { act } from 'react'
+import { db, useDatabase } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { publishEncryption } from '../../lib/e2ee'
 import { createLabel } from '../../lib/labels'
 import { setListDisplay } from '../../lib/listDisplay'
+import { subLabelFoldedKey } from '../../lib/listGroups'
 import { createProject, createTask, resetDeviceId, updateProject } from '../../lib/ops'
-import { createSection, saveViewMode, setSectionCollapsed } from '../../lib/sections'
+import { createSection, saveLabelLayout, saveViewMode, setSectionCollapsed } from '../../lib/sections'
 import { mockFetch, noPublicLinks, render, waitFor } from '../../ui/test-utils'
 import type { ShellListView } from '../../generated/bridge'
 import { resetPanel } from '../panel'
@@ -217,6 +219,20 @@ describe('the list view', () => {
     }
   })
 
+  it("a label page's count keeps a folded sublabel section's tasks (nested-labels D3)", async () => {
+    const work = await createLabel({ name: 'Work' }); step()
+    const meet = await createLabel({ name: 'Meetings' }); step()
+    await db.labels.update(meet, { parent_id: work })
+    await createTask({ title: 'Plan', labels: [work] }); step()
+    await createTask({ title: 'Agenda', labels: [meet] }); step()
+    await createTask({ title: 'Room', labels: [meet] }); step()
+    const view = await same({ view: 'label', id: work }, 'Agenda')
+    expect(view.subtitle).toBe('3')
+    await act(async () => { toggleCollapsed(subLabelFoldedKey(meet)) })
+    await waitFor(() => !titlesSent(live!.view!).includes('Agenda'), 'the section folded')
+    expect(live!.view!.subtitle).toBe('3')
+  })
+
   it('gives a project its colour and sections, and folds a section where the list does', async () => {
     const { work } = await seed()
     const view = await same({ view: 'project', id: work }, 'Write report')
@@ -272,6 +288,16 @@ describe('the list view', () => {
     // Nor a label's own name, or the project (3.2).
     const facts = view.sections.flatMap((s) => s.rows).flatMap((r) => r.facts)
     expect(facts.some((f) => f.kind === 'labels' || f.kind === 'project')).toBe(false)
+  })
+
+  it('leaves a label board to the web surface', async () => {
+    const parent = await createLabel({ name: 'Work' })
+    const child = await createLabel({ name: 'Meetings' })
+    await db.labels.update(child, { parent_id: parent })
+    await saveLabelLayout(parent, 'board')
+    await render(<Probe path={`/label/${parent}`} />).then((r) => mounted.push(r))
+    await waitFor(() => live?.view?.native === false, 'the label board')
+    expect(live!.view!.sections).toEqual([])
   })
 
   it('says a board is not native', async () => {

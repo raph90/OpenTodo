@@ -4,13 +4,14 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { addLabel, createLabel } from '../lib/labels'
+import { addLabel, createLabel, labelTree, nestLabel, toggleCollapsedLabel } from '../lib/labels'
 import { createTask, resetDeviceId } from '../lib/ops'
 import type { Label } from '../lib/types'
 import { click, flush, key, render, type, spokenText, visibleText, waitFor } from '../ui/test-utils'
-import { duplicatePair, labelDropAt, labelMenuGroups } from './LabelsView'
+import { duplicatePair, labelDropAt, labelDropEntry, labelMenuGroups, moveTargets } from './LabelsView'
 import { LabelsView } from './LabelsPage'
 import { ActionMenu, loadCatalogue } from '../ui'
+import { hasSubLabels } from './filter/ConditionEditor'
 
 beforeEach(async () => { await db.delete(); await db.open(); resetDeviceId() })
 
@@ -160,6 +161,79 @@ describe('labels page (5.1, 5.3)', () => {
   })
 })
 
+describe('sublabels on the labels page (nested-labels 4)', () => {
+  const rows = () => [...document.querySelectorAll('[data-label-row]')].map((e) => [e.getAttribute('data-label-row'), e.getAttribute('data-label-depth') ?? '0'])
+
+  it('indents sublabels under their parent and folds them with the arrow and the Left key', async () => {
+    const [work, home] = await seed(['Work', 'Home'])
+    const meet = await createLabel({ name: 'Meetings' })
+    await nestLabel(meet, work)
+    const r = await renderPage(() => rows().length === 3 && rows()[1]?.[0] === meet)
+    expect(rows()).toEqual([[work, '0'], [meet, '1'], [home, '0']])
+    // The focusable name says whether the sublabels show; a label without any says nothing.
+    const expanded = (id: string) => document.querySelector(`[data-label-row="${id}"] [data-label-open]`)!.getAttribute('aria-expanded')
+    expect([expanded(work), expanded(meet)]).toEqual(['true', null])
+    await click(document.querySelector(`[data-label-fold="${work}"]`)!)
+    await waitFor(() => rows().length === 2, 'Meetings folded away')
+    expect(expanded(work)).toBe('false')
+    expect(rows()).toEqual([[work, '0'], [home, '0']])
+    const open = document.querySelector(`[data-label-row="${work}"] [data-label-open]`) as HTMLElement
+    open.focus()
+    await key(open, 'ArrowRight')
+    await waitFor(() => rows().length === 3, 'Meetings shown again')
+    await key(document.querySelector(`[data-label-row="${work}"] [data-label-open]`) as HTMLElement, 'ArrowLeft')
+    await waitFor(() => rows().length === 2, 'folded by the Left key')
+    await toggleCollapsedLabel(work, false)
+    await r.unmount()
+  })
+
+  it('Move to nests a label under another in one write, and Top level takes it out', async () => {
+    const [work, meet] = await seed(['Work', 'Meetings'])
+    const r = await renderPage(shows(meet))
+    const groups = labelMenuGroups((await db.labels.get(meet))!, (await db.labels.toArray()), { rename: () => {}, move: () => {} })
+    const moveTo = groups.flatMap((g) => g.items).find((i) => i.id === 'move-to')
+    expect(moveTo?.kind).toBe('picker')
+    if (moveTo?.kind !== 'picker') throw new Error('no picker')
+    const targets = moveTo.picker.source as { id: string; name: string }[]
+    // Never itself; Top level first.
+    expect(targets.map((x) => x.name)).toEqual(['Top level', 'Work'])
+    await act(async () => { moveTo.picker.onPick(targets[1] as never) })
+    await waitFor(async () => (await db.labels.get(meet))?.parent_id === work, 'nested under Work')
+    // One write on that label alone: its parent and its place among the new siblings.
+    expect((await labelOps()).map((o) => [o.entityId, o.field]).sort()).toEqual([[meet, 'parent_id'], [meet, 'position']])
+    await waitFor(() => rows().some(([id, d]) => id === meet && d === '1'), 'drawn indented')
+    // Work can't go under its own sublabel.
+    const workTargets = labelMenuGroups((await db.labels.get(work))!, await db.labels.toArray(), { rename: () => {}, move: () => {} })
+      .flatMap((g) => g.items).find((i) => i.id === 'move-to')
+    if (workTargets?.kind === 'picker') expect((workTargets.picker.source as { name: string }[]).map((x) => x.name)).toEqual(['Top level'])
+    await act(async () => { moveTo.picker.onPick(targets[0] as never) })
+    await waitFor(async () => (await db.labels.get(meet))?.parent_id === null, 'back at the top level')
+    await r.unmount()
+  })
+})
+
+describe('dragging a label with two lists on screen (nested-labels D2)', () => {
+  it("nests under the row under the pointer, not the same label's row in the other list", async () => {
+    const [work, home] = await seed(['Work', 'Home'])
+    const r = await render(<><LabelsView route={route} /><LabelsView route={route} /></>)
+    await waitFor(() => document.querySelectorAll(`[data-label-row="${work}"]`).length === 2, 'both lists')
+    const second = (id: string) => document.querySelectorAll<HTMLElement>(`[data-label-row="${id}"]`)[1]
+    const over = second(work)
+    over.getBoundingClientRect = () => ({ top: 100, height: 40, bottom: 140, left: 0, right: 200, width: 200, x: 0, y: 100, toJSON: () => ({}) }) as DOMRect
+    const real = document.elementFromPoint.bind(document)
+    document.elementFromPoint = () => over
+    try {
+      await act(async () => { second(home).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: 10, clientY: 10 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 120 })) })
+      await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', clientX: 20, clientY: 120 })) })
+    } finally {
+      document.elementFromPoint = real
+    }
+    await waitFor(async () => (await db.labels.get(home))?.parent_id === work, 'Home under Work')
+    await r.unmount()
+  })
+})
+
 describe('label appearance (menus-one-order)', () => {
   async function openAppearance(labelId: string) {
     const labels = (await db.labels.toArray()).filter((l) => !l.deleted_at)
@@ -209,15 +283,44 @@ describe('label appearance (menus-one-order)', () => {
   })
 })
 
+describe('sublabel helpers (nested-labels 4)', () => {
+  const l = (id: string, parent: string | null, position: number): Label => ({ id, name: id, color: '#ef4444', position, parent_id: parent, created_at: 0, deleted_at: null, _clock: {} } as unknown as Label)
+  const ls = [l('Work', null, 1), l('Meetings', 'Work', 1), l('1:1s', 'Meetings', 1), l('Home', null, 2)]
+
+  it('Move to lists every label outside its own subtree, with its path', () => {
+    expect(moveTargets(ls[0], ls).map((x) => x.id)).toEqual(['Home'])
+    expect(moveTargets(ls[3], ls).map((x) => [x.id, x.path.join('/')])).toEqual([['Work', ''], ['Meetings', 'Work'], ['1:1s', 'Work/Meetings']])
+  })
+
+  it("a drop below an open parent stays at the parent's level; only the middle nests", () => {
+    const tree = labelTree(ls)
+    expect(labelDropEntry(tree, { id: 'Work', zone: 'after' })).toMatchObject({ parent_id: null, at: { after: 'Work' } })
+    expect(labelDropEntry(tree, { id: 'Work', zone: 'inside' })?.parent_id).toBe('Work')
+    expect(labelDropEntry(tree, { id: 'Meetings', zone: 'before' })).toMatchObject({ parent_id: 'Work', at: { before: 'Meetings' } })
+  })
+})
+
 describe('helpers (5.3, 5.4)', () => {
-  it('drop placement: the upper half places before, the lower half after', () => {
-    expect(labelDropAt('b', 101, 100, 30)).toEqual({ id: 'b', zone: 'before' })
-    expect(labelDropAt('b', 125, 100, 30)).toEqual({ id: 'b', zone: 'after' })
+  it('drop placement: the top quarter places before, the middle nests, the bottom quarter after (nested-labels D2)', () => {
+    expect(labelDropAt('b', 101, 100, 40)).toEqual({ id: 'b', zone: 'before' })
+    expect(labelDropAt('b', 120, 100, 40)).toEqual({ id: 'b', zone: 'inside' })
+    expect(labelDropAt('b', 138, 100, 40)).toEqual({ id: 'b', zone: 'after' })
   })
 
   it('finds the first pair of labels sharing a name ignoring case', () => {
     const l = (id: string, name: string) => ({ id, name } as Label)
     expect(duplicatePair([l('1', 'a'), l('2', 'Errand'), l('3', 'errand ')])?.map((x) => x.id)).toEqual(['2', '3'])
     expect(duplicatePair([l('1', 'a'), l('2', 'b')])).toBeNull()
+  })
+})
+
+describe('Include sublabels in the filter builder (nested-labels 2.1)', () => {
+  const l = (id: string, name: string, parent: string | null = null) => ({ id, name, parent_id: parent, deleted_at: null } as unknown as Label)
+  it('finds the label as evaluation does, ignoring case', () => {
+    const ls = [l('w', 'Work'), l('m', 'Meetings', 'w'), l('h', 'Home')]
+    expect(hasSubLabels(ls, 'work')).toBe(true)
+    expect(hasSubLabels(ls, 'WORK')).toBe(true)
+    expect(hasSubLabels(ls, 'home')).toBe(false)
+    expect(hasSubLabels(ls, 'nowhere')).toBe(false)
   })
 })

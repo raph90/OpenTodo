@@ -7,7 +7,8 @@ import { formatDate, formatMinutes, type Leaf } from '../../lib/filter/builder'
 import { type Cmp, type DateField, type Keyword, type Priority } from '../../lib/filter/parse'
 import { durationMinutes } from '../../lib/time'
 import { nameKey } from '../../lib/fieldNames'
-import { literalName } from '../../lib/filter/names'
+import { idsNamed, literalName } from '../../lib/filter/names'
+import { appendTo } from '../../lib/collections'
 import { ancestors } from '../../lib/tree'
 import type { FieldDef, Label, Project, Section } from '../../lib/types'
 import { msg, t, translatedMap } from '../../lib/i18n'
@@ -47,6 +48,8 @@ export interface Draft {
   kind: ConditionKind
   name: string
   descendants: boolean
+  /** A label condition's `@@`: the label and its sublabels (nested-labels D5). */
+  sublabels: boolean
   priority: Priority
   op: Cmp
   when: When
@@ -127,12 +130,12 @@ export function draftOf(leaf: Leaf | null): Draft {
   // A new project condition includes sub-projects (##), which filtering a list by a project
   // usually means; the switch turns it off (fork: project-filter-subprojects).
   const d: Draft = {
-    kind: 'label', name: '', descendants: true, priority: 1, op: '<=', when: 'today', n: '3', weekday: 1, iso: '',
+    kind: 'label', name: '', descendants: true, sublabels: false, priority: 1, op: '<=', when: 'today', n: '3', weekday: 1, iso: '',
     keyword: 'overdue', text: '', duration: '', value: '', energy: 'deep', request: 'new', assignee: 'me', occurrence: false, none: false,
   }
   if (!leaf) return d
   switch (leaf.kind) {
-    case 'label': return { ...d, kind: 'label', name: leaf.name }
+    case 'label': return { ...d, kind: 'label', name: leaf.name, sublabels: !!leaf.descendants }
     case 'project': return { ...d, kind: 'project', name: leaf.name, descendants: leaf.descendants }
     case 'priority': return { ...d, kind: 'priority', priority: leaf.value }
     case 'date': return { ...d, kind: leaf.field, op: leaf.op, ...whenOf(leaf.date) }
@@ -161,6 +164,15 @@ export function draftOf(leaf: Leaf | null): Draft {
   }
 }
 
+/** Whether a live label of that name has a live sublabel: the editor then offers Include sublabels. */
+/** Whether the labels a name matches have sublabels, the name read as evaluation reads it (case and wildcards). */
+export function hasSubLabels(labels: readonly Label[], name: string): boolean {
+  const byName = new Map<string, string[]>()
+  for (const l of labels) if (!l.deleted_at) appendTo(byName, nameKey(l.name), l.id)
+  const ids = new Set(idsNamed(byName, name) ?? [])
+  return ids.size > 0 && labels.some((l) => !l.deleted_at && !!l.parent_id && ids.has(l.parent_id))
+}
+
 function quoted(s: string): string {
   return `"${s.replace(/["\\]/g, (c) => '\\' + c)}"`
 }
@@ -171,7 +183,7 @@ export function leafOf(d: Draft): Leaf | null {
   const none = NONE_OF[d.kind]
   if (none && (DATE_KINDS.includes(d.kind) ? d.when === 'none' : d.none)) return { kind: 'keyword', keyword: none }
   switch (d.kind) {
-    case 'label': return name ? { kind: 'label', name, pos: 0 } : null
+    case 'label': return name ? { kind: 'label', name, ...(d.sublabels ? { descendants: true as const } : {}), pos: 0 } : null
     case 'project': return name ? { kind: 'project', name, descendants: d.descendants, pos: 0 } : null
     case 'priority': return { kind: 'priority', value: d.priority }
     case 'state': return { kind: 'keyword', keyword: d.keyword }
@@ -282,6 +294,9 @@ export function ConditionEditor({ leaf, not: initialNot, labels, projects, secti
             )}
             {draft.kind === 'project' && !draft.none && (
               <Switch checked={draft.descendants} onChange={(v) => set({ descendants: v })} label={t('Include sub-projects')} />
+            )}
+            {draft.kind === 'label' && !draft.none && (draft.sublabels || hasSubLabels(labels, draft.name)) && (
+              <Switch checked={draft.sublabels} onChange={(v) => set({ sublabels: v })} label={t('Include sublabels')} />
             )}
           </div>
         )}

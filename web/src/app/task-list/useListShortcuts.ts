@@ -311,7 +311,7 @@ function focusedColumn(columns: ListColumn[]): ListColumn | undefined {
 }
 
 /** A column's name as the board shows it. */
-const columnName = (col: ListColumn) => (col.completed ? t('Completed') : col.section ? col.section.name || t('Untitled section') : t('No section'))
+const columnName = (col: ListColumn) => (col.sublabel !== undefined ? col.sublabel?.name ?? t('No sublabel') : col.completed ? t('Completed') : col.section ? col.section.name || t('Untitled section') : t('No section'))
 
 /** The `board` scope: columns and cards; cards are not nested. A folded column shows no cards (board-polish). */
 function useBoardShortcuts(c: ShortcutContext, row: ListRow | undefined) {
@@ -335,7 +335,8 @@ function useBoardShortcuts(c: ShortcutContext, row: ListRow | undefined) {
     // Shift+←/→ moves the selected card to the adjacent column; it stays selected,
     // unless that column is folded: then a neighbour in the origin column is (D3).
     const target = columns[col + dir]
-    if (!row || col < 0 || !target || !c.projectEditable) return
+    // A label board's columns take any card the person may label (nested-labels D7).
+    if (!row || col < 0 || !target || (target.sublabel !== undefined ? c.isReadOnly(row.task) : !c.projectEditable)) return
     c.moveToSection(row.task, target.key)
     if (!target.folded) return
     const cards = columns[col].cards

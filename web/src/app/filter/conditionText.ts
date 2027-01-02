@@ -116,7 +116,7 @@ function compareText(name: string, op: Cmp, value: string): string {
 /** One condition in words, without its Not. */
 export function conditionText(leaf: Leaf): string {
   switch (leaf.kind) {
-    case 'label': return t('Label is {name}', { name: leaf.name })
+    case 'label': return leaf.descendants ? t('Label is {name} or a sublabel', { name: leaf.name }) : t('Label is {name}', { name: leaf.name })
     case 'project': return leaf.descendants ? t('Project is {name} or a sub-project', { name: leaf.name }) : t('Project is {name}', { name: leaf.name })
     case 'priority': return isNoPriority(leaf.value) ? t('No priority') : t('Priority is {name}', { name: priorityShort(leaf.value) })
     case 'date': return dateText(DATE_FIELD_NAME[leaf.field], leaf.op, leaf.date)

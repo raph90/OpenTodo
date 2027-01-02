@@ -80,7 +80,7 @@ export function factsOf(task: Task, implied: ListRow['implied'], of: FactsOf): P
   if (task.recurrence) facts.push({ id: 'repeat', text: ruleWords(task.recurrence, true), icon: 'repeat' })
   if (of.project && !implied?.project && !hides('project')) facts.push({ id: 'project', text: of.project.name, mark: <ProjectMark project={of.project} /> })
   if (of.workspace) facts.push({ id: 'workspace', text: workspaceLabel(of.workspace.name, of.workspace.default), mark: <WorkspaceMark workspace={of.workspace} size={16} /> })
-  const names = hides('labels') ? [] : (of.labels ?? []).filter((l) => l.id !== of.omitLabel && !l.deleted_at).map((l) => l.name)
+  const names = hides('labels') ? [] : (of.labels ?? []).filter((l) => l.id !== of.omitLabel && l.id !== implied?.label && !l.deleted_at).map((l) => l.name)
   if (names.length) facts.push({ id: 'labels', text: names.join(', '), icon: 'tag' })
   if (of.planGoals?.length) { const text = of.planGoals.join(', '); facts.push({ id: 'goals', text, icon: 'flag', label: t('For {goals}', { goals: text }) }) }
   return of.all ? facts : facts.slice(0, MAX_ROW_FACTS)

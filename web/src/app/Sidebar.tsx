@@ -15,7 +15,7 @@ import { useCurrentWorkspace, WorkspaceControl, WorkspaceMark } from './Workspac
 import { buildProjectTree, useCollapsedProjects, visibleProjects } from '../lib/projects'
 import type { User } from '../lib/types'
 import { isDashboard } from '../lib/views'
-import { LabelRow, NewLabelForm, useLabelData, useLabelDrag } from './LabelsView'
+import { LabelRow, NewLabelForm, useLabelData, useLabelDrag, useLabelTree } from './LabelsView'
 import { ViewMark, ViewMenu } from './ViewsView'
 import { FavouritesGroup } from './FavouritesGroup'
 import { useFavourites } from './useFavourites'
@@ -106,10 +106,12 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   // activity log and the synced seen markers, so it moves with every sync.
   const unread = useUnreadCounts()
   const { labels, counts: labelCounts, duplicates } = useLabelData()
-  const labelDrag = useLabelDrag()
   const views = useViews()
   const find = useSidebarFind({ tree, collapsed: collapsed_, labels, views, rail: collapsed })
   const { finding, query, setQuery, found, shownRows, shownLabels, shownViews, isActiveMatch, onFindKey, findInput } = find
+  // The label tree (nested-labels D2); while finding, the matches are listed flat.
+  const labelTree = useLabelTree(labels, found ? shownLabels : undefined)
+  const labelDrag = useLabelDrag(labelTree.tree)
   const { own, counts, viewCounts, today } = useSidebarCounts({ userId: user.id, tree, collapsed: collapsed_, views, labels, allProjects })
   const projectEdits = useProjectEdits()
   // One sidebar on every screen (steady-sidebar): pinned notes sit in Favourites with the rest.
@@ -196,7 +198,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
           <SidebarGroupAction active={route.view === 'labels'} onClick={() => navigateFromSidebar({ view: 'labels' })} aria-label={t('All labels')}>{t('All')}</SidebarGroupAction>
           <SidebarGroupAction onClick={() => { setGroupOpen('labels', true); setAddingLabel(true) }} aria-label={t('New label')}><Icon name="plus" size="xs" /></SidebarGroupAction>
         </>}>
-        {!collapsed && shownLabels.map((l) => <LabelRow key={l.id} quiet={!countsAll} swap={countsAll} label={l} labels={labels} count={labelCounts.get(l.id)} duplicate={duplicates.has(l.id)} route={route} drop={labelDrag.drop} onDragStart={labelDrag.start} findActive={isActiveMatch('label', l.id)} onOpen={() => navigateFromSidebar({ view: 'label', id: l.id })} />)}
+        {!collapsed && labelTree.rows.map((r) => <LabelRow key={r.label.id} quiet={!countsAll} swap={countsAll} label={r.label} labels={labels} tree={{ ...r, nested: labelTree.nested }} count={labelCounts.get(r.label.id)} duplicate={duplicates.has(r.label.id)} route={route} drop={labelDrag.drop} onDragStart={labelDrag.start} findActive={isActiveMatch('label', r.label.id)} onOpen={() => navigateFromSidebar({ view: 'label', id: r.label.id })} />)}
         {addingLabel && !collapsed && <NewLabelForm onDone={() => setAddingLabel(false)} appearance className="px-1 pt-1" />}
       </SidebarGroup>
     ),

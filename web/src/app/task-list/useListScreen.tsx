@@ -14,14 +14,15 @@ import { setCollapsed } from './collapsedRows'
 import { useMembershipMap } from '../../lib/localData'
 import { preferredPlacement, USER_PREFS_ID } from '../../lib/userPrefs'
 import { useMarkProjectSeen } from '../../lib/feed'
-import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, labelPageCount, subLabelTrail, sectionOfRows, type ListColumn, type ListGroup, type ListRow } from '../../lib/listGroups'
+import { isLabelColumn } from '../../lib/labelBoard'
 import { useDayOrderDrop } from './useDayOrderDrop'
 import { withSlotDrops } from './slotDrop'
 import type { TodayListDrop } from './useListDrag'
 import { taskStepEdges, type Step } from '../../lib/move'
 import type { ViewPlacement } from '../../lib/viewOrder'
 import type { OrderHost } from '../../lib/viewOrderMove'
-import { dropInView, reorderInView, stepInView } from '../viewOrderActions'
+import { dropInLabelBoard, dropInView, reorderInView, stepInView } from '../viewOrderActions'
 import type * as TodayDrop from './todayGroupDrop'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { isNarrowed } from '../../lib/completedDisplay'
@@ -29,7 +30,7 @@ import { createTaskThenSuggest } from '../../lib/assistantSuggest'
 import { getPlace, locationFromPlace } from '../../lib/locations'
 import { TrackedLink } from './TrackedLink'
 import { setListDisplay } from '../../lib/listDisplay'
-import { nextViewMode, saveListColumns, saveViewMode, type ProjectViewMode } from '../../lib/sections'
+import { nextViewMode, saveLabelLayout, saveListColumns, saveViewMode, type ProjectViewMode } from '../../lib/sections'
 import { parentReadyToComplete } from '../../lib/subtasks'
 import type { AccountRole, Task } from '../../lib/types'
 import type { Tree } from '../../lib/tree'
@@ -53,7 +54,7 @@ import { type QuickAddInput } from '../QuickAdd'
 import { useSelection } from '../selection'
 import { completeWithUndo, stepRowWithUndo } from '../undoable'
 import { useBoardMoves } from './useBoardMoves'
-import { LayoutTrigger, ProjectDisplayLead, usePhoneListActions } from './ListChrome'
+import { LabelDisplayLead, LayoutTrigger, ProjectDisplayLead, usePhoneListActions } from './ListChrome'
 import { useCalmUpcoming, useListMotion } from './ListGroups'
 import { useListSplit } from './useInboxSplit'
 import { afterListAdd, afterListAddMany, followAnchor } from './afterListAdd'
@@ -144,7 +145,7 @@ function useDayOrderPage(route: ListRoute, groupBy: string | undefined, parts: b
 }
 
 /** The personal order for a label page, Today grouped by Project (`today`), or the day order of Today and Upcoming (`day`). */
-function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], board: boolean, today: boolean, nest: boolean, taskMap: Map<string, Task>, day: DayOrderPage | null) {
+function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], board: boolean, today: boolean, nest: boolean, taskMap: Map<string, Task>, day: DayOrderPage | null, columns?: readonly ListColumn[]) {
   // State, not a ref: the chunk can land after a row menu opened, and the menu then renders
   // again with the contextual moves.
   const [todayModule, setTodayModule] = useState<typeof TodayDrop>()
@@ -170,7 +171,8 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
   const siblingsOf = useCallback((id: string) => {
     if (page) return dayOrderSiblings(latest.current.groups, id)
     const group = latest.current.groups.find((g) => g.rows.some((r) => r.task.id === id))
-    if (!group || (today && (!isTodayProjectGroup(group) || !canEditTasks(roleOf(group.project, memberships))))) return []
+    // A sublabel section's rows keep their own order: no keyboard or menu move (nested-labels D3).
+    if (!group || group.subLabel || (today && (!isTodayProjectGroup(group) || !canEditTasks(roleOf(group.project, memberships))))) return []
     return group.rows.filter((r) => !today || (r.depth === 0 && !r.task.completed_at)).map((r) => r.task)
   }, [today, page, memberships])
   const step = useCallback((id: string, how: Step) => {
@@ -178,6 +180,8 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
     return stepInView(host, latest.current.rows.map((r) => r.task), siblingsOf(id), id, how)
   }, [host, siblingsOf])
   const edges = useCallback<ListReorder['edges']>(async (id) => {
+    // A sublabel section's row has no move at all (nested-labels D3): the menu leaves the items out.
+    if (latest.current.groups.some((g) => g.subLabel && g.rows.some((r) => r.task.id === id))) return null
     if (!today && !page) return { first: false, last: false }
     const siblings = siblingsOf(id)
     const i = siblings.findIndex((task) => task.id === id)
@@ -185,7 +189,22 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
   }, [today, page, siblingsOf])
   // Grouped by Project in the List layout (view-project-drops D1): a drop in another project's group moves the task there.
   const byProject = !board && groups.some((g) => g.project)
+  // A label's board (nested-labels D7): a drop beside a card of another column moves the card there and places it.
+  const labelColumns = useRef(columns)
+  labelColumns.current = columns
+  const labelBoard = board && host?.entity === 'label'
   const across = useMemo(() => {
+    if (host && labelBoard) {
+      const projectOf = (key: string) => {
+        const col = labelColumns.current?.find((c) => c.key === key)
+        return col && col.sublabel !== undefined ? { id: key, name: col.sublabel?.name ?? t('No sublabel') } : null
+      }
+      return {
+        projectOf,
+        canEdit: () => true,
+        move: (taskId: string, at: ViewPlacement, key: string) => act(dropInLabelBoard(host.id, latest.current.rows.map((r) => r.task), taskId, key, at)),
+      }
+    }
     if (!host || today || !byProject) return undefined
     const projectOf = (key: string) => {
       const g = latest.current.groups.find((x) => x.key === key)
@@ -201,7 +220,7 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
         if (into) act(dropInView(host, latest.current.rows.map((r) => r.task), taskId, { projectId: into.id, projectName: into.name, at }))
       },
     }
-  }, [host, today, byProject, memberships])
+  }, [host, today, byProject, memberships, labelBoard])
   const projectDrop = useMemo(() => {
     if (!host || !today) return undefined
     const move = async (id: string, drop: import('../../lib/viewOrderMove').GroupDrop) =>
@@ -339,17 +358,31 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   /** Vim `o` (vim-keybindings): the task the next quick-add entry is placed after, if any. */
   const insertAfter = useRef<string | null>(null)
 
-  const toggleViewMode = useCallback(() => { if (projectId) void saveViewMode(projectId, nextViewMode(viewMode)) }, [projectId, viewMode])
+  // A label with sublabels switches between List and Board (nested-labels D7).
+  const labelId = route.view === 'label' && m.hasSublabels ? route.id : null
+  const labelLayout = m.labelLayout
+  const toggleViewMode = useCallback(() => {
+    if (projectId) void saveViewMode(projectId, nextViewMode(viewMode))
+    else if (labelId) void saveLabelLayout(labelId, labelLayout === 'board' ? 'list' : 'board')
+  }, [projectId, viewMode, labelId, labelLayout])
   // Saved even when it is the layout shown: until the stored layout has loaded the switch shows
   // List, and a click on List then must not be lost when the stored Board or Timeline arrives (issue 941).
   const chooseViewMode = useCallback((mode: ProjectViewMode) => {
     if (projectId) void saveViewMode(projectId, mode)
-  }, [projectId])
+    else if (labelId && (mode === 'list' || mode === 'board')) void saveLabelLayout(labelId, mode)
+  }, [projectId, labelId])
   // The checkbox's completion path, defined below; the board's Completed column completes through it.
   const toggleCompleteRef = useRef<(id: string, completed: boolean) => Promise<void>>(async () => {})
-  const { toggleSection, moveToSection } = useBoardMoves(m.sectionHome, collapsedSections, sectionMap, toggleCompleteRef)
+  const { toggleSection, moveToSection: moveInProject } = useBoardMoves(m.sectionHome, collapsedSections, sectionMap, toggleCompleteRef)
+  // A label board's column takes the card by swapping its sublabel (nested-labels D7); a project's moves it to a section.
+  const boardCards = useRef(dataColumns)
+  boardCards.current = dataColumns
+  const moveToSection = useCallback((task: Task, key: string) => {
+    if (!isLabelColumn(key) || route.view !== 'label') return moveInProject(task, key)
+    act(dropInLabelBoard(route.id, boardCards.current.flatMap((c) => c.cards), task.id, key))
+  }, [moveInProject, route])
   // Manual ordering (manual-ordering): projects (editors and above) and the Inbox by positions; a label page by its own order (view-manual-order); Today and Upcoming by the day order (day-manual-order).
-  const { dayOrder, dayOrderIds } = useDayOrderPage(route, m.display?.groupBy, m.dayParts, selection.ticked, upcomingCal.groups), projectManual = (route.view === 'project' && m.projectEditable) || route.view === 'inbox', ownOrder = useOwnOrder(route, rows, upcomingCal.groups, board, route.view === 'today' && m.display?.groupBy === 'project', m.nested, taskMap, dayOrder), manual = projectManual || !!ownOrder, listReorder = useListReorder(manual, ownOrder, m.listDisplay.onReorder, useListAdd(projectManual && m.treeView && !board, ui, m.toggleCollapsed), useListNest(projectManual && m.treeView && !board, rows, m.tree, m.toggleCollapsed))
+  const { dayOrder, dayOrderIds } = useDayOrderPage(route, m.display?.groupBy, m.dayParts, selection.ticked, upcomingCal.groups), projectManual = (route.view === 'project' && m.projectEditable) || route.view === 'inbox', ownOrder = useOwnOrder(route, rows, upcomingCal.groups, board, route.view === 'today' && m.display?.groupBy === 'project', m.nested, taskMap, dayOrder, dataColumns), manual = projectManual || !!ownOrder, listReorder = useListReorder(manual, ownOrder, m.listDisplay.onReorder, useListAdd(projectManual && m.treeView && !board, ui, m.toggleCollapsed), useListNest(projectManual && m.treeView && !board, rows, m.tree, m.toggleCollapsed))
   const sectionOfRow = useMemo(() => sectionOfRows(board, dataColumns, upcomingCal.groups), [board, dataColumns, upcomingCal.groups])
   const [selectDropped, wasDropped] = useDropSelect(selectedId, setSelectedId)
   const drag = useListDrag({ manual, onReorder: ownOrder ? undefined : m.listDisplay.onReorder, source: { rows, groups: upcomingCal.groups, sectionOfRow, tree: m.tree, board, sectionMap, ticked: selection.ticked, onHold: (task) => { if (!contextIds.has(task.id)) holdSelect(task.id, selection, setSelectMode) }, openRowMenu: rowMenu.open, reorder: ownOrder?.reorder, groupOf: ownOrder?.groupOf, across: ownOrder?.across, readOnly: isReadOnly, today: ownOrder?.todayDrop, project: projectId }, moveToSection, onDropped: selectDropped, onDragStart: rowMenu.dismiss })
@@ -442,20 +475,24 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
 
   // The list's own rows: Today's Done today group is not part of them (today-closed-list D6).
   const own = m.ownRows
+  // What Select and Select tasks act on: the own rows and a label page's sublabel sections (nested-labels D3).
+  const selectable = own.length + (subLabelTrail(m.groups)?.reduce((n, g) => n + g.rows.length, 0) ?? 0)
   // A project list whose completed tasks are hidden ends with how many (precision-rows D6).
   const hiddenDone = !m.showCompleted && projectId && viewMode === 'list' ? [...m.doneBySection.values()].reduce((n, tasks) => n + tasks.length, 0) : 0
   const showCompleted = projectId ? () => act(setListDisplay({ kind: 'project', id: projectId }, { showCompleted: true })) : undefined
   // Completed has its own display options (completed-view-review D1).
   // A project's layout, the timeline's scale and the columns open its display options, in every layout (header-diet).
   const projectLead = projectId ? <ProjectDisplayLead mode={viewMode} onChoose={chooseViewMode}
-    columns={m.offerColumns ? { on: !!m.columnsPref, onToggle: () => act(saveListColumns(projectId, !m.columnsPref)) } : undefined} /> : null
+    columns={m.offerColumns ? { on: !!m.columnsPref, onToggle: () => act(saveListColumns(projectId, !m.columnsPref)) } : undefined} />
+    : labelId ? <LabelDisplayLead mode={labelLayout} onChoose={chooseViewMode} /> : null
+  const leadMode = projectId ? viewMode : labelLayout
   // Completed: its search beside its display options (rows-one-system).
-  const displayControl = route.view === 'completed' ? <Suspense fallback={null}><CompletedSearch value={m.completedQuery} onChange={m.setCompletedQuery} /><CompletedOptions value={m.completedDisplay} /></Suspense> : projectLead ? m.listDisplay.panel(projectLead, <LayoutTrigger mode={viewMode} />) : m.listDisplay.control
+  const displayControl = route.view === 'completed' ? <Suspense fallback={null}><CompletedSearch value={m.completedQuery} onChange={m.setCompletedQuery} /><CompletedOptions value={m.completedDisplay} /></Suspense> : projectLead ? m.listDisplay.panel(projectLead, <LayoutTrigger mode={leadMode} />) : m.listDisplay.control
   const completedNarrowed = route.view === 'completed' && isNarrowed(m.completedDisplay, m.completedQuery)
   const { currentProject, currentLabel, currentPlace } = m
   // Below 768 px the list's actions sit in the shell's bar and its overflow (phone-v2 D1); in a narrow column the header's row takes the same (tablet-header-room).
-  const { phone, room, ...phoneActions } = usePhoneListActions({ route, root: listRoot, userRole, rowCount: own.length,
-    onSelectMode: () => setSelectMode(true), extraSlot: displayControl, displayInMenu: route.view !== 'completed' && !!m.listDisplay.control, filterKey: m.filterKey, duration: m.duration, onDuration: m.chooseDuration, queryFilter,
+  const { phone, room, ...phoneActions } = usePhoneListActions({ route, root: listRoot, userRole, rowCount: selectable,
+    onSelectMode: () => setSelectMode(true), extraSlot: displayControl, displayInMenu: route.view !== 'completed' && (!!m.listDisplay.control || !!labelId), filterKey: m.filterKey, duration: m.duration, onDuration: m.chooseDuration, queryFilter,
     project: currentProject && { row: currentProject, editable: m.projectEditable, viewMode, onViewMode: chooseViewMode } })
   // The Open Loops move this screen serves (open-loops "References to the method").
   const methodMove = route.view === 'inbox' ? 'catch' as const : route.view === 'someday' ? 'place' as const : undefined
@@ -464,7 +501,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const lead = useTodayLead(route.view === 'today', today, m.dt.formatDate(today, 'heading'), listedTasks, m.closed)
   // The tracked total opens Statistics on Today, where the day's entries are listed (statistics-time-entries D7).
   const todayMeta = lead.tracked ? <>{lead.text} · <TrackedLink text={lead.tracked} /></> : lead.text
-  const meta = useWithMethod(methodMove, route.view === 'today' ? todayMeta : route.view === 'label' ? rows.length : route.view === 'inbox' ? inbox.meta : undefined)
+  const meta = useWithMethod(methodMove, route.view === 'today' ? todayMeta : route.view === 'label' ? labelPageCount(groups, rows) : route.view === 'inbox' ? inbox.meta : undefined)
   const methodSubtitle = useWithMethod(methodMove, undefined)
   const title = listTitle(route.view, currentProject?.name, currentLabel?.name, currentPlace?.name)
 
@@ -477,7 +514,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
     quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, listReorder, drag, onAdd, onAddAndOpen, onAddMany,
     toggleComplete, setPrompt, acceptPrompt, listedTasks, rowActions, edgeOf, boardGroups: menuGroups, queryFilter, cardNotes, cardCovers,
     // The query filter is the Filter menu's Custom… step now (quick-filters D1); kept for the phone screen, which still renders it.
-    queryHost: null as ReactNode, own, hiddenDone, showCompleted,
+    queryHost: null as ReactNode, own, selectable, hiddenDone, showCompleted,
     displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   }
 }

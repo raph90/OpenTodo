@@ -1,13 +1,17 @@
 // Labels: the overview (`g l`), the sidebar rows, the label menu and the edit panel
 // (OpenSpec change labels-and-menus, group 5). Every write goes through lib/labels,
 // so it works offline and converges like any other edit.
-import { type FormEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { useLabels, useProjects } from '../lib/localData'
+import { type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { useCollapsedLabels, useLabels, useLabelWorkspaceOf, useProjects } from '../lib/localData'
 import { beginDrag } from '../lib/dnd'
 import {
-  LabelExistsError, createLabel, duplicateLabelIds, labelKey, labelUsage,
-  moveLabelTo, reorderLabel, updateLabel,
+  LabelExistsError, createLabel, type WorkspaceOf, duplicateLabelIds, labelKey, labelTree, labelUsage,
+  moveLabelTo, nestLabel, reorderLabel, subLabelCount, toggleCollapsedLabel, updateLabel,
 } from '../lib/labels'
+import { flattenTree, type Tree } from '../lib/tree'
+import { inlineKey } from '../lib/direction'
+import { dragFeedback, dropTarget, dropZone, type DropZone } from './listDrop'
+import { prefersReducedMotion } from './motion'
 import { deleteLabelUndoable, mergeLabelsUndoable } from '../lib/undoActions'
 import { withUndoToast } from './undoable'
 import { useOpenTasks } from '../lib/liveTasks'
@@ -15,7 +19,7 @@ import { labelCounts, patchLabelCounts } from '../lib/sidebarCounts'
 import { Derived } from '../lib/taskDelta'
 import type { Label } from '../lib/types'
 import { Badge, ReadAs, ActionMenu, type ActionGroup, type ActionItem, type ConfirmSpec } from '../ui'
-import { Icon, Tooltip } from '../ui'
+import { Icon } from '../ui'
 import { hueFor } from '../ui'
 import { ProjectMark } from './ProjectMark'
 import { useRowMenuShortcut } from './menus/useRowMenuShortcut'
@@ -28,6 +32,7 @@ import { useFavourites, useIsFavourite } from './useFavourites'
 import { NamePrompt } from './NamePrompt'
 import { SidebarAppearance } from './sidebarAppearanceLazy'
 import { pinItem } from './menus/pinItem'
+import { MAX_INDENT } from './TaskRow'
 import { appearanceItem, moveItems, objectMenu, renameItem } from './menus/objectMenu'
 import { printItems } from './menus/printItem'
 import { messageOf } from '../lib/errorText'
@@ -104,8 +109,9 @@ export function deleteConfirm(label: Label): ConfirmSpec {
   return {
     title: t('Delete label “{name}”?', { name: label.name }),
     body: async () => {
-      const n = await labelUsage(label.id)
-      return n ? t('{n, plural, one {It is removed from # task. The tasks themselves stay.} other {It is removed from # tasks. The tasks themselves stay.}}', { n }) : t('No task carries it.')
+      const [n, subs] = await Promise.all([labelUsage(label.id), subLabelCount(label.id)])
+      const tasks = n ? t('{n, plural, one {It is removed from # task. The tasks themselves stay.} other {It is removed from # tasks. The tasks themselves stay.}}', { n }) : t('No task carries it.')
+      return subs ? `${tasks} ${t('{n, plural, one {Its sublabel moves up one level.} other {Its # sublabels move up one level.}}', { n: subs })}` : tasks
     },
     confirmLabel: t('Delete label'),
     onConfirm: () => withUndoToast(deleteLabelUndoable(label.id)),
@@ -120,11 +126,20 @@ const duplicateNote = () => t('Another label has this name. Merge them from the 
  * (sidebar-favourites D3); `edges` replaces the label order for Move up and Move down when
  * the menu is opened from the Favourites group.
  */
-export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () => void; move: (to: -1 | 1) => unknown; pin?: { checked: boolean; toggle: () => unknown }; duplicate?: boolean; /** The page's own items (Print…), before Delete. */ more?: ActionItem[]; /** The keys the row the menu belongs to answers (F2 on a label's row, Alt+↑/↓ there and in Favourites). */ keys?: { rename?: boolean; move?: boolean } }, edges?: { first: boolean; last: boolean }): ActionGroup[] {
-  const i = labels.findIndex((l) => l.id === label.id)
-  const others = labels.filter((l) => l.id !== label.id)
-  const first = edges ? edges.first : i <= 0
-  const last = edges ? edges.last : i < 0 || i === labels.length - 1
+export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () => void; move: (to: -1 | 1) => unknown; pin?: { checked: boolean; toggle: () => unknown }; duplicate?: boolean; /** The page's own items (Print…), before Delete. */ more?: ActionItem[]; /** The keys the row the menu belongs to answers (F2 on a label's row, Alt+↑/↓ there and in Favourites). */ keys?: { rename?: boolean; move?: boolean }; /** The labels' workspaces: Move to offers only the label's own. */ wsOf?: WorkspaceOf }, edges?: { first: boolean; last: boolean }): ActionGroup[] {
+  const others = labels.filter((l) => l.id !== label.id && !l.deleted_at &&
+    (!a.wsOf || a.wsOf(l.workspace_id) === a.wsOf(label.workspace_id)))
+  // Move up and Move down step among the label's siblings (nested-labels D2).
+  const own = edges ?? siblingEdges(labelTree(labels, a.wsOf), label.id)
+  const first = own.first
+  const last = own.last
+  // Move to (nested-labels D2): the keyboard way to nest; never under itself or one of its sublabels.
+  const targets: MoveTarget[] = [{ id: '', name: t('Top level'), path: [] }, ...moveTargets(label, labels, a.wsOf)]
+  const moveTo: ActionItem = { kind: 'picker', id: 'move-to', label: t('Move to'), icon: 'folder-input', picker: {
+    title: t('Move to'), placeholder: t('Find a label…'), source: targets, getKey: (x: MoveTarget) => x.id || TOP, getLabel: (x: MoveTarget) => x.name, getPath: (x: MoveTarget) => x.path,
+    selected: [label.parent_id ?? TOP], rankContext: 'label-move',
+    onPick: (x: MoveTarget) => { act(nestLabel(label.id, x.id || null)) },
+  } }
   // Merging asks first and names its impact, but it is not a deletion: the normal colour.
   const merge: ActionItem[] = others.length ? [{ kind: 'picker', id: 'merge', label: t('Merge into'), icon: 'merge', description: a.duplicate ? duplicateNote() : undefined, picker: {
     title: t('Merge into'), placeholder: t('Find a label…'), source: others, getKey: (l: Label) => l.id, getLabel: (l: Label) => l.name,
@@ -137,18 +152,69 @@ export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () =
       colour: { value: label.color, pick: (hex) => { if (hex) act(updateLabel(label.id, { color: hex })) } },
       icon: { value: label.icon, noneMark: <LabelDot color={label.color} />, pick: (icon) => act(updateLabel(label.id, { icon })) },
     }), ...(a.pin ? [pinItem(a.pin.checked, a.pin.toggle)] : [])],
-    moves: moveItems(a.move, { first, last }, { keys: a.keys?.move }),
+    moves: [...moveItems(a.move, { first, last }, { keys: a.keys?.move }), moveTo],
     groups: [{ items: a.more ?? [] }],
     end: [...merge, { kind: 'confirm', id: 'delete', label: t('Delete label'), icon: 'trash-2', tone: 'danger', confirm: deleteConfirm(label) }],
   })
 }
 
-/** Where a dragged label would land relative to a row. */
-export type LabelDrop = { id: string; zone: 'before' | 'after' } | null
+const TOP = '__top__'
 
-/** The drop for a pointer at `y` over a row spanning [top, top + height]: the halves place before / after. */
+/** A "Move to" target of a label's menu: another label with its path, or the top level (id ''). */
+interface MoveTarget { id: string; name: string; path: string[] }
+
+/** The labels a label may move under, in sidebar order with their paths: not itself, not one of its sublabels. */
+export function moveTargets(label: Label, labels: Label[], wsOf?: WorkspaceOf): MoveTarget[] {
+  // One pass over the tree: the label's own subtree once, each path from its parent's; with
+  // `wsOf`, only the labels of its own workspace (All workspaces lists several).
+  const tree = labelTree(labels, wsOf)
+  const self = tree.nodes.get(label.id)
+  const own = new Set(self ? flattenTree([self]).map((n) => n.id) : [label.id])
+  const paths = new Map<string, string[]>()
+  const out: MoveTarget[] = []
+  for (const n of flattenTree(tree.roots)) {
+    const parent = n.parent ? tree.nodes.get(n.parent) : undefined
+    const path = parent ? [...(paths.get(parent.id) ?? []), parent.item.name] : []
+    paths.set(n.id, path)
+    if (!own.has(n.id) && (!wsOf || wsOf(n.item.workspace_id) === wsOf(label.workspace_id))) out.push({ id: n.id, name: n.item.name, path })
+  }
+  return out
+}
+
+/** A label's place among its siblings: whether Move up and Move down apply. */
+function siblingEdges(tree: Tree<Label>, id: string): { first: boolean; last: boolean } {
+  const n = tree.nodes.get(id)
+  const peers = n?.parent ? tree.nodes.get(n.parent)?.children ?? [] : tree.roots
+  const i = peers.findIndex((x) => x.id === id)
+  return { first: i <= 0, last: i < 0 || i === peers.length - 1 }
+}
+
+
+/** One row of the label tree as the sidebar and the overview draw it. */
+export interface LabelTreeRow { label: Label; depth: number; hasChildren: boolean; folded: boolean }
+
+/**
+ * The label tree as rows (nested-labels D2): depth first, a folded label's sublabels left out;
+ * `flat` (the sidebar's find) lists the labels given as they are. `nested` while any label has
+ * a sublabel: every row then keeps the fold arrow's slot, so the names line up.
+ */
+export function useLabelTree(labels: Label[], flat?: Label[]) {
+  const collapsed = useCollapsedLabels()
+  const wsOf = useLabelWorkspaceOf()
+  const tree = useMemo(() => labelTree(labels, wsOf), [labels, wsOf])
+  const rows = useMemo<LabelTreeRow[]>(() => flat
+    ? flat.map((label) => ({ label, depth: 0, hasChildren: false, folded: false }))
+    : flattenTree(tree.roots, (id) => collapsed.has(id)).map((n) => ({ label: n.item, depth: n.depth, hasChildren: n.children.length > 0, folded: collapsed.has(n.id) })), [flat, tree, collapsed])
+  const nested = !flat && tree.roots.some((n) => n.children.length > 0)
+  return { tree, rows, nested, collapsed }
+}
+
+/** Where a dragged label would land relative to a row: before or after it, or inside it as a sublabel. */
+export type LabelDrop = { id: string; zone: DropZone } | null
+
+/** The drop for a pointer at `y` over a row spanning [top, top + height]: the quarters place before / after, the middle nests (nested-labels D2). */
 export function labelDropAt(id: string, y: number, top: number, height: number): LabelDrop {
-  return { id, zone: height > 0 && y - top < height / 2 ? 'before' : 'after' }
+  return { id, zone: dropZone(y, top, height, true) }
 }
 
 /** Nudges the nearest scrollable ancestor while dragging near its top or bottom edge. */
@@ -161,22 +227,44 @@ function autoScroll(row: Element | null, y: number) {
   else if (y > r.bottom - 32) el.scrollBy(0, 12)
 }
 
-/** Pointer drag of label rows (labels-and-menus 5.4), handle-only, via moveLabelTo. */
-export function useLabelDrag() {
+/**
+ * Where a drop puts the label: the middle of a row nests under it; above or below keeps
+ * that row's level, even below an open parent, where the line is drawn.
+ */
+export function labelDropEntry(tree: Tree<Label>, drop: NonNullable<LabelDrop>) {
+  const row = tree.nodes.get(drop.id)
+  return row ? dropTarget({ id: row.id, parent: row.parent, expanded: false }, drop.zone) : null
+}
+
+/**
+ * Pointer drag of label rows (labels-and-menus 5.4, nested-labels D2), handle-only: onto a
+ * row's middle nests the label there, above or below a row puts it at that row's level.
+ * The dragged label's own subtree takes no drop.
+ */
+export function useLabelDrag(tree: Tree<Label>) {
   const [drop, setDrop] = useState<LabelDrop>(null)
+  const treeRef = useRef(tree)
+  treeRef.current = tree
   function start(e: ReactPointerEvent, label: Label) {
     let current: LabelDrop = null
+    const node = treeRef.current.nodes.get(label.id)
+    const own = new Set(node ? flattenTree([node]).map((n) => n.id) : [label.id])
     beginDrag(e, {
       label: label.name,
-      onMove: (target, _x, y) => {
+      onMove: (target, x, y) => {
         const id = target?.startsWith('label:') ? target.slice('label:'.length) : null
-        const row = id ? document.querySelector(`[data-label-row="${CSS.escape(id)}"]`) : null
+        // The row under the pointer: the sidebar and the Labels page can both draw this label.
+        const under = id ? document.elementFromPoint?.(x, y)?.closest('[data-label-row]') : null
+        const row = under?.getAttribute('data-label-row') === id ? under : null
         autoScroll(row, y)
-        const next = id && id !== label.id && row ? labelDropAt(id, y, row.getBoundingClientRect().top, row.getBoundingClientRect().height) : null
+        const next = id && !own.has(id) && row ? labelDropAt(id, y, row.getBoundingClientRect().top, row.getBoundingClientRect().height) : null
         if (next?.id !== current?.id || next?.zone !== current?.zone) { current = next; setDrop(next) }
       },
       onDrop: () => {
-        if (current) act(moveLabelTo(label.id, current.zone === 'before' ? { before: current.id } : { after: current.id }))
+        const entry = current && labelDropEntry(treeRef.current, current)
+        if (!entry) return
+        if (entry.parent_id) void toggleCollapsedLabel(entry.parent_id, false)
+        act(moveLabelTo(label.id, entry.at, entry.parent_id))
       },
       onEnd: () => { current = null; setDrop(null) },
     })
@@ -184,9 +272,14 @@ export function useLabelDrag() {
   return { drop, start }
 }
 
-export function LabelRow({ label, labels, count, duplicate, route, drop, onDragStart, findActive = false, quiet = false, swap = false, onOpen }: {
+/** Indentation per level of the label tree: the project tree's 16 px (ux-feedback-2 D6). */
+const LABEL_INDENT_REM = 1
+
+export function LabelRow({ label, labels, count, duplicate, route, drop, onDragStart, findActive = false, quiet = false, swap = false, onOpen, tree }: {
   label: Label
   labels: Label[]
+  /** The row's place in the label tree (nested-labels D2); absent draws a flat row. */
+  tree?: LabelTreeRow & { nested: boolean }
   count?: number
   duplicate: boolean
   route: Route
@@ -205,18 +298,26 @@ export function LabelRow({ label, labels, count, duplicate, route, drop, onDragS
   const [error, setError] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [announce, setAnnounce] = useState('')
+  const feedback = dragFeedback(prefersReducedMotion())
   const row = useRef<HTMLDivElement>(null)
   const refocus = useRef(false)
   const active = route.view === 'label' && route.id === label.id
-  const index = labels.findIndex((l) => l.id === label.id)
+  // The place among its siblings, which a keyboard move changes (nested-labels D2).
+  const wsOf = useLabelWorkspaceOf()
+  const peers = useMemo(() => {
+    const forest = labelTree(labels, wsOf)
+    const parent = forest.nodes.get(label.id)?.parent ?? null
+    return (parent ? forest.nodes.get(parent)?.children ?? [] : forest.roots).map((n) => n.id)
+  }, [labels, label.id, wsOf])
+  const index = peers.indexOf(label.id)
 
   // After a keyboard move the row re-renders in its new place: keep focus on it and announce where it went.
   useEffect(() => {
     if (!refocus.current) return
     refocus.current = false
     row.current?.querySelector<HTMLButtonElement>('[data-label-open]')?.focus()
-    setAnnounce(t('{name} moved to position {n} of {count}', { name: label.name, n: index + 1, count: labels.length }))
-  }, [index, labels.length, label.name])
+    setAnnounce(t('{name} moved to position {n} of {count}', { name: label.name, n: index + 1, count: peers.length }))
+  }, [index, peers.length, label.name])
 
   async function save() {
     setEditing(false)
@@ -231,28 +332,49 @@ export function LabelRow({ label, labels, count, duplicate, route, drop, onDragS
   }
   const startRename = () => { setName(label.name); setEditing(true) }
   const move = (to: -1 | 1 | 'top' | 'bottom') => { refocus.current = true; act(reorderLabel(label.id, to)) }
-  const onKeyDown = useRowMenuShortcut({ openMenu: () => setMenuOpen(true), rename: startRename, move })
+  const rowKeys = useRowMenuShortcut({ openMenu: () => setMenuOpen(true), rename: startRename, move })
+  // Left folds an open parent, Right unfolds a folded one, as on the project tree.
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const key = inlineKey(e)
+    if (tree?.hasChildren && !e.altKey && !e.metaKey && !e.ctrlKey && ((key === 'ArrowLeft' && !tree.folded) || (key === 'ArrowRight' && tree.folded))) {
+      e.preventDefault()
+      e.stopPropagation()
+      void toggleCollapsedLabel(label.id, key === 'ArrowLeft')
+      return
+    }
+    rowKeys(e)
+  }
   const pinned = useIsFavourite('label', label.id)
-  const groups = labelMenuGroups(label, labels, { rename: startRename, move, pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) }, duplicate, keys: { rename: true, move: true } })
+  const groups = labelMenuGroups(label, labels, { rename: startRename, move, pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) }, duplicate, keys: { rename: true, move: true }, wsOf })
 
   return (
     <div ref={row} data-label-row={label.id} data-menu-row data-drop-target={`label:${label.id}`} data-task-drop={taskDrop.label(label.id)} data-active={active || undefined} data-find-active={findActive || undefined}
-      className={`group relative rounded-control ${swap ? 'ui-swap-row ' : ''}data-drop-active:ring-2 data-drop-active:ring-accent ${active ? 'bg-selected-row' : 'hover:bg-hover'}${findActive ? ' ring-2 ring-focus' : ''}`}>
-      {drop?.id === label.id && <span aria-hidden="true" className={`pointer-events-none absolute inset-x-1 h-0.5 rounded-control bg-accent ${drop.zone === 'before' ? '-top-px' : '-bottom-px'}`} />}
+      data-label-depth={tree?.depth || undefined} data-drag-id="label"
+      // The row itself drags, as a project's does (nested-labels D2): no grip of its own beside the fold arrow.
+      onPointerDown={onDragStart && !editing ? (e) => { if (!(e.target as Element).closest('button[aria-haspopup], input, [data-label-fold]')) onDragStart(e, label) } : undefined}
+      className={`group relative rounded-control ${swap ? 'ui-swap-row ' : ''}data-drop-active:ring-2 data-drop-active:ring-accent ${active ? 'bg-selected-row' : 'hover:bg-hover'}${findActive ? ' ring-2 ring-focus' : ''}${drop?.id === label.id && drop.zone === 'inside' ? ` ${feedback.inside}` : ''}`}
+      style={tree?.depth ? { paddingInlineStart: `${Math.min(tree.depth, MAX_INDENT) * LABEL_INDENT_REM}rem` } : undefined}>
+      {drop?.id === label.id && drop.zone !== 'inside' && <span aria-hidden="true" data-drop-indicator={drop.zone} className={`${feedback.line} ${drop.zone === 'before' ? '-top-px' : '-bottom-px'}`}
+        style={{ insetInlineStart: `${Math.min(tree?.depth ?? 0, MAX_INDENT) * LABEL_INDENT_REM + 0.25}rem` }} />}
       <div className="flex items-center gap-1 pe-1">
-        {onDragStart && (
-          <Tooltip label={t('Move {name}', { name: label.name })} shortcut="Alt+Up / Alt+Down">
-            <span data-drag-id="label" className="hover-reveal flex cursor-grab touch-none items-center ps-1 text-faint pointer-coarse:hidden" aria-hidden="true"
-              onPointerDown={(e) => onDragStart(e, label)} data-label-handle>
-              <Icon name="grip-vertical" size="xs" />
-            </span>
-          </Tooltip>
+        {tree?.nested && (
+          // The fold arrow's slot, kept on every row of a nested tree so the names line up.
+          <span className="flex h-6 w-4 shrink-0 items-center justify-center pointer-coarse:w-9">
+            {tree.hasChildren && (
+              <button type="button" tabIndex={-1} aria-label={tree.folded ? t('Expand {name}', { name: label.name }) : t('Collapse {name}', { name: label.name })}
+                onClick={() => void toggleCollapsedLabel(label.id)} data-label-fold={label.id}
+                className="flex h-5 w-4 items-center justify-center rounded-chip text-meta text-faint hover:bg-sunken hover:text-muted dark:hover:bg-raised pointer-fine:-mx-1 pointer-fine:h-6 pointer-fine:w-6 pointer-coarse:-mx-1 pointer-coarse:-my-2.5 pointer-coarse:h-11 pointer-coarse:w-11">
+                <Icon name="chevron-right" size="xs" className={`transition-transform duration-(--duration-ui) ${tree.folded ? '' : 'rotate-90'}`} />
+              </button>
+            )}
+          </span>
         )}
         {editing ? (
           <input className="ui-input my-0.5 ms-1 py-0.5" autoFocus aria-label={t('Label name')} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void save()}
             onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') void save(); if (e.key === 'Escape') { e.stopPropagation(); setName(label.name); setEditing(false) } }} />
         ) : (
-          <button data-label-open onClick={onOpen ?? (() => navigate({ view: 'label', id: label.id }))} onDoubleClick={startRename} onKeyDown={onKeyDown}
+          // A parent says whether its sublabels show, since ← and → fold it from here.
+          <button data-label-open aria-expanded={tree?.hasChildren ? !tree.folded : undefined} onClick={onOpen ?? (() => navigate({ view: 'label', id: label.id }))} onDoubleClick={startRename} onKeyDown={onKeyDown}
             className={`flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-start text-body ${active ? 'font-medium text-strong' : 'text-muted'}`}>
             <ProjectMark project={label} />
             <span className="flex-1 truncate">{label.name}</span>
@@ -282,7 +404,9 @@ export function LabelMenu({ label, within, className = '', extra = [] }: { label
   const pinned = useIsFavourite('label', label.id)
   const [renaming, setRenaming] = useState(false)
   const inFavourites = within === 'favourites'
+  const wsOf = useLabelWorkspaceOf()
   const groups = labelMenuGroups(label, labels, {
+    wsOf,
     rename: () => setRenaming(true),
     move: (d) => (inFavourites ? moveFavourite('label', label.id, d) : reorderLabel(label.id, d)),
     pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) },

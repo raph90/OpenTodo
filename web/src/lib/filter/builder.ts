@@ -14,9 +14,9 @@ function quoteAlways(s: string, name = false): string {
   return name ? quoteNameAlways(s) : `"${s.replace(/["\\]/g, (c) => '\\' + c)}"`
 }
 
-/** A bare name unless it contains a break character, is empty, or starts with `#` (which would read as `##`). */
+/** A bare name unless it contains a break character, is empty, or starts with `#` or `@`. */
 function quoteName(name: string): string {
-  return BREAK.test(name) || name === '' || name.startsWith('#') ? quoteAlways(name, true) : name
+  return BREAK.test(name) || name === '' || name.startsWith('#') || name.startsWith('@') ? quoteAlways(name, true) : name
 }
 
 /** `search:`, `notes:`, `origin:`, `workspace:` and `section:` text: bare when it reads back as one word. */
@@ -59,7 +59,7 @@ function formatFieldValue(v: FieldValueExpr): string {
 /** One leaf, as the parser reads it. */
 export function formatLeaf(n: Node): string {
   switch (n.kind) {
-    case 'label': return `@${quoteName(n.name)}`
+    case 'label': return `${n.descendants ? '@@' : '@'}${quoteName(n.name)}`
     case 'project': return `${n.descendants ? '##' : '#'}${quoteName(n.name)}`
     case 'priority': return `p${n.value}`
     case 'date': return `${n.field} ${n.op} ${formatDate(n.date)}`
@@ -105,7 +105,7 @@ export function stripPositions(n: Node): Node {
   switch (n.kind) {
     case 'or': case 'and': return { kind: n.kind, items: n.items.map(stripPositions) }
     case 'not': return { kind: 'not', item: stripPositions(n.item) }
-    case 'label': return { kind: 'label', name: n.name, pos: 0 }
+    case 'label': return { kind: 'label', name: n.name, ...(n.descendants ? { descendants: true as const } : {}), pos: 0 }
     case 'project': return { kind: 'project', name: n.name, descendants: n.descendants, pos: 0 }
     case 'workspace': return { kind: 'workspace', name: n.name, pos: 0 }
     case 'section': return { kind: 'section', name: n.name, pos: 0 }

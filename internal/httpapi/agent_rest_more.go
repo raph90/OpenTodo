@@ -87,12 +87,17 @@ func agentMoreCalls(route, id string, body map[string]json.RawMessage) ([]agentt
 		upd["id"] = id
 		return one("update_sections", map[string]any{"updates": []any{upd}}), "", ""
 	case agentPatchLabel:
-		upd, refusal := pick("label", body, "name", "color", "icon", "position")
+		upd, refusal := pick("label", body, "name", "color", "icon", "position", "parent_id")
 		if refusal != "" {
 			return nil, refusal, ""
 		}
 		if v, ok := body["icon"]; ok && string(v) == "null" {
 			upd["icon"] = v
+		}
+		// parent_id is update_labels' parent, null for the top level (nested-labels D6).
+		if v, ok := body["parent_id"]; ok {
+			delete(upd, "parent_id")
+			upd["parent"] = v
 		}
 		upd["id"] = id
 		return one("update_labels", map[string]any{"updates": []any{upd}}), "", ""

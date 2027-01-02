@@ -5,7 +5,13 @@
     {"id": "l_err", "name": "errand", "deleted_at": null},
     {"id": "l_call", "name": "Call", "deleted_at": null},
     {"id": "l_star", "name": "to*do", "deleted_at": null},
-    {"id": "l_dash", "name": "to-do", "deleted_at": null}
+    {"id": "l_dash", "name": "to-do", "deleted_at": null},
+    {"id": "l_work", "name": "Work", "parent_id": null, "deleted_at": null},
+    {"id": "l_meet", "name": "Meetings", "parent_id": "l_work", "deleted_at": null},
+    {"id": "l_one", "name": "1on1", "parent_id": "l_meet", "deleted_at": null},
+    {"id": "l_gone", "name": "Gone", "parent_id": "l_work", "deleted_at": 1793779200000},
+    {"id": "l_loopa", "name": "Loop A", "parent_id": "l_loopb", "deleted_at": null},
+    {"id": "l_loopb", "name": "Loop B", "parent_id": "l_loopa", "deleted_at": null}
   ],
   "projects": [
     {"id": "p_home", "name": "Home", "parent_id": null, "deleted_at": null, "flow_mode": "area"},
@@ -34,11 +40,11 @@
     {"userId": "u_sam2", "name": "Sam", "email": "sam2@example.com"}
   ],
   "tasks": [
-    {"id": "t1", "billable": true, "title": "Buy oat milk", "description": "at the market", "labels": ["l_err"], "project_id": "p_home", "section_id": "s_back", "priority": 1, "due": {"date": "2026-11-04"}, "created_at": 1793779200000, "assignee_id": "u_me", "fields.f_account": "Acme", "fields.f_team": "Blue"},
-    {"id": "t2", "title": "Call plumber", "labels": ["l_call"], "project_id": "p_work", "section_id": "s_rev_work", "priority": 2, "due": {"date": "2026-11-03"}, "deadline": "2026-11-10", "assignee_id": "u_sam1", "fields.f_hours": 3, "requester": {"name": "Mia", "email": "mia@example.com"}, "request_status": "waiting"},
+    {"id": "t1", "billable": true, "title": "Buy oat milk", "description": "at the market", "labels": ["l_err", "l_meet"], "project_id": "p_home", "section_id": "s_back", "priority": 1, "due": {"date": "2026-11-04"}, "created_at": 1793779200000, "assignee_id": "u_me", "fields.f_account": "Acme", "fields.f_team": "Blue"},
+    {"id": "t2", "title": "Call plumber", "labels": ["l_call", "l_one"], "project_id": "p_work", "section_id": "s_rev_work", "priority": 2, "due": {"date": "2026-11-03"}, "deadline": "2026-11-10", "assignee_id": "u_sam1", "fields.f_hours": 3, "requester": {"name": "Mia", "email": "mia@example.com"}, "request_status": "waiting"},
     {"id": "t3", "co_assignees": ["u_sam2"], "title": "Write report", "project_id": "p_sub", "section_id": "s_back", "due": {"date": "2026-11-05", "time": "09:00"}, "start": "2026-11-10", "energy": "deep", "fields.f_hours": 3},
     {"id": "t4", "billable": true, "title": "Old task", "project_id": "p_home", "completed_at": 1793613600000},
-    {"id": "t5", "title": "Someday idea", "labels": ["l_star"], "start": "someday", "origin": {"kind": "url", "url": "https://example.com/a"}, "fields.f_account": "Acme"},
+    {"id": "t5", "title": "Someday idea", "labels": ["l_star", "l_loopb"], "start": "someday", "origin": {"kind": "url", "url": "https://example.com/a"}, "fields.f_account": "Acme"},
     {"id": "t6", "title": "Evening walk", "labels": ["l_dash"], "evening": true, "habit": true, "request_status": "new"},
     {"id": "t7", "title": "Blocked thing", "project_id": "p_work", "section_id": "s_rev_work", "blocked_by": ["t2"], "fields.f_cost": 150, "sector": "2026-W45", "assignee_id": "u_sam2", "co_assignees": ["u_me"], "requester": {"name": "Leo", "email": "leo@example.com"}, "request_status": "later"},
     {"id": "t8", "title": "Morning run", "recurrence": "every day", "project_id": "p_work", "section_id": "s_gone", "day_part": "morning", "energy": "low", "fields.f_cost": 50, "sector": "2026-W43"},
@@ -174,6 +180,16 @@
     {"query": "request: waiting", "ids": ["t2"]},
     {"query": "REQUEST: Open", "ids": ["t7"]},
     {"query": "request: new | request: open", "ids": ["t7"]},
-    {"query": "request: closed", "ids": []}
+    {"query": "request: closed", "ids": []},
+    {"query": "@Work", "ids": []},
+    {"query": "@@Work", "ids": ["t1", "t2"]},
+    {"query": "@Meetings", "ids": ["t1"]},
+    {"query": "@@meetings", "ids": ["t1", "t2"]},
+    {"query": "@@1on1", "ids": ["t2"]},
+    {"query": "@@W*", "ids": ["t1", "t2"]},
+    {"query": "@@Work & !@Meetings", "ids": ["t2"]},
+    {"query": "@@Gone", "ids": [], "warnings": 1},
+    {"query": "@@\"Loop A\"", "ids": ["t5"]},
+    {"query": "@@missing", "ids": [], "warnings": 1}
   ]
 }

@@ -17,8 +17,8 @@ import { announceOnBoard, boardNote, sectionTarget, subscribeNote, type BoardCol
 // The board's helpers live in boardShared, so the lists can use them without loading the board; the column type stays importable from here.
 export type { BoardColumn } from './boardShared'
 
-/** A column of a status or an assignee rather than a section: no quick add, no fold, no section to move. */
-const byField = (col: BoardColumn) => col.status !== undefined || col.assignee !== undefined
+/** A column of a status, an assignee or a sublabel rather than a section: no quick add, no fold, no section to move. */
+const byField = (col: BoardColumn) => col.status !== undefined || col.assignee !== undefined || col.sublabel !== undefined
 
 // A folded column's button (board-polish D2): loaded with the first fold, the strip around it is drawn here.
 const FoldedStrip = lazy(() => import('./FoldedStrip'))
@@ -46,7 +46,8 @@ function nearestColumn(el: HTMLElement): number {
 }
 
 export function BoardView({ project, columns, editable, addingTo, setAddingTo, projects, labels, renderCard, onCurrentColumn, placeholder = null, onFold }: {
-  project: Project
+  /** The project on screen; a label's board (nested-labels D7) has none. */
+  project?: Project
   columns: BoardColumn[]
   editable: boolean
   /** Column whose quick add is open (section key), or null. */
@@ -63,7 +64,7 @@ export function BoardView({ project, columns, editable, addingTo, setAddingTo, p
   onFold?: (key: string, folded: boolean) => void
 }) {
   const sections = columns.filter((c) => c.section)
-  const nameOf = (col: BoardColumn) => (col.assignee ? col.assignee.name || t('Unassigned') : col.status !== undefined ? (col.status ? requestStatusName(col.status) : t('Not a request')) : col.completed ? t('Completed') : col.section ? col.section.name || t('Untitled section') : t('No section'))
+  const nameOf = (col: BoardColumn) => (col.sublabel !== undefined ? col.sublabel?.name ?? t('No sublabel') : col.assignee ? col.assignee.name || t('Unassigned') : col.status !== undefined ? (col.status ? requestStatusName(col.status) : t('Not a request')) : col.completed ? t('Completed') : col.section ? col.section.name || t('Untitled section') : t('No section'))
   // The pager and the page bar know only unfolded columns (D9).
   const open = columns.filter((c) => !c.folded)
   const names = open.map(nameOf)
@@ -71,6 +72,7 @@ export function BoardView({ project, columns, editable, addingTo, setAddingTo, p
   // follows the scroll position and the current column's name goes to the page bar.
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
   const addTo = (col: BoardColumn, trigger: HTMLElement) => {
+    if (!project) return
     if (!desktop && requestQuickAddSheet({ projectId: project.id, sectionId: col.key || null, sectionName: nameOf(col), trigger })) return
     setAddingTo(col.key)
   }
@@ -136,7 +138,8 @@ export function BoardView({ project, columns, editable, addingTo, setAddingTo, p
         return (
           <section
             key={col.key || 'none'}
-            data-drop-target={byField(col) ? undefined : sectionTarget(col.key)}
+            // A sublabel's column takes a drop as a section does, so its cards still take a place among them (nested-labels D7).
+            data-drop-target={byField(col) && col.sublabel === undefined ? undefined : sectionTarget(col.key)}
             data-task-drop={col.status || col.assignee ? col.key : undefined}
             data-column={col.key}
             aria-label={col.completed ? t('{name}, {n, plural, one {# completed task} other {# completed tasks}}', { name, n: open }) : t('{name}, {n, plural, one {# open task} other {# open tasks}}', { name, n: open })}
@@ -146,6 +149,7 @@ export function BoardView({ project, columns, editable, addingTo, setAddingTo, p
             <SectionHeader
               section={col.section}
               name={col.completed || byField(col) ? name : undefined}
+              label={col.sublabel ?? undefined}
               count={open}
               layout="board"
               editable={editable}
@@ -165,13 +169,13 @@ export function BoardView({ project, columns, editable, addingTo, setAddingTo, p
                 {t('Add a task')}
               </Button>
             )}
-            {addingTo === col.key && editable && !col.completed && (
+            {addingTo === col.key && editable && !col.completed && project && (
               <SectionQuickAdd project={project} sectionId={col.key || null} sectionName={name} projects={projects} labels={labels} onClose={() => setAddingTo(null)} />
             )}
           </section>
         )
       })}
-      {editable && !columns.some(byField) && <AddSection projectId={project.id} layout="board" />}
+      {editable && project && !columns.some(byField) && <AddSection projectId={project.id} layout="board" />}
     </div>
     </>
   )

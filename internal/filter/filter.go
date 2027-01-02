@@ -179,8 +179,14 @@ func tokenize(src []rune) ([]token, error) {
 			continue
 		}
 		if c == '@' {
+			// `@@name` also matches the label's sublabels (nested-labels D5), as `##` for projects.
+			after := "@"
 			i++
-			name, err := readName("label", "@", pos)
+			if i < n && src[i] == '@' {
+				after = "@@"
+				i++
+			}
+			name, err := readName("label", after, pos)
 			if err != nil {
 				return nil, err
 			}
@@ -464,7 +470,7 @@ func (p *parser) parseTerm(prev *token) (*Node, error) {
 	switch t.typ {
 	case tLabel:
 		p.i++
-		return &Node{Kind: KindLabel, Name: t.value}, nil
+		return &Node{Kind: KindLabel, Name: t.value, Descendants: strings.HasPrefix(t.raw, "@@")}, nil
 	case tProject:
 		p.i++
 		return &Node{Kind: KindProject, Name: t.value, Descendants: strings.HasPrefix(t.raw, "##")}, nil
