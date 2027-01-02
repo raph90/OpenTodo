@@ -1,0 +1,1 @@
+The Goals Plan tab shows what each goal needs at a glance: every row by day names its goals, linked tasks included; by goal, each goal folds and lists its items under their days; and in a week or month each day folds, with past days folded and showing what they missed.

@@ -4,7 +4,7 @@
 // that day's check-in; dragging a sector task onto a day sets its due date.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { addDaysISO, formatDateHeading, formatDateParts } from '../../lib/dates'
-import type { PlanItem, PlanRange } from '../../lib/goalPlan'
+import type { PeriodGoal, PlanItem, PlanRange } from '../../lib/goalPlan'
 import { pieceOn, type PlanCircle, type SectorItem } from '../../lib/goalPlanLinks'
 import { completePlanned, movePlanned, planOnDays, setLinkedDay, setTaskDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
@@ -12,6 +12,7 @@ import { t } from '../../lib/i18n'
 import { monthEnd } from '../../lib/month'
 import { isOccurrenceRecord } from '../../lib/recurring'
 import { createStore } from '../../lib/store'
+import type { Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, Popover } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
@@ -31,21 +32,36 @@ const toast = (r: Result) => { if (r) showUndoToast(r.label, r.entry?.id ?? null
 /** The period whose days a circle or sector task is being dragged onto: its folded weeks open meanwhile. */
 export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod', null)
 
-/** The day a drag just landed on: the plan showing it opens that week in its own folds, then clears it. */
-export const planLanded = createStore<string | null>('goalPlanLanded', null)
+/** Where a drag just landed: the day, and the task (or habit) it moved; the plan showing it opens there, then clears it. */
+export interface PlanLanding { date: string; taskId?: string }
+export const planLanded = createStore<PlanLanding | null>('goalPlanLanded', null)
+
+/** What a landing watches for: a record's series (a moved check-in writes another record of it), else the task itself (PR 227 review). */
+export const landingKey = (task: Pick<Task, 'id' | 'series_id'>) => task.series_id ?? task.id
+
+/**
+ * The goals that show a drop on its day: a row of the moved task or a record of its habit, or the
+ * habit's circle placed there. Only these reopen, so a sync of anything else opens nothing (PR 227 review).
+ */
+export function goalsShowingDrop(goals: readonly PeriodGoal[], drop: PlanLanding): string[] {
+  const key = drop.taskId
+  if (!key) return []
+  return goals.filter((g) => g.items.some((i) => i.day === drop.date && (i.task.id === key || landingKey(i.task) === key))
+    || g.circles.some((c) => c.day === drop.date && (c.series.id === key || pieceOn(c, drop.date) === key))).map((g) => g.goalId)
+}
 
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
 
-/** Drag onto a day of `period`, whose weeks open while it drags. */
-function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void) {
+/** Drag onto a day of `period`, whose weeks (and the Plan tab's days) open while it drags. */
+export function dragOnto(e: ReactPointerEvent, label: string, period: PlanRange, onDay: (date: string) => void, taskId?: string | ((date: string) => string)) {
   if (e.button !== 0) return
   let dropped: string | null = null
   beginDrag(e.nativeEvent, {
     label,
     onStart: () => planDragPeriod.set(period),
     // The week it lands in is opened in the plan's own folds, so what was dropped is seen on its day.
-    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set(dropped) },
+    onEnd: () => { planDragPeriod.set(null); if (dropped) planLanded.set({ date: dropped, taskId: typeof taskId === 'function' ? taskId(dropped) : taskId }) },
     onDrop: (target) => {
       swallowNextClick()
       if (!target.startsWith(PLAN_DAY)) return
@@ -101,7 +117,7 @@ export function StartRow({ item, className = '', note }: { item: PlanItem; class
         <span className="flex size-6 shrink-0 items-center justify-center text-muted"><Icon name="play" size="xs" /></span>
         <span className="flex min-w-0 flex-col py-1">
           <span className="min-w-0 truncate text-body text-default">{t('{title} starts', { title: item.task.title })}</span>
-          {note && <span className="text-meta text-muted" data-plan-note>{note}</span>}
+          {note && <span className="min-w-0 truncate text-meta text-muted" data-plan-note>{note}</span>}
         </span>
       </button>
     </li>
@@ -152,7 +168,7 @@ function Circle({ circle: c, goalId, days, today }: { circle: PlanCircle; goalId
   return (
     <>
       <button ref={anchor} type="button" aria-label={label} className="rounded-full" data-plan-circle="empty" data-drag-id="goal-plan-circle"
-        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan)}>
+        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan, (date) => pieceOn(c, date))}>
         {mark}
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('Plan {title} on', { title })} width="sm:w-64">
@@ -184,7 +200,7 @@ function SectorRow({ item, days: all, today }: { item: SectorItem; days: readonl
   return (
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-sector-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-sector"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, period, move) }}>
+      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragOnto(e, task.title, period, move, task.id) }}>
       <button type="button" onClick={() => act(completePlanned(task.id, { done: !done }).then(toast))} aria-pressed={done}
         aria-label={done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')}`} data-plan-tick={item.status}>

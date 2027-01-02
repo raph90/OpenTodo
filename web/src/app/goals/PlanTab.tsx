@@ -1,7 +1,7 @@
 // The Plan tab of the Goals space (fork change goal-plan-tab): every goal's planned
 // items for a day, a week or a month, by goal or by day, to do them and to see how
 // each plan is kept. Built from the device's tasks with the goal plans' own rules.
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { createPersistedStore } from '../../lib/deviceStorage'
 import { formatDateHeading, formatDateParts, formatDateRange, weekStartOf } from '../../lib/dates'
 import { circleKey, periodDays, periodOf, periodWeeks, planGoals, planPeriod, stepPeriod, type PeriodGoal, type PeriodLength, type PeriodLinks, type PlanItem, type PlanPeriodView, type PlanRange } from '../../lib/goalPlan'
@@ -13,18 +13,21 @@ import { ActionMenu, type ActionItem, Button, EmptyState, Icon, IconButton, Prog
 import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKey } from '../panel'
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
-import { dragToPlan, goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
+import { goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
+import { completeItem, dragOnto, dragOpens, goalsShowingDrop, itemMove, landingKey, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 const LENGTHS = ['day', 'week', 'month'] as const
-const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
+export const storedLength = createPersistedStore<PeriodLength>('planTabLength', 'ot.plan-tab.length', {
   parse: (raw) => (LENGTHS as readonly string[]).includes(raw ?? '') ? raw as PeriodLength : 'week', serialize: (v) => v,
 })
-/** Weeks the user folded or opened in Month, by their first day; others follow the default. */
-const storedFolds = createPersistedStore<Record<string, boolean>>('planTabFolds', 'ot.plan-tab.folds', {
+/**
+ * Folds the user chose: a week of Month by its first day, a day as `day:<date>` and a goal as
+ * `goal:<id>` (plan-tab-folds); others follow the default.
+ */
+export const storedFolds = createPersistedStore<Record<string, boolean>>('planTabFolds', 'ot.plan-tab.folds', {
   parse: (raw) => { try { const v = JSON.parse(raw ?? '{}'); return v && typeof v === 'object' ? v : {} } catch { return {} } },
   serialize: (v) => JSON.stringify(v),
 })
@@ -41,7 +44,7 @@ export function rememberFold(folds: Readonly<Record<string, boolean>>, week: str
 }
 
 type Grouping = 'goal' | 'day'
-const storedGrouping = createPersistedStore<Grouping>('planTabGrouping', 'ot.plan-tab.grouping', {
+export const storedGrouping = createPersistedStore<Grouping>('planTabGrouping', 'ot.plan-tab.grouping', {
   parse: (raw) => raw === 'day' ? 'day' : 'goal', serialize: (v) => v,
 })
 
@@ -128,12 +131,29 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const flip = (b: PlanRange) => {
     storedFolds.set(rememberFold(folds, b.from, folded(b)))
   }
-  // The week a drag landed in opens in the stored folds, once.
+  // A day or a goal folds too (plan-tab-folds): a day from today on and every goal start open,
+  // a past day folded; while planning or dragging every one is open, to drop on.
+  const openAt = (key: string, byDefault: boolean) => planning || !!drag || (folds[key] ?? byDefault)
+  const flipAt = (key: string, byDefault: boolean) => storedFolds.set(rememberFold(folds, key, !(folds[key] ?? byDefault)))
+  // The week and the day a drag landed on open in the stored folds, once, so the row is seen (PR 227 review).
   const landed = planLanded.use()
+  // The goals with a heading before a drag, kept while it runs.
+  const headedAtDrag = useRef<ReadonlySet<string>>(new Set())
+  // Those a drop may give a heading: each opens once it shows the drop on its day; the next drag or period forgets them.
+  const awaitingHeading = useRef<Set<string>>(new Set())
+  const pendingDrop = useRef<PlanLanding | null>(null)
   useEffect(() => {
     if (!landed) return
-    const b = blocks.find((x) => x.from <= landed && landed <= x.to)
-    if (b && folded(b)) storedFolds.set(rememberFold(folds, b.from, true))
+    const { date: landedOn } = landed
+    let next = folds
+    const b = blocks.find((x) => x.from <= landedOn && landedOn <= x.to)
+    if (b && folded(b)) next = rememberFold(next, b.from, true)
+    const day = `day:${landedOn}`
+    if (!(next[day] ?? landedOn >= today)) next = rememberFold(next, day, true)
+    // The goals folded with no heading when the drag began (only month extras): the one the drop gives a heading opens (PR 227 review).
+    awaitingHeading.current = new Set(view.goals.map((g) => g.goalId).filter((id) => !headedAtDrag.current.has(id) && next[`goal:${id}`] === false))
+    pendingDrop.current = landed
+    if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -152,26 +172,78 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     const items = new Map(v.days.map((d) => [d.date, d.items]))
     const dates = planning || dragOpens(drag, block.from, block.to) ? periodDays(block) : v.days.map((d) => d.date)
     const seen = new Set<string>()
+    // Every row names the goals it is for, a linked one too (plan-tab-folds).
+    const goalsOf = goalsOfItems(v)
     return [...v.goals.map((g) => extras(g, seen, only)), ...dates.map((date) => {
       const list = items.get(date) ?? []
+      // Today and later start open; a folded past day still shows what it missed on its bar.
+      const key = `day:${date}`, byDefault = date >= today
+      // Day shows its one day open; Week and Month fold each day.
+      const foldable = list.length > 0 && length !== 'day'
+      const open = !foldable || openAt(key, byDefault)
+      const tone = date === today ? 'font-semibold text-strong' : list.length ? 'text-muted' : 'text-faint'
       return (
-        <section key={date} className={`rounded-control data-[drop-active]:bg-selected ${list.length ? 'mb-4' : 'mb-1'}`} data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
-          <h4 className={`px-2 text-meta ${list.length ? 'border-b border-default pb-2 font-medium' : 'py-1'} ${date === today ? 'font-semibold text-strong' : list.length ? 'text-muted' : 'text-faint'}`}>{formatDateHeading(date, today)}</h4>
-          {list.length > 0 && <ul>{list.map((i) => row(i, i.linked ? undefined : goalNames(i.task, names)))}</ul>}
+        <section key={date} className={`rounded-control data-[drop-active]:bg-selected ${list.length && open ? 'mb-3' : 'mb-1'}`} data-drop-target={`${PLAN_DAY}${date}`} data-plan-day={date}>
+          <h4 className={`text-meta ${foldable ? 'border-b border-default font-medium' : list.length ? 'border-b border-default px-2 pb-2 font-medium' : 'px-2 py-1'} ${tone}`}>
+            {foldable
+              ? <FoldButton open={open} disabled={planning} onClick={() => flipAt(key, byDefault)} count={list.length} missed={list.filter((i) => i.status === 'missed').length} data-plan-day-fold={date}>{formatDateHeading(date, today)}</FoldButton>
+              : formatDateHeading(date, today)}
+          </h4>
+          {list.length > 0 && open && <ul>{list.map((i) => row(i, forGoals(goalsOf.get(i), names)))}</ul>}
         </section>
       )
     })]
   }
-  const goalList = (v: PlanPeriodView, only?: 'week') => v.goals.map((g) => (
-    <section key={g.goalId} className="mb-4" data-plan-goal={g.goalId}>
-      <h4 className="mb-1 flex items-baseline gap-3 border-b border-default px-2 pb-2">
-        <button type="button" className="min-w-0 truncate text-body font-medium text-strong hover:underline" onClick={() => navigate({ view: 'goals', id: g.goalId })}>{names.get(g.goalId)}</button>
-        <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-plan-goal-tally><Tally kept={g.kept} counted={g.counted} pending={g.pending} /></span>
-      </h4>
-      {extras(g, undefined, only)}
-      <ul>{g.items.map((i) => row(i, dayName(i.day!, length, today)))}</ul>
-    </section>
-  ))
+  // By goal, each goal folds and lists its items under their days (plan-tab-folds).
+  const goalList = (v: PlanPeriodView, only?: 'week') => v.goals.map((g) => {
+    const key = `goal:${g.goalId}`
+    const open = openAt(key, true)
+    return (
+      <section key={g.goalId} className={open ? 'mb-3' : 'mb-1'} data-plan-goal={g.goalId}>
+        {/* The chevron sits over the rows' ticks and the title on their titles' edge. */}
+        <h4 className="mb-1 flex items-center gap-1 border-b border-default px-2">
+          <button type="button" aria-label={names.get(g.goalId) ?? ''} aria-expanded={open} disabled={planning} onClick={() => flipAt(key, true)} data-plan-goal-fold={g.goalId}
+            className={`${FOLD_MARK} rounded-control text-muted hover:bg-hover`}><Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" /></button>
+          <button type="button" className="min-w-0 truncate py-1.5 text-body font-medium text-strong hover:underline" onClick={() => navigate({ view: 'goals', id: g.goalId })}>{names.get(g.goalId)}</button>
+          <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-plan-goal-tally><Tally kept={g.kept} counted={g.counted} pending={g.pending} /></span>
+        </h4>
+        {open && <>
+          {extras(g, undefined, only)}
+          {byDays(g.items).map(([day, list]) => (
+            <div key={day} data-plan-goal-day={day}>
+              <h5 className={`ps-11 pe-2 pt-2 text-meta ${day === today ? 'font-semibold text-strong' : 'text-muted'}`}>{formatDateHeading(day, today)}</h5>
+              <ul>{list.map((i) => row(i))}</ul>
+            </div>
+          ))}
+        </>}
+      </section>
+    )
+  })
+
+  // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
+  const weeks = blocks.map((block) => {
+    const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
+    return { block, v: !planning && !dragOpens(drag, block.from, block.to) && v.total === 0 ? null : v }
+  })
+  // The goals a shown week gives a heading (and so a fold).
+  const headed = new Set(weeks.flatMap(({ v }) => v?.goals.map((g) => g.goalId) ?? []))
+  useEffect(() => {
+    if (drag) { awaitingHeading.current.clear(); return }
+    headedAtDrag.current = headed
+    // Only a goal that shows the drop itself on its day opens; a sync heading another goal opens nothing (PR 227 review).
+    const drop = pendingDrop.current
+    if (!awaitingHeading.current.size || !drop) return
+    const showing = new Set(goalsShowingDrop(weeks.flatMap(({ v }) => v?.goals ?? []), drop))
+    const now = [...awaitingHeading.current].filter((id) => showing.has(id))
+    if (!now.length) return
+    // Seen once: the whole landing is done, so a later link edit matches nothing (PR 227 review).
+    awaitingHeading.current.clear()
+    pendingDrop.current = null
+    let next = storedFolds.get()
+    for (const id of now) next = rememberFold(next, `goal:${id}`, true)
+    storedFolds.set(next)
+  })
+  useEffect(() => () => { awaitingHeading.current.clear(); pendingDrop.current = null }, [range.from])
 
   return (
     <PlanHabitsProvider tasks={tasks}>
@@ -185,9 +257,9 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
           {range.from !== current.from && <Button size="sm" variant="ghost" onClick={() => setAnchor(today)} data-plan-today>{t('Today')}</Button>}
         </div>
         <div className="flex items-center gap-2 sm:ms-auto">
-          {length !== 'day' && !planning && <SegmentedControl label={t('Group by')} value={grouping} onChange={storedGrouping.set} className="max-sm:flex-2"
+          {length !== 'day' && !planning && <SegmentedControl label={t('Group by')} value={grouping} onChange={storedGrouping.set} className="max-sm:flex-auto"
             options={[{ id: 'goal', label: t('By goal') }, { id: 'day', label: t('By day') }]} data-plan-grouping />}
-          <SegmentedControl label={t('Period')} value={length} onChange={storedLength.set} className="max-sm:flex-3"
+          <SegmentedControl label={t('Period')} value={length} onChange={storedLength.set} className="max-sm:flex-auto"
             options={[{ id: 'day', label: t('Day') }, { id: 'week', label: t('Week') }, { id: 'month', label: t('Month') }]} data-plan-length />
         </div>
       </div>
@@ -196,19 +268,18 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
         : <>
           {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary><Tally kept={view.kept} counted={view.counted} pending={view.pending} /></p>}
           {/* A month's circles and sector tasks, whose periods no week holds, once above its weeks (PR 202 review). */}
-          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
-          {blocks.map((block) => {
-            // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
-            const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
-            if (!planning && !dragOpens(drag, block.from, block.to) && v.total === 0) return null
+          {/* By goal, a folded goal's month extras fold with it, where a week shows its heading to open it again (PR 227 review). */}
+          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.filter((g) => byDay || !headed.has(g.goalId) || openAt(`goal:${g.goalId}`, true)).map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
+          {weeks.map(({ block, v }) => {
+            if (!v) return null
             if (blocks.length === 1) return <Fragment key={block.from}>{byDay ? dayList(block, v) : goalList(v)}</Fragment>
             const open = isOpen(block)
             return (
-              <section key={block.from} className={open ? 'mb-6' : 'mb-2'} data-plan-week={block.from}>
+              <section key={block.from} className={open ? 'mb-4' : 'mb-2'} data-plan-week={block.from}>
                 <h3>
                   <button type="button" aria-expanded={open} disabled={planning} onClick={() => flip(block)} data-plan-fold={block.from}
-                    className="flex min-h-9 w-full items-center gap-2 rounded-control bg-sunken px-2 py-1.5 text-start text-meta font-semibold text-strong hover:bg-hover">
-                    <Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="shrink-0 text-muted rtl:-scale-x-100" />
+                    className="flex w-full items-center gap-1 rounded-control bg-sunken px-2 text-start text-meta font-semibold text-strong hover:bg-hover">
+                    <span className={`${FOLD_MARK} text-muted`}><Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" /></span>
                     {formatDateRange(block.from, block.to, { day: 'numeric', month: 'short' })}
                     <span className="ms-auto font-normal tabular-nums text-muted" data-plan-week-tally><Tally kept={v.kept} counted={v.counted} pending={v.pending} /></span>
                   </button>
@@ -224,13 +295,42 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   )
 }
 
-const goalNames = (task: Task, names: ReadonlyMap<string, string>) =>
-  t('For {goals}', { goals: planGoals(task).flatMap((g) => names.get(g) ?? []).join(', ') })
-
-function dayName(day: string, length: PeriodLength, today: string): string {
-  if (day === today) return t('Today')
-  return formatDateParts(day, length === 'week' ? { weekday: 'long' } : { weekday: 'short', day: 'numeric' })
+/** The goals each item of a period is listed under, planned or linked (plan-tab-folds). */
+function goalsOfItems(v: PlanPeriodView): Map<PlanItem, string[]> {
+  const out = new Map<PlanItem, string[]>()
+  for (const g of v.goals) for (const i of g.items) out.set(i, [...(out.get(i) ?? []), g.goalId])
+  return out
 }
+
+const forGoals = (ids: readonly string[] | undefined, names: ReadonlyMap<string, string>) => {
+  const shown = (ids ?? []).flatMap((g) => names.get(g) ?? [])
+  return shown.length ? shown.join(', ') : undefined
+}
+
+/** A goal's items by day, in day order. */
+function byDays(items: readonly PlanItem[]): [string, PlanItem[]][] {
+  const out = new Map<string, PlanItem[]>()
+  for (const i of items) out.set(i.day!, [...(out.get(i.day!) ?? []), i])
+  return [...out].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+/** A day's heading as a fold: the chevron and the name, the whole row the target. */
+function FoldButton({ open, disabled, onClick, count, missed, children, ...rest }: { open: boolean; disabled?: boolean; onClick: () => void; count: number; missed: number; children: React.ReactNode } & Record<`data-${string}`, string>) {
+  return (
+    <button type="button" aria-expanded={open} disabled={disabled} onClick={onClick} {...rest}
+      className="flex w-full items-center gap-1 rounded-control px-2 text-start hover:bg-hover">
+      <span className={`${FOLD_MARK} text-muted`}><Icon name={open ? 'chevron-down' : 'chevron-right'} size="sm" className="rtl:-scale-x-100" /></span>
+      <span className="min-w-0 truncate">{children}</span>
+      {/* Folded, a day names what it missed: the one thing a past day asks for. */}
+      {!open && missed > 0
+        ? <span className="ms-auto shrink-0 font-normal tabular-nums text-danger" data-plan-day-missed>{t('{n} missed', { n: missed })}</span>
+        : <span className="ms-auto shrink-0 font-normal tabular-nums text-faint" data-plan-day-count>{count}</span>}
+    </button>
+  )
+}
+
+/** A fold's chevron in the column of the rows' ticks (a row's tick button: -ms-2, 40 px wide). */
+const FOLD_MARK = '-ms-2 flex h-9 w-10 shrink-0 items-center justify-center'
 
 function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: string; names: ReadonlyMap<string, string>; note?: string; days: readonly string[] }) {
   const task = item.task
@@ -252,7 +352,8 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     // Right-click opens the row's menu (goal-plan-check-ins).
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (move && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragToPlan(e, task.title, move) }}>
+      // Dragged through the period's drag state, so folded days open to take it (PR 227 review).
+      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move, landingKey(task)) }}>
       <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}
@@ -264,7 +365,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
       </button>
       <button type="button" className="flex min-w-0 flex-1 flex-col py-2 text-start" onClick={() => openTaskPanel(item.standIn ? task.series_id! : task.id)}>
         <span className={`min-w-0 break-words text-body ${done ? 'text-muted' : 'text-default'}`}>{task.title}</span>
-        {note && <span className="text-meta text-muted" data-plan-note>{note}</span>}
+        {note && <span className="truncate text-meta text-muted" data-plan-note>{note}</span>}
         <CheckInNoteLine note={checkInNote(checkIn, task)} />
       </button>
       <PlanStatusWord item={item} checkIn={checkIn} />
