@@ -58,13 +58,21 @@ The tokenizer reads `@@` as a label term with `descendants`, printed back as `@@
 
 `validateParent` gains `label`: the parent must exist, not be deleted, share the label's workspace, and not be the label or one of its descendants (`chainReaches`). `create_label` and `update_labels` take `parent` (id or name, null for the top level) and check the same rules against the snapshot. `v1_surface.json` records the new field and properties (`-update`).
 
+### D7. The board: columns by direct sublabel, drops swap labels
+
+The layout is a per-device meta value `view-mode:label:<id>` (`loadLabelLayout` / `saveLabelLayout` in `lib/sections.ts`, beside the project's `view-mode:<id>`), read as List unless it is `board` and the label has sublabels. `lib/labelBoard.ts` holds the pure model: `labelBoardShape` (the direct sublabels in sidebar order and each one's subtree), `placeOnLabelBoard` (the first direct sublabel whose subtree holds one of the task's labels, else "No sublabel" when it carries the label) and `labelsAfterColumnMove` (drop the labels of the old column's subtree, add the new column's sublabel, or the label itself for "No sublabel"). Columns are `ListColumn`s keyed `sublabel:<id>` (`sublabel:` for "No sublabel") with a `sublabel` field, so `BoardView` draws them like the desk's status columns: no quick add, no fold, no section menu. Their cards are the label's own tasks and its sublabels' tasks, in the label's manual order (`compareManual`).
+
+Drops reuse the label page's own order (`useOwnOrder`, host `label`): a card dropped beside another card of its column reorders; beside a card of another column it goes through `across`, and a drop on the column itself through the board's `moveToSection`. Both write `dropInLabelColumn` (`lib/viewOrderMove.ts`, loaded with the first move): the task's `labels` and, with a place, the label's `manual_order`, in one undoable batch named "Moved to <column>". The board's Completed column and column folding are project features keyed by project; the label board leaves them out.
+
+- **Alternative: remove only the one label that placed the card.** Rejected: a task carrying "Meetings" and "1:1s" would stay in the "Meetings" column after a drop elsewhere.
+
 ### Data model impact
 
 One additive field, `label.parent_id`. Older clients ignore it and show labels flat. No image size or memory change, and no dependency.
 
 ### Interface budget
 
-The sidebar keeps its destinations. A label row gains only the indent and the chevron a project row has. The label page adds no chrome above its first row; sections come after the label's own tasks, so the two-row chrome limit holds. No task property and no scroll region is added. Alt+Up and Alt+Down already exist on label rows, and no new shortcut is registered.
+The sidebar keeps its destinations. A label row gains only the indent and the chevron a project row has. The label page adds no chrome above its first row; sections come after the label's own tasks, so the two-row chrome limit holds. No task property and no scroll region is added. Alt+Up and Alt+Down already exist on label rows, and no new shortcut is registered. The board's List/Board choice sits inside the label's display options, as a project's layout does, and its columns add no chrome row; Shift+Left and Shift+Right are the board's existing column moves.
 
 ### Proposal stories and patterns
 

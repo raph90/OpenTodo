@@ -82,3 +82,14 @@ export function useSubLabelPage(labelId: string | null, habitRecords: boolean, l
   const tasks = useMemo(() => (subLabelList?.moved.size ? own.filter((x) => !subLabelList.moved.has(x.id)) : own), [own, subLabelList])
   return { tasks, subLabelList }
 }
+
+/**
+ * A label board's cards (nested-labels D7): the page's own tasks and the open tasks of
+ * every sublabel at any depth, each once, narrowed by the page's filters as the sections are.
+ */
+export function labelBoardTasks(labelId: string, labels: readonly Label[], allTasks: readonly Task[], projects: readonly Project[],
+  own: readonly Task[], keep: ((task: Task) => boolean) | null): Task[] {
+  const sections = subLabelSections(labelId, labels, allTasks, projects, keep)?.sections ?? []
+  const seen = new Set(own.map((x) => x.id))
+  return [...own, ...sections.flatMap((s) => s.tasks).filter((x) => !seen.has(x.id))]
+}

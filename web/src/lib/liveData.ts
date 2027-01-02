@@ -11,9 +11,9 @@ import { CALENDAR_COMPLETED_META_KEY, DEFAULT_GRID_PREFS, GRID_PREFS_META_KEY, n
 import { hiddenIn, readCalendarsHidden } from './calendarVisibility'
 import { logicalToday } from './dates'
 import { isEventHidden, readEventsHidden } from './eventVisibility'
-import { useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
+import { useAllLabels, useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
 import { compareByPosition } from './ordering'
-import { loadCollapsedSections, loadListColumns, loadProjectCompleted, loadViewMode, type ProjectCompleted, type ProjectViewMode } from './sections'
+import { loadCollapsedSections, loadLabelLayout, loadListColumns, loadProjectCompleted, loadViewMode, type LabelLayout, type ProjectCompleted, type ProjectViewMode } from './sections'
 import type { CalendarEvent, CalendarSubscription, ProjectPrefs, Section, Task } from './types'
 import { ALL_WORKSPACES } from './workspaces'
 
@@ -60,6 +60,18 @@ export function useProjectLiveSections(projectId: string | null): Section[] {
 /** The project's layout on this device (board-view); 'list' outside a project. */
 export function useProjectViewMode(projectId: string | null): ProjectViewMode {
   return useLiveQuery(() => (projectId ? loadViewMode(projectId) : Promise.resolve('list' as const)), [projectId], 'list')
+}
+
+/** A label page's layout on this device (nested-labels D7); List for none. */
+export function useLabelLayout(labelId: string | null): LabelLayout {
+  return useLiveQuery(() => (labelId ? loadLabelLayout(labelId) : Promise.resolve('list' as const)), [labelId], 'list')
+}
+
+/** Whether a label's page shows its board: Board is chosen on this device and the label has sublabels (nested-labels D7). */
+export function useLabelBoardShown(labelId: string | null): boolean {
+  const layout = useLabelLayout(labelId)
+  const labels = useAllLabels()
+  return useMemo(() => !!labelId && layout === 'board' && labels.some((l) => l.parent_id === labelId && !l.deleted_at), [labelId, layout, labels])
 }
 
 /** The project's layout once read, with the project it is for (undefined while reading): a caller can wait for it (native-lists-android D5). */

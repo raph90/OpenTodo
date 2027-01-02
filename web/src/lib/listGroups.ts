@@ -248,6 +248,8 @@ export interface ListColumn {
   status?: RequestStatus | ''
   /** A shared board's column of one member (board-by-assignee); id '' holds the unassigned tasks. */
   assignee?: BoardPerson
+  /** A label board's column of one direct sublabel (nested-labels D7); null is "No sublabel". */
+  sublabel?: Label | null
 }
 
 /** A member of a shared project as a board column names them. */

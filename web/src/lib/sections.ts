@@ -219,6 +219,17 @@ export async function saveViewMode(projectId: string, mode: ProjectViewMode): Pr
   await setMeta(modeKey(projectId), mode)
 }
 
+/** A label page's layout on this device (nested-labels D7): List or Board, beside a project's under `view-mode:label:<id>`. */
+export type LabelLayout = 'list' | 'board'
+
+export async function loadLabelLayout(labelId: string): Promise<LabelLayout> {
+  return (await getMeta<string>(modeKey(`label:${labelId}`), 'list')) === 'board' ? 'board' : 'list'
+}
+
+export async function saveLabelLayout(labelId: string, layout: LabelLayout): Promise<void> {
+  await setMeta(modeKey(`label:${labelId}`), layout)
+}
+
 /**
  * Opens projects an import just created as boards on this device when they were
  * boards in the source app (OpenSpec change named-importers, design D8). Only the

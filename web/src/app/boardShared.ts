@@ -2,7 +2,7 @@
 // section's drop target or speak on the board without loading the board itself.
 import { resettable } from '../lib/moduleState'
 import type { RequestStatus } from '../lib/requests'
-import type { Section, Task } from '../lib/types'
+import type { Label, Section, Task } from '../lib/types'
 
 export interface BoardColumn {
   /** Section id, or '' for "No section". */
@@ -17,6 +17,8 @@ export interface BoardColumn {
   status?: RequestStatus | ''
   /** A shared board's column of one member (board-by-assignee): a drop assigns; id '' holds the unassigned tasks and a drop there unassigns. */
   assignee?: { id: string; name: string }
+  /** A label board's column of one direct sublabel (nested-labels D7): a drop swaps the sublabel; null is "No sublabel". */
+  sublabel?: Label | null
 }
 
 /** The drop target key of a section ('' = "No section"); shared with the list headings. */

@@ -48,6 +48,14 @@ export function ProjectDisplayLead({ mode, onChoose, columns }: {
     </>
   )
 }
+/** A label's layouts (nested-labels D7): a label with sublabels offers a board. */
+const LABEL_LAYOUTS = ['list', 'board'] as const
+
+/** The top of a label page's display options while the label has sublabels: List or Board, on this device. */
+export function LabelDisplayLead({ mode, onChoose }: { mode: 'list' | 'board'; onChoose: (m: ProjectViewMode) => void }) {
+  return <DisplayChoice label={t('Layout')} items={LABEL_LAYOUTS} value={mode} labels={LAYOUT_LABEL} icons={LAYOUT_ICON} attr="layout" onChange={onChoose} />
+}
+
 /** The project's display button names its layout ("Board ▾"), so List, Board and Timeline headers differ at a glance (header-diet). */
 export function LayoutTrigger({ mode }: { mode: ProjectViewMode }) {
   return <><span className="sr-only">{t('Display options')} </span>{LAYOUT_LABEL[mode]}<Icon name="chevron-down" size="sm" /></>
