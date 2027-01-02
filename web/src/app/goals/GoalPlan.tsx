@@ -162,7 +162,7 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   const landed = planLanded.use()
   useEffect(() => {
     if (!landed) return
-    reveal(weekStartOf(landed))
+    reveal(weekStartOf(landed.date))
     planLanded.set(null)
   }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
