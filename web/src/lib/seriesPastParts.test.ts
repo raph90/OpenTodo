@@ -20,6 +20,14 @@ describe('Also past ones with a part', () => {
     expect(changes.find((c) => c.entityId === occurrenceId('old', '2027-03-10'))?.patch).toMatchObject({ due: { date: '2027-03-10' }, day_part: null, evening: true })
   })
 
+  it('the same part: a record with its own part keeps its time (PR 228 review)', () => {
+    const morning = { due: { date: '2027-03-15' }, day_part: 'morning', evening: false }
+    const rec = occurrenceId('old', '2027-03-10')
+    const changes = planPast(series, morning, [old, series, { ...open, day_part: 'afternoon' } as Task])
+    expect(changes.find((c) => c.entityId === 'old')?.patch).toEqual({ due: { date: '2027-03-01' }, day_part: 'morning', evening: false })
+    expect(changes.find((c) => c.entityId === rec)).toBeUndefined()
+  })
+
   it('an earlier piece with its own part keeps its time', () => {
     const own = { ...old, day_part: 'afternoon' } as Task
     const changes = planPast(series, patch, [own, series, { ...open, day_part: 'afternoon' } as Task])

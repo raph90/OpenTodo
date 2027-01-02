@@ -73,7 +73,8 @@ function piecePatch(piece: Task, end: string | null, patch: Record<string, unkno
   if (pair.length && out.due && !(out.due as Due).time) {
     const at = piece as unknown as Record<string, unknown>, prev = before as unknown as Record<string, unknown>
     if (PART_FIELDS.some((f) => !same(at[f], prev[f]))) delete out.due
-    else for (const f of pair) if (!same(patch[f], at[f])) out[f] = patch[f]
+    // Sent even when unchanged, so planCarry sees the pair and spares a record with its own part (PR 228 review).
+    else for (const f of pair) out[f] = patch[f]
   }
   if (typeof patch.recurrence === 'string' && patch.recurrence !== before.recurrence) {
     const next = parseRule(patch.recurrence)
