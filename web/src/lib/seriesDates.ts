@@ -8,6 +8,7 @@ import { t } from './i18n'
 import { lineageRows } from './lineageRows'
 import type { Change } from './ops'
 import { exceptionOn, moveDates, seriesRule } from './recurring'
+import { partPatch, type DayPart } from './dayParts'
 import type { Due, Task } from './types'
 
 /** The date a change moves a task's due to, when it changes it. */
@@ -55,4 +56,14 @@ export function withNotMoved(label: string, refused: number): string {
 export function duePatch(task: Task | undefined, due: Due | null, today = logicalToday()): Record<string, unknown> {
   if (!task || !due || !seriesRule(task) || !task.due || task.due.date === due.date) return { due }
   return { ...moveDates(task, due.date, today), due }
+}
+
+/**
+ * A part write on `task` (part-from-time): on a timed task the time goes, and when that moves
+ * a zoned series' stored date its start and deadline move with it, as the Do on row writes
+ * (PR 225 review). `due` is the due the write starts from (a drop's new date), else the task's.
+ */
+export function partWrite(task: Task, part: DayPart | null, due: Due | null | undefined = task.due): Record<string, unknown> {
+  const patch = partPatch({ due: due ?? null }, part)
+  return patch.due ? { ...patch, ...duePatch(task, patch.due) } : patch
 }

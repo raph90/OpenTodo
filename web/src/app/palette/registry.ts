@@ -362,11 +362,11 @@ export function commands(ctx: PaletteContext): Command[] {
         tk.start === 'someday'
           ? { id: 'task:unpark', label: t('Bring back {title} from Someday', { title }), icon: 'archive', shortcut: keysOf('list.park'), run: () => unparkWithUndo(tk.id) }
           : { id: 'task:park', label: t('Park {title} in Someday', { title }), icon: 'archive', shortcut: keysOf('list.park'), run: () => parkWithUndo(tk.id) },
-        { id: 'task:evening', label: tk.evening ? t('Remove {title} from This Evening', { title }) : t('Mark {title} for This Evening', { title }), icon: 'moon', shortcut: keysOf('list.evening'), run: () => eveningUndoable(tk.id, !tk.evening) },
+        { id: 'task:evening', label: tk.evening ? t('Remove {title} from This Evening', { title }) : t('Mark {title} for This Evening', { title }), icon: 'moon', shortcut: keysOf('list.evening'), run: () => act(eveningUndoable(tk.id, !tk.evening)) },
         // Day parts (day-parts D4): the parts the task is not in, while the account uses them.
-        ...(ctx.dayParts ? ([...DAY_PARTS, null] as const).filter((part) => dayPartOf(tk) !== part).map((part): Command => ({
+        ...(ctx.dayParts ? ([...DAY_PARTS, null] as const).filter((part) => dayPartOf(tk) !== part || !!tk.due?.time).map((part): Command => ({
           id: `task:part:${part ?? 'none'}`, label: part ? t('Move {title} to {part}', { title, part: dayPartName(part) }) : t('Move {title} to Any time', { title }),
-          icon: part === 'evening' ? 'moon' : 'sun', keywords: 'day part morning afternoon evening', run: () => dayPartUndoable([tk.id], part).then(() => {}),
+          icon: part === 'evening' ? 'moon' : 'sun', keywords: 'day part morning afternoon evening', run: () => dayPartUndoable([tk.id], part).then((r) => { if (r.entry) showUndoToast(r.label, r.entry.id); else if (r.label) showUndoToast(r.label, null) }),
         })) : []),
         ...(ctx.timeSectors && !tk.recurrence ? [{ id: 'task:sector', label: t('Set time sector for {title}…', { title }), icon: 'calendar-range' as const, keywords: 'sector this week next week month quarter plan', run: () => sectorStep([tk.id], ctx.today) }] : []),
         { id: 'task:schedule', label: t('Schedule {title} in the Day view', { title }), icon: 'clock', shortcut: keysOf('list.schedule'), run: () => placeInDay(tk, ctx.today) },

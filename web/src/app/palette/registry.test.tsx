@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { afterEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from '../../lib/db'
-import { createTask, resetDeviceId } from '../../lib/ops'
+import { createTask, mutate, resetDeviceId } from '../../lib/ops'
 import { undoBatch } from '../../lib/undo'
 import type { Label, Project, Section, Task, User, View } from '../../lib/types'
 import type { ListState } from '../listActions'
@@ -98,6 +98,28 @@ describe('Version history (task-panel-timeline D4)', () => {
     stop()
     expect(asked).toEqual(['t1:history'])
     expect(location.pathname).toBe('/task/t1')
+  })
+})
+
+// part-from-time (PR 225 review): on a timed task every part is a change, since it drops the time.
+describe('day part commands', () => {
+  const list = { readOnly: () => false, open: () => {}, toggleComplete: () => {} } as unknown as ListState
+  const base: PaletteContext = { ...ctx, project: undefined, view: undefined, label: undefined, section: undefined, route: { view: 'inbox' }, dayParts: true }
+  const parts = (task: Task) => commands({ ...base, list, task }).filter((x) => x.id.startsWith('task:part:')).map((x) => x.id)
+  const task = { id: 't1', title: 'Gym', completed_at: null, deleted_at: null, evening: false, day_part: 'morning', due: { date: '2026-10-14' } } as unknown as Task
+
+  it('an untimed Morning task is offered the other parts only', () => {
+    expect(parts(task)).toEqual(['task:part:afternoon', 'task:part:evening', 'task:part:none'])
+  })
+  it('a timed task is offered every part, its own included', () => {
+    expect(parts({ ...task, due: { date: '2026-10-14', time: '14:00' } } as Task)).toEqual(['task:part:morning', 'task:part:afternoon', 'task:part:evening', 'task:part:none'])
+  })
+  it('a refused part choice says why (PR 225 review)', async () => {
+    const id = await createTask({ title: 'Water', recurrence: 'every day', due: { date: '2026-10-14', time: '09:00' } } as never)
+    await mutate('task', id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const habit = (await db.tasks.get(id))!
+    await commands({ ...base, list, task: habit }).find((x) => x.id === 'task:part:evening')!.run()
+    expect(bulkToast()?.label).toBe('Its times set its part of the day')
   })
 })
 

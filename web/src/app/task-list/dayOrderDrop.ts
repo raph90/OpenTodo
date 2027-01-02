@@ -68,7 +68,6 @@ export function dayOrderDrop(c: DayOrderContext, task: Task, target: string | nu
   else if (from.late) drop.date = from.late
   const part = to.part !== undefined ? to.part : to.byPart ? placedPart(anchor.task) : undefined
   if (part !== undefined && part !== partOf(task, c.parts)) drop.part = part
-  if (drop.part === null && c.parts && task.due?.time) return null
   // A line in another group that writes nothing (another priority or label group of Upcoming's Today) is refused.
   if (group !== origin && drop.date === undefined && drop.part === undefined) return null
   if ((drop.date !== undefined || drop.part !== undefined) && !c.canEdit(task)) return null

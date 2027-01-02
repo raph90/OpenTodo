@@ -96,7 +96,8 @@ export function eventEntries(blocks: readonly EventBlock[]): DayEntry[] {
 export function entryPart(entry: DayEntry, parts: boolean): DayPart | 'none' {
   if (entry.kind === 'habit') {
     if (!parts) return entry.part === 'evening' ? 'evening' : 'none'
-    return entry.part ?? partOfTime(entry.time!)
+    // A time gives the part (part-from-time); a part-only habit keeps its own.
+    return entry.time ? partOfTime(entry.time) : entry.part ?? 'none'
   }
   return parts ? partOfTime(entry.time) : 'none'
 }
