@@ -2349,6 +2349,10 @@
             "format": "date",
             "type": "string"
           },
+          "habit": {
+            "description": "A habit id (see list_habits): the log goes inside that habit's check-in on the log's day (\"Fish 150 g at Salad bar\"), still counting as any log. Refused when the habit has no done or tiny check-in that day, and with set_total.",
+            "type": "string"
+          },
           "id": {
             "description": "Activity id. Give id or name.",
             "type": "string"

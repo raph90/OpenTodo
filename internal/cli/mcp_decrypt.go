@@ -679,6 +679,22 @@ func (d *decrypter) fixTracking(ctx context.Context, obj, u map[string]any, id s
 		} else {
 			all = false
 		}
+	case obj["log_id"] != nil && obj["amount"] != nil && obj["date"] == nil: // get_habit: an activity inside a day's check-in (PR 218 review)
+		logID, _ := obj["log_id"].(string)
+		if _, ok := u["title"]; ok {
+			all = d.replace(ctx, u, "title", "task", id, "title") && all
+		}
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
+		}
+		if sealed, ok := obj["encrypted_note"].(string); ok {
+			if pt, err := crypt.Open(d.key, "habit_tally", logID, "note", sealed); err == nil {
+				u["note"] = pt
+				delete(obj, "encrypted_note")
+			} else {
+				all = false
+			}
+		}
 	case obj["amount"] != nil && obj["date"] != nil && u["note"] != nil && obj["task_id"] == nil: // an activity log, its note sealed in the row
 		if sealed, ok := obj["encrypted_note"].(string); ok {
 			if pt, err := crypt.Open(d.key, "habit_tally", id, "note", sealed); err == nil {
