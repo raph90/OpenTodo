@@ -56,7 +56,7 @@ var deviceTools = []deviceTool{
 	{name: "move_tasks", keep: []string{"ids", "project_id", "section_id"}},
 	{name: "schedule_tasks", keep: []string{"ids", "due"}},
 	{name: "create_project", keep: []string{"name", "color", "parent_id"}},
-	{name: "create_label", keep: []string{"name", "color"}},
+	{name: "create_label", keep: []string{"name", "color"}, drop: ", optionally as a sublabel of another label of its workspace (parent)"},
 	{name: "add_comment", keep: []string{"task_id", "body"}},
 	{name: "trash_tasks", keep: []string{"ids"}},
 }

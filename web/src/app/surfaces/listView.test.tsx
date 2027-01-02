@@ -5,11 +5,13 @@
 // folds it and the fold intent writes it; a board is not native.
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useDatabase } from '../../lib/db'
+import { act } from 'react'
+import { db, useDatabase } from '../../lib/db'
 import { setDateTime } from '../../lib/dates'
 import { publishEncryption } from '../../lib/e2ee'
 import { createLabel } from '../../lib/labels'
 import { setListDisplay } from '../../lib/listDisplay'
+import { subLabelFoldedKey } from '../../lib/listGroups'
 import { createProject, createTask, resetDeviceId, updateProject } from '../../lib/ops'
 import { createSection, saveViewMode, setSectionCollapsed } from '../../lib/sections'
 import { mockFetch, noPublicLinks, render, waitFor } from '../../ui/test-utils'
@@ -215,6 +217,20 @@ describe('the list view', () => {
     } finally {
       delete window.opentodoShell
     }
+  })
+
+  it("a label page's count keeps a folded sublabel section's tasks (nested-labels D3)", async () => {
+    const work = await createLabel({ name: 'Work' }); step()
+    const meet = await createLabel({ name: 'Meetings' }); step()
+    await db.labels.update(meet, { parent_id: work })
+    await createTask({ title: 'Plan', labels: [work] }); step()
+    await createTask({ title: 'Agenda', labels: [meet] }); step()
+    await createTask({ title: 'Room', labels: [meet] }); step()
+    const view = await same({ view: 'label', id: work }, 'Agenda')
+    expect(view.subtitle).toBe('3')
+    await act(async () => { toggleCollapsed(subLabelFoldedKey(meet)) })
+    await waitFor(() => !titlesSent(live!.view!).includes('Agenda'), 'the section folded')
+    expect(live!.view!.subtitle).toBe('3')
   })
 
   it('gives a project its colour and sections, and folds a section where the list does', async () => {

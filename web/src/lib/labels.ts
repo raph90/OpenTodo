@@ -9,7 +9,7 @@ import type { Label, Task } from './types'
 import { HUES } from '../ui/tokens/palette'
 import { t } from './i18n'
 import { uuid } from './ids'
-import { ownIn, readWorkspaceState, workspaceFields } from './workspaces'
+import { ownIn, Partition, readWorkspaceState, workspaceFields, type WorkspaceState } from './workspaces'
 import { buildTree, isDescendant, type Tree } from './tree'
 
 // The canonical hexes of the design-system palette (src/ui/tokens/palette.ts). The
@@ -74,22 +74,45 @@ export async function updateLabel(id: string, patch: Partial<Pick<Label, 'name' 
  * that is deleted, unknown or outside `labels` makes its child a root, and a cycle from
  * concurrent moves is broken at the label whose parent was set last (lib/tree).
  */
-export function labelTree(labels: readonly Label[]): Tree<Label> {
-  return buildTree(activeLabels([...labels]))
+export function labelTree(labels: readonly Label[], wsOf?: WorkspaceOf): Tree<Label> {
+  const live = activeLabels([...labels])
+  if (!wsOf) return buildTree(live)
+  // A parent in another workspace is no parent: the label shows at its own workspace's top level.
+  const byId = new Map(live.map((l) => [l.id, l]))
+  return buildTree(live, { parentId: (l) => {
+    const parent = l.parent_id ? byId.get(l.parent_id) : undefined
+    return parent && wsOf(parent.workspace_id) !== wsOf(l.workspace_id) ? null : l.parent_id
+  } })
 }
 
-/** Whether `id` may go under `parentId` (null: the top level): never under itself or one of its sublabels. */
-export function canNestLabel(id: string, parentId: string | null, labels: readonly Label[]): boolean {
+/** The workspace a stored workspace_id means: null, unknown and the default's own id read alike. */
+export type WorkspaceOf = (workspaceId: string | null | undefined) => string
+
+export function labelWorkspaceOf(state: WorkspaceState): WorkspaceOf {
+  const p = new Partition(state.defaultId, state.list.map((w) => w.id))
+  return (id) => p.own(id)
+}
+
+/**
+ * Whether `id` may go under `parentId` (null: the top level): never under itself or one of
+ * its sublabels, nor, with `wsOf`, under a label of another workspace.
+ */
+export function canNestLabel(id: string, parentId: string | null, labels: readonly Label[], wsOf?: WorkspaceOf): boolean {
   if (parentId === null) return true
   const live = labels.filter((l) => !l.deleted_at)
-  if (!live.some((l) => l.id === parentId)) return false
+  const parent = live.find((l) => l.id === parentId)
+  if (!parent) return false
+  const self = live.find((l) => l.id === id)
+  if (wsOf && self && wsOf(self.workspace_id) !== wsOf(parent.workspace_id)) return false
   return !isDescendant(parentId, id, live)
 }
 
 /** The current workspace's live labels and their tree: what the sidebar shows and a move reads. */
-async function labelContext(): Promise<{ live: Label[]; tree: Tree<Label> }> {
-  const live = activeLabels(ownIn(await readWorkspaceState(), await db.labels.toArray()))
-  return { live, tree: buildTree(live) }
+async function labelContext(): Promise<{ live: Label[]; tree: Tree<Label>; wsOf: WorkspaceOf }> {
+  const state = await readWorkspaceState()
+  const live = activeLabels(ownIn(state, await db.labels.toArray()))
+  const wsOf = labelWorkspaceOf(state)
+  return { live, tree: labelTree(live, wsOf), wsOf }
 }
 
 const siblingsOf = (tree: Tree<Label>, parent: string | null): Label[] =>
@@ -124,12 +147,12 @@ export async function reorderLabel(id: string, step: -1 | 1 | 'top' | 'bottom'):
  * the label's parent. Refused (false) for a parent that is the label itself or one of its sublabels.
  */
 export async function moveLabelTo(id: string, placement: Placement, parentId?: string | null): Promise<boolean> {
-  const { live, tree } = await labelContext()
+  const { live, tree, wsOf } = await labelContext()
   const node = tree.nodes.get(id)
   if (!node) return false
   const parent = parentId === undefined ? node.parent : parentId
   const reparent = parent !== node.parent || (parent === null && (node.item.parent_id ?? null) !== null)
-  if (reparent && !canNestLabel(id, parent, live)) return false
+  if (reparent && !canNestLabel(id, parent, live, wsOf)) return false
   const plan = planMove(siblingsOf(tree, parent), id, placement)
   if (plan === null) return false
   await writePositions(plan, reparent ? { id, patch: { parent_id: parent } } : undefined)

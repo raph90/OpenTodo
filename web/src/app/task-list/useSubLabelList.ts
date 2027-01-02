@@ -6,7 +6,8 @@
 import { useMemo } from 'react'
 import { appendTo } from '../../lib/collections'
 import { archivedIds, listed } from '../../lib/dayLists'
-import { labelTree } from '../../lib/labels'
+import { labelTree, type WorkspaceOf } from '../../lib/labels'
+import { useLabelWorkspaceOf } from '../../lib/localData'
 import type { SubLabelList } from '../../lib/listGroups'
 import { compareByPosition } from '../../lib/ordering'
 import { isOpenHabitRecord } from '../../lib/projectHabits'
@@ -24,8 +25,8 @@ export interface SubLabelPage extends SubLabelList {
  * list leaves out (a record whose habit is listed here as its row).
  */
 export function subLabelSections(labelId: string, labels: readonly Label[], allTasks: readonly Task[], projects: readonly Project[],
-  keep: ((task: Task) => boolean) | null, hidden: ((task: Task) => boolean) | null = null): SubLabelPage | undefined {
-  const node = labelTree(labels).nodes.get(labelId)
+  keep: ((task: Task) => boolean) | null, hidden: ((task: Task) => boolean) | null = null, wsOf?: WorkspaceOf): SubLabelPage | undefined {
+  const node = labelTree(labels, wsOf).nodes.get(labelId)
   if (!node?.children.length) return undefined
   const order = flattenTree(node.children)
   // Each sublabel's depth and place in sidebar order: a task's section is its deepest label, the first one on a tie.
@@ -51,7 +52,8 @@ export function subLabelSections(labelId: string, labels: readonly Label[], allT
 /** The page's sublabel sections, worked out again when the tasks, labels or filters change. */
 export function useSubLabelList(labelId: string | null, labels: readonly Label[], allTasks: readonly Task[], projects: readonly Project[],
   keep: ((task: Task) => boolean) | null, hidden: ((task: Task) => boolean) | null): SubLabelPage | undefined {
-  return useMemo(() => (labelId ? subLabelSections(labelId, labels, allTasks, projects, keep, hidden) : undefined), [labelId, labels, allTasks, projects, keep, hidden])
+  const wsOf = useLabelWorkspaceOf()
+  return useMemo(() => (labelId ? subLabelSections(labelId, labels, allTasks, projects, keep, hidden, wsOf) : undefined), [labelId, labels, allTasks, projects, keep, hidden, wsOf])
 }
 
 /**

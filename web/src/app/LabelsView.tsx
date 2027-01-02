@@ -2,10 +2,10 @@
 // (OpenSpec change labels-and-menus, group 5). Every write goes through lib/labels,
 // so it works offline and converges like any other edit.
 import { type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { useCollapsedLabels, useLabels, useProjects } from '../lib/localData'
+import { useCollapsedLabels, useLabels, useLabelWorkspaceOf, useProjects } from '../lib/localData'
 import { beginDrag } from '../lib/dnd'
 import {
-  LabelExistsError, createLabel, duplicateLabelIds, labelKey, labelTree, labelUsage,
+  LabelExistsError, createLabel, type WorkspaceOf, duplicateLabelIds, labelKey, labelTree, labelUsage,
   moveLabelTo, nestLabel, reorderLabel, subLabelCount, toggleCollapsedLabel, updateLabel,
 } from '../lib/labels'
 import { flattenTree, type Tree } from '../lib/tree'
@@ -126,14 +126,14 @@ const duplicateNote = () => t('Another label has this name. Merge them from the 
  * (sidebar-favourites D3); `edges` replaces the label order for Move up and Move down when
  * the menu is opened from the Favourites group.
  */
-export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () => void; move: (to: -1 | 1) => unknown; pin?: { checked: boolean; toggle: () => unknown }; duplicate?: boolean; /** The page's own items (Print…), before Delete. */ more?: ActionItem[]; /** The keys the row the menu belongs to answers (F2 on a label's row, Alt+↑/↓ there and in Favourites). */ keys?: { rename?: boolean; move?: boolean } }, edges?: { first: boolean; last: boolean }): ActionGroup[] {
+export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () => void; move: (to: -1 | 1) => unknown; pin?: { checked: boolean; toggle: () => unknown }; duplicate?: boolean; /** The page's own items (Print…), before Delete. */ more?: ActionItem[]; /** The keys the row the menu belongs to answers (F2 on a label's row, Alt+↑/↓ there and in Favourites). */ keys?: { rename?: boolean; move?: boolean }; /** The labels' workspaces: Move to offers only the label's own. */ wsOf?: WorkspaceOf }, edges?: { first: boolean; last: boolean }): ActionGroup[] {
   const others = labels.filter((l) => l.id !== label.id)
   // Move up and Move down step among the label's siblings (nested-labels D2).
-  const own = edges ?? siblingEdges(labelTree(labels), label.id)
+  const own = edges ?? siblingEdges(labelTree(labels, a.wsOf), label.id)
   const first = own.first
   const last = own.last
   // Move to (nested-labels D2): the keyboard way to nest; never under itself or one of its sublabels.
-  const targets: MoveTarget[] = [{ id: '', name: t('Top level'), path: [] }, ...moveTargets(label, labels)]
+  const targets: MoveTarget[] = [{ id: '', name: t('Top level'), path: [] }, ...moveTargets(label, labels, a.wsOf)]
   const moveTo: ActionItem = { kind: 'picker', id: 'move-to', label: t('Move to'), icon: 'folder-input', picker: {
     title: t('Move to'), placeholder: t('Find a label…'), source: targets, getKey: (x: MoveTarget) => x.id || TOP, getLabel: (x: MoveTarget) => x.name, getPath: (x: MoveTarget) => x.path,
     selected: [label.parent_id ?? TOP], rankContext: 'label-move',
@@ -163,9 +163,10 @@ const TOP = '__top__'
 interface MoveTarget { id: string; name: string; path: string[] }
 
 /** The labels a label may move under, in sidebar order with their paths: not itself, not one of its sublabels. */
-export function moveTargets(label: Label, labels: Label[]): MoveTarget[] {
-  // One pass over the tree: the label's own subtree once, each path from its parent's.
-  const tree = labelTree(labels)
+export function moveTargets(label: Label, labels: Label[], wsOf?: WorkspaceOf): MoveTarget[] {
+  // One pass over the tree: the label's own subtree once, each path from its parent's; with
+  // `wsOf`, only the labels of its own workspace (All workspaces lists several).
+  const tree = labelTree(labels, wsOf)
   const self = tree.nodes.get(label.id)
   const own = new Set(self ? flattenTree([self]).map((n) => n.id) : [label.id])
   const paths = new Map<string, string[]>()
@@ -174,7 +175,7 @@ export function moveTargets(label: Label, labels: Label[]): MoveTarget[] {
     const parent = n.parent ? tree.nodes.get(n.parent) : undefined
     const path = parent ? [...(paths.get(parent.id) ?? []), parent.item.name] : []
     paths.set(n.id, path)
-    if (!own.has(n.id)) out.push({ id: n.id, name: n.item.name, path })
+    if (!own.has(n.id) && (!wsOf || wsOf(n.item.workspace_id) === wsOf(label.workspace_id))) out.push({ id: n.id, name: n.item.name, path })
   }
   return out
 }
@@ -198,7 +199,8 @@ export interface LabelTreeRow { label: Label; depth: number; hasChildren: boolea
  */
 export function useLabelTree(labels: Label[], flat?: Label[]) {
   const collapsed = useCollapsedLabels()
-  const tree = useMemo(() => labelTree(labels), [labels])
+  const wsOf = useLabelWorkspaceOf()
+  const tree = useMemo(() => labelTree(labels, wsOf), [labels, wsOf])
   const rows = useMemo<LabelTreeRow[]>(() => flat
     ? flat.map((label) => ({ label, depth: 0, hasChildren: false, folded: false }))
     : flattenTree(tree.roots, (id) => collapsed.has(id)).map((n) => ({ label: n.item, depth: n.depth, hasChildren: n.children.length > 0, folded: collapsed.has(n.id) })), [flat, tree, collapsed])
@@ -298,11 +300,12 @@ export function LabelRow({ label, labels, count, duplicate, route, drop, onDragS
   const refocus = useRef(false)
   const active = route.view === 'label' && route.id === label.id
   // The place among its siblings, which a keyboard move changes (nested-labels D2).
+  const wsOf = useLabelWorkspaceOf()
   const peers = useMemo(() => {
-    const forest = labelTree(labels)
+    const forest = labelTree(labels, wsOf)
     const parent = forest.nodes.get(label.id)?.parent ?? null
     return (parent ? forest.nodes.get(parent)?.children ?? [] : forest.roots).map((n) => n.id)
-  }, [labels, label.id])
+  }, [labels, label.id, wsOf])
   const index = peers.indexOf(label.id)
 
   // After a keyboard move the row re-renders in its new place: keep focus on it and announce where it went.
@@ -339,7 +342,7 @@ export function LabelRow({ label, labels, count, duplicate, route, drop, onDragS
     rowKeys(e)
   }
   const pinned = useIsFavourite('label', label.id)
-  const groups = labelMenuGroups(label, labels, { rename: startRename, move, pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) }, duplicate, keys: { rename: true, move: true } })
+  const groups = labelMenuGroups(label, labels, { rename: startRename, move, pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) }, duplicate, keys: { rename: true, move: true }, wsOf })
 
   return (
     <div ref={row} data-label-row={label.id} data-menu-row data-drop-target={`label:${label.id}`} data-task-drop={taskDrop.label(label.id)} data-active={active || undefined} data-find-active={findActive || undefined}
@@ -398,7 +401,9 @@ export function LabelMenu({ label, within, className = '', extra = [] }: { label
   const pinned = useIsFavourite('label', label.id)
   const [renaming, setRenaming] = useState(false)
   const inFavourites = within === 'favourites'
+  const wsOf = useLabelWorkspaceOf()
   const groups = labelMenuGroups(label, labels, {
+    wsOf,
     rename: () => setRenaming(true),
     move: (d) => (inFavourites ? moveFavourite('label', label.id, d) : reorderLabel(label.id, d)),
     pin: { checked: pinned, toggle: () => setFavourite('label', label.id, !pinned) },

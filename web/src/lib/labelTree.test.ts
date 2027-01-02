@@ -4,13 +4,15 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import {
-  addLabel, canNestLabel, createLabel, labelTree, moveLabelTo, nestLabel, reorderLabel, subLabelCount,
+  addLabel, canNestLabel, createLabel, labelTree, labelWorkspaceOf, moveLabelTo, nestLabel, reorderLabel, subLabelCount,
 } from './labels'
 import { flattenTree } from './tree'
 import { deleteLabelUndoable, mergeLabelsUndoable } from './undoActions'
 import { undoBatch } from './undo'
 import { createTask, resetDeviceId } from './ops'
 import type { Label } from './types'
+import type { WorkspaceState } from './workspaces'
+import { moveTargets } from '../app/LabelsView'
 
 const children = (id: string, ls: Label[]) => labelTree(ls).nodes.get(id)?.children.map((n) => n.id) ?? []
 
@@ -28,6 +30,27 @@ const label = (id: string, parent: string | null, position: number, extra: Parti
 async function tree() {
   return labelTree(await db.labels.toArray())
 }
+
+describe('labels of several workspaces (All workspaces)', () => {
+  const state = { current: 'def', defaultId: 'def', list: [{ id: 'def', name: 'Personal', default: true }, { id: 'side', name: 'Side', default: false }] } as unknown as WorkspaceState
+  const wsOf = labelWorkspaceOf(state)
+  // Work in the default workspace (null), Meetings in it by its own id, Side in another workspace.
+  const ls = [label('work', null, 1), label('meet', 'work', 1, { workspace_id: 'def' }), label('side', null, 2, { workspace_id: 'side' }), label('stray', 'work', 3, { workspace_id: 'side' })]
+
+  it('null and the default workspace id are one workspace; a parent in another is no parent', () => {
+    const t = labelTree(ls, wsOf)
+    expect(children('work', ls)).toEqual(['meet', 'stray'])
+    expect(t.nodes.get('meet')!.parent).toBe('work')
+    expect(t.nodes.get('stray')!.parent).toBeNull()
+  })
+
+  it('refuses nesting under a label of another workspace, and Move to never offers one', () => {
+    expect(canNestLabel('side', 'work', ls, wsOf)).toBe(false)
+    expect(canNestLabel('meet', 'work', ls, wsOf)).toBe(true)
+    expect(moveTargets(ls[2], ls, wsOf).map((x) => x.id)).toEqual(['stray'])
+    expect(moveTargets(ls[1], ls, wsOf).map((x) => x.id)).toEqual(['work'])
+  })
+})
 
 describe('the label tree', () => {
   it('nests by parent_id, siblings by position, and walks every depth', () => {

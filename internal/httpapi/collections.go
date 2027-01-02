@@ -403,11 +403,15 @@ func (s *Server) validateLabelParent(ctx context.Context, uid, id string, body m
 	if parent == nil || parent.Deleted() {
 		return fmt.Errorf("%w: label.parent_id: parent label not found", errInvalidParent)
 	}
-	ws := idOf(body["workspace_id"])
-	if _, has := body["workspace_id"]; !has && existing != nil {
-		ws = idOf(existing["workspace_id"])
+	wsOf, err := s.workspaceKey(ctx, uid)
+	if err != nil {
+		return err
 	}
-	if idOf(parent["workspace_id"]) != ws {
+	ws := body["workspace_id"]
+	if _, has := body["workspace_id"]; !has && existing != nil {
+		ws = existing["workspace_id"]
+	}
+	if wsOf(parent["workspace_id"]) != wsOf(ws) {
 		return fmt.Errorf("%w: label.parent_id: parent must be in the same workspace", errInvalidParent)
 	}
 	cycle, err := s.chainReaches(ctx, uid, "label", parentID, parent, id)
@@ -418,6 +422,27 @@ func (s *Server) validateLabelParent(ctx context.Context, uid, id string, body m
 		return fmt.Errorf("%w: label.parent_id: parent is a sublabel of the label", errInvalidParent)
 	}
 	return s.validateLabelChildren(ctx, uid, id, body, existing)
+}
+
+// workspaceKey maps a stored workspace_id to the workspace it means: null and the
+// default workspace's own id are the same workspace, so both read as "".
+func (s *Server) workspaceKey(ctx context.Context, uid string) (func(json.RawMessage) string, error) {
+	list, err := s.sync.Workspaces(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	def := ""
+	for _, w := range list {
+		if w.Default {
+			def = w.ID
+		}
+	}
+	return func(v json.RawMessage) string {
+		if id := idOf(v); id != def {
+			return id
+		}
+		return ""
+	}, nil
 }
 
 // validateLabelMove checks a write that keeps a label's parent: a new workspace_id
@@ -431,7 +456,11 @@ func (s *Server) validateLabelMove(ctx context.Context, uid, id string, body map
 		if err != nil {
 			return err
 		}
-		if parent != nil && !parent.Deleted() && idOf(parent["workspace_id"]) != idOf(body["workspace_id"]) {
+		wsOf, err := s.workspaceKey(ctx, uid)
+		if err != nil {
+			return err
+		}
+		if parent != nil && !parent.Deleted() && wsOf(parent["workspace_id"]) != wsOf(body["workspace_id"]) {
 			return fmt.Errorf("%w: label.workspace_id: a sublabel stays in its parent's workspace; move the parent, or set parent_id to null", errInvalidParent)
 		}
 	}
@@ -441,7 +470,14 @@ func (s *Server) validateLabelMove(ctx context.Context, uid, id string, body map
 // validateLabelChildren refuses a workspace_id that would leave the label's sublabels
 // in another workspace than their parent.
 func (s *Server) validateLabelChildren(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
-	if _, moves := body["workspace_id"]; !moves || existing == nil || idOf(body["workspace_id"]) == idOf(existing["workspace_id"]) {
+	if _, moves := body["workspace_id"]; !moves || existing == nil {
+		return nil
+	}
+	wsOf, err := s.workspaceKey(ctx, uid)
+	if err != nil {
+		return err
+	}
+	if wsOf(body["workspace_id"]) == wsOf(existing["workspace_id"]) {
 		return nil
 	}
 	labels, err := s.sync.List(ctx, uid, "label", false)
