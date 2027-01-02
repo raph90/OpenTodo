@@ -217,6 +217,26 @@ it('folds a goal\'s monthly circles with the goal in the Plan tab\'s Month', asy
   await page.unmount()
 })
 
+// PR 227 review: a goal folded where it has dated items, in a month it has only monthly circles.
+it('shows a folded goal\'s monthly circles in a month where no week gives it a heading', async () => {
+  const g = await createGoal({ title: 'Wedding ready', start_date: '2026-01-12', target_date: '2026-03-31' })
+  const read = await habit('Read a chapter', { habit_target: 4, habit_period: 'month' })
+  await setGoalLink(g, 'habit', read)
+  const wedding = await createProject({ name: 'Wedding' })
+  await createTask({ title: 'Book the band', project_id: wedding, due: { date: '2026-01-15' } })
+  await setGoalLink(g, 'project', wedding)
+  const page = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q('[data-plan-length]'), 'switch')
+  await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
+  await waitFor(() => !!q(`[data-plan-goal-fold="${g}"]`), 'the goal heading')
+  await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 0, 'folded')
+  await click(q('[data-plan-next]')!)
+  await waitFor(() => qa('[data-plan-month-extras] [data-plan-circle]').length === 4, 'February\'s circles')
+  expect(q(`[data-plan-goal-fold="${g}"]`)).toBeNull()
+  await page.unmount()
+})
+
 it('opens a linked habit\'s note without a record to write through, so the day is created', async () => {
   const { checkInItems } = await import('./planCheckIn')
   const { dayNote } = await import('../habits/dayNoteStore')

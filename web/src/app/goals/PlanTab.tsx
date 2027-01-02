@@ -211,6 +211,14 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     )
   })
 
+  // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
+  const weeks = blocks.map((block) => {
+    const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
+    return { block, v: !planning && !dragOpens(drag, block.from, block.to) && v.total === 0 ? null : v }
+  })
+  // The goals a shown week gives a heading (and so a fold).
+  const headed = new Set(weeks.flatMap(({ v }) => v?.goals.map((g) => g.goalId) ?? []))
+
   return (
     <PlanHabitsProvider tasks={tasks}>
     <div data-plan-tab>
@@ -234,12 +242,10 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
         : <>
           {summary && <p className="mb-4 px-2 text-meta tabular-nums text-muted" data-plan-summary><Tally kept={view.kept} counted={view.counted} pending={view.pending} /></p>}
           {/* A month's circles and sector tasks, whose periods no week holds, once above its weeks (PR 202 review). */}
-          {/* By goal, a folded goal's month extras fold with it (PR 227 review). */}
-          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.filter((g) => byDay || openAt(`goal:${g.goalId}`, true)).map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
-          {blocks.map((block) => {
-            // A week of Month holds its whole week's circles and sector tasks, also where the month cuts it.
-            const v = blocks.length === 1 ? view : planPeriod(block, ids, tasks, ctx, links, periodOf('week', block.from, weekOf))
-            if (!planning && !dragOpens(drag, block.from, block.to) && v.total === 0) return null
+          {/* By goal, a folded goal's month extras fold with it, where a week shows its heading to open it again (PR 227 review). */}
+          {blocks.length > 1 && <div data-plan-month-extras>{(() => { const seen = new Set<string>(); return view.goals.filter((g) => byDay || !headed.has(g.goalId) || openAt(`goal:${g.goalId}`, true)).map((g) => extras(g, byDay ? seen : undefined, 'month')) })()}</div>}
+          {weeks.map(({ block, v }) => {
+            if (!v) return null
             if (blocks.length === 1) return <Fragment key={block.from}>{byDay ? dayList(block, v) : goalList(v)}</Fragment>
             const open = isOpen(block)
             return (
