@@ -37,6 +37,9 @@ export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod'
 export interface PlanLanding { date: string; taskId?: string }
 export const planLanded = createStore<PlanLanding | null>('goalPlanLanded', null)
 
+/** What a landing watches for: a record's series (a moved check-in writes another record of it), else the task itself (PR 227 review). */
+export const landingKey = (task: Pick<Task, 'id' | 'series_id'>) => task.series_id ?? task.id
+
 /** Whether the tasks show a drop's own write yet: the moved task, or a record of it, on the day it landed on. */
 export const dropReflected = (tasks: readonly Pick<Task, 'id' | 'series_id' | 'due' | 'deleted_at'>[], drop: PlanLanding) =>
   !drop.taskId || tasks.some((x) => !x.deleted_at && (x.id === drop.taskId || x.series_id === drop.taskId) && x.due?.date === drop.date)

@@ -320,6 +320,12 @@ it('reads a drop as reflected only once its task is on the day it landed on', as
   expect(dropReflected([other, { ...(before as object), due: { date: '2026-02-10' } } as never], drop)).toBe(true)
   // A habit's record of the moved series, on that day.
   expect(dropReflected([{ id: 'rec', series_id: 'speech', due: { date: '2026-02-10' }, deleted_at: null } as never], drop)).toBe(true)
+  // A planned check-in moved to another day: the landing watches its habit, and the new record is another occurrence of it.
+  const { landingKey } = await import('./planLinked')
+  const source = { id: 'occ-gym-0210', series_id: 'gym' }
+  const moved = { date: '2026-02-12', taskId: landingKey(source) }
+  expect(dropReflected([{ id: 'occ-gym-0212', series_id: 'gym', due: { date: '2026-02-12' }, deleted_at: null } as never], moved)).toBe(true)
+  expect(landingKey({ id: 'speech', series_id: null })).toBe('speech')
   // A circle placed on a day moves no task: the next change reads.
   expect(dropReflected([], { date: '2026-02-10' })).toBe(true)
 })

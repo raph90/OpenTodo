@@ -14,7 +14,7 @@ import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKe
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOnto, dragOpens, dropReflected, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
+import { completeItem, dragOnto, dragOpens, dropReflected, itemMove, landingKey, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
@@ -353,7 +353,7 @@ function PlanRow({ item, today, names, note, days }: { item: PlanItem; today: st
     <li className="group flex min-h-11 items-center gap-1 rounded-control px-2 hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="plan-tab-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
       // Dragged through the period's drag state, so folded days open to take it (PR 227 review).
-      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move, task.id) }}>
+      onPointerDown={(e) => { if (move && days.length && !(e.target as HTMLElement).closest('[data-plan-check],[aria-haspopup]')) dragOnto(e, task.title, { from: days[0], to: days[days.length - 1] }, move, landingKey(task)) }}>
       <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className="group/tick -ms-2 flex size-10 shrink-0 items-center justify-center pointer-coarse:size-11" data-plan-check>
         {/* The tap area is the row's height; the circle keeps a tick's size. A habit's check-in shows its day's mark (goal-plan-check-ins). */}
