@@ -110,11 +110,13 @@ export function SectionMark({ section }: { section: Pick<Section, 'color' | 'ico
   return dot
 }
 
-export function SectionHeader({ section, name: heading, count, layout, editable, first, last, collapsed, onToggleCollapse, onAdd, completed = 0, revealed = false, onReveal, onFold }: {
+export function SectionHeader({ section, name: heading, label, count, layout, editable, first, last, collapsed, onToggleCollapse, onAdd, completed = 0, revealed = false, onReveal, onFold }: {
   /** null: the "No section" heading. */
   section: Section | null
   /** A column that is not a section names itself (the board's Completed column). */
   name?: string
+  /** A sublabel's column (nested-labels D7): named by the person, with the label's icon. */
+  label?: { icon?: string | null }
   count: number
   layout: 'list' | 'board'
   /** Editors and above (project-sharing roles); viewers get no menu or quick add. */
@@ -194,7 +196,7 @@ export function SectionHeader({ section, name: heading, count, layout, editable,
   // A coloured section tints its header, in the list and on the board (section-tint).
   return (
     <div data-section-heading={section?.id ?? ''} onKeyDown={editable && section && !renaming ? onRowKey : undefined}>
-      <ListGroupHeader title={titleNode} count={count} bar={layout === 'board' ? false : undefined} kind={section ? 'named' : 'generated'}
+      <ListGroupHeader title={titleNode} count={count} bar={layout === 'board' ? false : undefined} kind={section || label ? 'named' : 'generated'} icon={label?.icon}
         hue={hue}
         collapsed={collapsed} onToggle={onToggleCollapse}
         note={count === 0 && completed > 0 ? (

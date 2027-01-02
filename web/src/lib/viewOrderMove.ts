@@ -26,6 +26,7 @@ import { compareDueWithParts } from './dayLists'
 import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
 import { partWrite, refusedSeries, seriesDateRefusal } from './seriesDates'
+import { LABEL_COLUMN, labelBoardShape, labelsAfterColumnMove } from './labelBoard'
 
 /** The row whose personal order the page shows; the day order's page names the sort a first move switches. */
 export interface OrderHost {
@@ -285,6 +286,31 @@ export async function dropInViewGroup(host: OrderHost, tasks: readonly Task[], m
   const batch = order ? [...proposed, { entity: host.entity, entityId: host.id, patch: order, base: baseOf(host) }] : proposed
   const entry = await applyBatch(batch, { source: 'action', label })
   return { entry, label, id }
+}
+
+/**
+ * A card moved to another column of a label's board (nested-labels D7): the task's labels
+ * swap, and with `at` the card also takes that place in the label's manual order, in one
+ * undoable batch. `tasks` are the board's cards. Null when nothing changes.
+ */
+export async function dropInLabelColumn(labelId: string, tasks: readonly Task[], moved: string, toKey: string, at?: ViewPlacement): Promise<UndoableResult | null> {
+  const host: OrderHost = { entity: 'label', id: labelId }
+  const row = await hostRow(host)
+  const task = await db.tasks.get(moved)
+  if (!row || !task || task.deleted_at) return null
+  const shape = labelBoardShape(labelId, await db.labels.toArray())
+  if (!shape) return null
+  const labels = labelsAfterColumnMove(task, shape, toKey)
+  const order = at ? await orderPatch(host, row, tasks, moved, at) : null
+  if (!labels && !order) return null
+  const to = toKey.slice(LABEL_COLUMN.length)
+  const name = to ? shape.children.find((c) => c.label.id === to)?.label.name ?? '' : t('No sublabel')
+  const label = labels ? t('Moved to {target}', { target: name }) : t('Order changed')
+  await getDeviceId()
+  const proposed = labels ? await toProposed([{ entity: 'task', entityId: moved, patch: { labels } }], await membershipMap()) : []
+  const batch = order ? [...proposed, { entity: host.entity, entityId: host.id, patch: order, base: baseOf(host) }] : proposed
+  const entry = await applyBatch(batch, { source: 'action', label })
+  return { entry, label }
 }
 
 /**

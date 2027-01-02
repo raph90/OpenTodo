@@ -24,7 +24,7 @@ import { useSpaces } from '../lib/sidebarSpace'
 import { describeRejected } from '../lib/sharing'
 import { dismissRejected, useSyncStatus } from '../lib/sync'
 import { canonicalPath, navigate, offersQuickAdd, useRoute, type Route } from './router'
-import { useProjectViewMode } from '../lib/liveData'
+import { useLabelBoardShown, useProjectViewMode } from '../lib/liveData'
 import type { ListRoute } from './task-list/useListModel'
 import { SIDEBAR_COLLAPSED_REM, SIDEBAR_DEFAULT_REM, SIDEBAR_MAX_REM, SIDEBAR_MIN_REM, setSidebarCollapsed, setSidebarWidth } from './sidebarLayout'
 import { Sidebar } from './Sidebar'
@@ -119,7 +119,9 @@ export function preloadPhoneLink() {
 /** A task list: the phone UI's list below 768 px (phone-lists D7); a project in another layout keeps the present screen. */
 function ListScreen({ route, user, phoneUi, onMenu }: { route: ListRoute; user: User; phoneUi: boolean; onMenu: () => void }) {
   const layout = useProjectViewMode(phoneUi && route.view === 'project' ? route.id : null)
-  if (!phoneUi || layout !== 'list') return <TaskListView userId={user.id} userRole={user.role} route={route} />
+  // A label's board (nested-labels D7) keeps the present screen too, as a project's does.
+  const labelBoard = useLabelBoardShown(phoneUi && route.view === 'label' ? route.id : null)
+  if (!phoneUi || layout !== 'list' || labelBoard) return <TaskListView userId={user.id} userRole={user.role} route={route} />
   return <Suspense fallback={null}><PhoneList route={route} userId={user.id} userRole={user.role} onMenu={onMenu} /></Suspense>
 }
 /** The phone UI around the screens below 768 px (phone-all-screens): every page's header is the phone's. */

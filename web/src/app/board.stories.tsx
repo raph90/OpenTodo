@@ -3,10 +3,13 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import type { Task } from '../lib/types'
 import { BoardView, type BoardColumn } from './BoardView'
 import { COMPLETED_COLUMN } from '../lib/listGroups'
-import { HEX, label, project, seeded, seedProjectWithSections, storyUser, task, TODAY, TOMORROW, withClock, withSeed } from './stories/fixtures'
+import { HEX, label, project, seedBase, seeded, seedProjectWithSections, storyUser, task, TODAY, TOMORROW, withClock, withSeed } from './stories/fixtures'
 import { TaskCard } from './TaskRow'
 import { hueFor } from '../ui'
 import { TaskListView } from './TaskListView'
+import { createTask, mutate } from '../lib/ops'
+import { createLabel } from '../lib/labels'
+import { saveLabelLayout } from '../lib/sections'
 
 // Core screen: the board (OpenSpec change ux-overhaul, task 8.7; sections-and-boards
 // "Board columns", "Card content", "Board on a phone"). The project page in board
@@ -24,6 +27,38 @@ export const ProjectBoard: StoryObj = {
   render: () => (
     <div className="-m-4 h-[44rem] overflow-y-auto bg-canvas">
       <TaskListView route={{ view: 'project', id: seeded.website }} userId={storyUser.id} userRole={storyUser.role} />
+    </div>
+  ),
+}
+
+/**
+ * A label's board (nested-labels D7): "No sublabel", then a column per direct sublabel; a
+ * 1:1s task counts under Meetings, and a task in two sibling sublabels shows in the first.
+ */
+export const LabelBoard: StoryObj = {
+  ...withSeed(async () => {
+    await seedBase()
+    const work = seeded.labelWork = await createLabel({ name: 'Work', color: HEX.blue })
+    const sub = async (name: string, color: string, parent: string, position: number) => {
+      const id = await createLabel({ name, color })
+      await mutate('label', id, { parent_id: parent, position })
+      return id
+    }
+    const meetings = await sub('Meetings', HEX.green, work, 1)
+    const reviews = await sub('Reviews', HEX.orange, work, 2)
+    const hiring = await sub('Hiring', HEX.violet, work, 3)
+    const ones = await sub('1:1s', HEX.slate, meetings, 1)
+    await createTask({ title: 'Plan the quarter', labels: [work], priority: 2 })
+    await createTask({ title: 'Agenda for Monday', labels: [meetings, seeded.waiting] })
+    await createTask({ title: 'Notes for Sam', labels: [ones] })
+    await createTask({ title: 'Review the pricing PR', labels: [reviews], priority: 1 })
+    await createTask({ title: 'Write the job post', labels: [hiring, reviews] })
+    await createTask({ title: 'Screen three candidates', labels: [hiring], estimate_minutes: 90 })
+    await saveLabelLayout(work, 'board')
+  }),
+  render: () => (
+    <div className="-m-4 h-[44rem] overflow-y-auto bg-canvas">
+      <TaskListView route={{ view: 'label', id: seeded.labelWork }} userId={storyUser.id} userRole={storyUser.role} />
     </div>
   ),
 }

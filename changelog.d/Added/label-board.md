@@ -1,0 +1,1 @@
+Label board: a label with sublabels can show as a board, chosen under **Layout** in its display options on each device. Its columns are **No sublabel**, then each direct sublabel; dragging a card to another column swaps that sublabel and keeps the task's other labels, with Undo.

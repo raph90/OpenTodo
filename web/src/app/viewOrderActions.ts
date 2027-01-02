@@ -30,3 +30,8 @@ export function stepInView(host: OrderHost, tasks: readonly Task[], group: reado
 export function dropInView(host: OrderHost, tasks: readonly Task[], moved: string, drop: GroupDrop): Promise<boolean> {
   return writer().then((w) => withListTransition(1, () => w.dropInViewGroup(host, tasks, moved, drop))).then(offerUndo)
 }
+
+/** A card moved to another column of a label's board (nested-labels D7), placed at `at` when given: "Moved to <column>" with Undo. */
+export function dropInLabelBoard(labelId: string, tasks: readonly Task[], moved: string, toKey: string, at?: ViewPlacement): Promise<boolean> {
+  return writer().then((w) => withListTransition(1, () => w.dropInLabelColumn(labelId, tasks, moved, toKey, at))).then(offerUndo)
+}

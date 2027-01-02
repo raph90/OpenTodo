@@ -16,7 +16,7 @@ import { upcomingHabitRows } from '../../lib/upcomingHabits'
 import { drawsAsHabitRow, isOpenHabitRecord } from '../../lib/projectHabits'
 import { assigneeColumns, boardColumns, boardPeople, orderColumns, requestColumns, type SectionBucket, completedBySection, completedRows, completedInOrder, completedForView, completedNewestFirst, patchCompletedForView, withCompletedInPlace, completedOpenKey, emptySectionsOpenKey, hideEmptySections, keepGroups, listGroups, patchCompletedBySection, patchTreeParts, patchViewTasks, siblingPositions, tasksForView, treeParts, type ListGroup, type ListScope, type TreeParts, viewPatchContext } from '../../lib/listGroups'
 import { buildProjectTree, type ProjectNode } from '../../lib/projects'
-import { useAllLabels, useCollapsedSections, useListColumnsPref, useLiveProjects, useMemberships, useProjectPrefsRow, useProjectSectionRows, useProjectCompleted, useProjectViewMode } from '../../lib/liveData'
+import { useAllLabels, useCollapsedSections, useListColumnsPref, useLiveProjects, useMemberships, useProjectPrefsRow, useProjectSectionRows, useProjectCompleted, useProjectViewMode, useLabelLayout } from '../../lib/liveData'
 import { listDisplayOf, DISPLAY_KINDS, type DisplayScope, type ListDisplay } from '../../lib/listDisplay'
 import { useListDisplay } from './useListDisplay'
 import type { FieldPlacement } from '../../lib/fieldTree'
@@ -37,7 +37,7 @@ import { LOGBOOK_PAGE, logbookGroups } from '../../lib/logbook'
 import { filterCompleted, useCompletedDisplay } from '../../lib/completedDisplay'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { liveProgress } from '../../lib/subtasks'
-import type { FieldDef, Membership, Project, RowProperty, Section, Task } from '../../lib/types'
+import type { FieldDef, Label, Membership, Project, RowProperty, Section, Task } from '../../lib/types'
 import { inToday, otherPeople, upcomingDate } from '../../lib/views'
 import { membersFrom } from '../../lib/filter/evaluate'
 import { DESKTOP_HEADER_QUERY, useMediaQuery } from '../../ui'
@@ -58,7 +58,8 @@ import { useUpcomingGroups } from './upcomingProjections'
 import { isReusable } from '../../lib/reusable'
 import { scoreOf, useUrgencyOf } from '../useUrgency'
 import { useSubProjectList } from './useSubProjectList'
-import { useSubLabelList } from './useSubLabelList'
+import { labelBoardTasks, useSubLabelList } from './useSubLabelList'
+import { labelBoardColumns, labelBoardShape, type LabelBoardShape } from '../../lib/labelBoard'
 import { heldTasks, releaseHolds, useInboxHolds } from '../../lib/inboxHold'
 import { useInboxVisit } from './inboxVisit'
 
@@ -232,9 +233,11 @@ function useProjectLayout(projectId: string | null, sectionHome: string | null) 
  * project's List with sub-projects (D1); while on, the list's scope holds every sub-project at any depth (D2), their
  * rows name their project and the sub-project rows offer no arrow (D3). Board and Timeline keep their own.
  */
-function useIncludeSubProjects(route: ListRoute, projects: readonly Project[], sectionHome: string | null) {
+function useIncludeSubProjects(route: ListRoute, projects: readonly Project[], sectionHome: string | null, labels: readonly Label[]) {
   const projectId = route.view === 'project' ? route.id : null
   const layout = useProjectLayout(projectId, sectionHome)
+  // A label page's layout (nested-labels D7): `board` is a project's board or a label's.
+  const label = useLabelBoardLayout(route, labels)
   const prefsRow = useProjectPrefsRow(projectId)
   const ids = useMemo(() => {
     const node = projectId ? buildProjectTree(projects).nodes.get(projectId) : undefined
@@ -247,7 +250,7 @@ function useIncludeSubProjects(route: ListRoute, projects: readonly Project[], s
   const on = offered && prefsRow?.sub_projects === true
   const scope = useMemo<ListRoute>(() => (on && route.view === 'project' ? { ...route, subProjects: ids.split(',') } : route), [on, route, ids])
   // The view's tasks are worked out again when the subtree changes.
-  return { layout, prefsRow, offered, on, scope, listId: (projectId ?? ('id' in route ? route.id : '')) + (on ? `+${ids}` : '') }
+  return { layout, prefsRow, offered, on, scope, listId: (projectId ?? ('id' in route ? route.id : '')) + (on ? `+${ids}` : ''), label, board: layout.board || label.on }
 }
 
 /** A project's options without Include sub-projects, where the panel does not offer it. */
@@ -301,7 +304,7 @@ function dateShownOf(rows: readonly ListGroup['rows'][number][], timeColumn: boo
  * A project board's columns: by section, by request status on a desk (desk-forms D2) or by
  * assignee on a project shared with others (board-by-assignee), as chosen on this device.
  */
-function useBoardColumns(projectId: string | null, desk: boolean, memberMap: Map<string, Membership>, buckets: SectionBucket[] | null, collapsed: readonly string[], done: Task[] | null, order: Parameters<typeof useCompletedGroup>[5]) {
+function useBoardColumns(projectId: string | null, desk: boolean, memberMap: Map<string, Membership>, buckets: SectionBucket[] | null, collapsed: readonly string[], done: Task[] | null, order: Parameters<typeof useCompletedGroup>[5], label: LabelColumnsInput) {
   const people = useMemo(() => (projectId ? boardPeople(projectId, memberMap) : []), [projectId, memberMap])
   const columnChoices = useMemo(() => boardColumnChoices(desk, people.length > 1), [desk, people.length])
   const columnsBy = useBoardColumnsBy(projectId, columnChoices)
@@ -311,7 +314,9 @@ function useBoardColumns(projectId: string | null, desk: boolean, memberMap: Map
   // The cards follow the page's Order by (board-order-by D1).
   const { display, projects, fields, score, fieldPlacement } = order
   const ordered = useMemo(() => orderColumns(columns, display, { projects, fields, score, fieldPlacement }), [columns, display, projects, fields, score, fieldPlacement])
-  return { columns: ordered, columnChoices, columnsBy }
+  // A label's board (nested-labels D7) takes its own columns in the label's manual order.
+  const labelColumns = useLabelColumns(label, projects)
+  return { columns: labelColumns ?? ordered, columnChoices, columnsBy }
 }
 
 /** The time column (rows-v2 D2) of the list's rows; none for a board (null). A deadline shown as a date, or hidden, is never in the column, so it reserves none (#2718). */
@@ -365,6 +370,24 @@ function useCompletedGroup(shown: boolean, doneBySection: Map<string, Task[]>, k
   return { completedTasks, completedTree }
 }
 
+/** A label's layout (nested-labels D7): a label with sublabels offers a board, kept per device; its display options then hold only the layout. */
+function useLabelBoardLayout(route: ListRoute, labels: readonly Label[]) {
+  const labelId = route.view === 'label' ? route.id : null
+  const shape = useMemo(() => (labelId ? labelBoardShape(labelId, labels) : null), [labelId, labels])
+  const layout = useLabelLayout(labelId)
+  return { shape, layout, on: !!shape && layout === 'board' }
+}
+
+/** What a label board's columns are made of: the board's shape (null off the board), the page's own tasks and filters, and the label's stored order. */
+interface LabelColumnsInput { shape: LabelBoardShape | null; labels: readonly Label[]; allTasks: readonly Task[]; own: readonly Task[]; keep: ((task: Task) => boolean) | null; order: unknown }
+
+/** The label board's columns (D7): its own tasks and its sublabels', in the label's manual order; null off the board. */
+function useLabelColumns({ shape, labels, allTasks, own, keep, order }: LabelColumnsInput, projects: readonly Project[]) {
+  const rank = useMemo(() => orderRank(order), [order])
+  return useMemo(() => (shape ? labelBoardColumns(shape, labelBoardTasks(shape.labelId, labels, allTasks, projects, own, keep), rank) : null),
+    [shape, labels, allTasks, projects, own, keep, rank])
+}
+
 export function useListModel(route: ListRoute, userId?: string) {
   const allFieldDefs = useFieldDefs()
   const fieldPlacement = useFieldPlacement()
@@ -412,7 +435,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const upcomingToday = route.view === 'upcoming' && upcomingStartsWithToday(accountPrefs)
   // Show tasks assigned to others (others-tasks-toggle D2): the personal lists list them too.
   const othersShown = othersTasksShown(accountPrefs)
-  const { layout, prefsRow, offered: subProjectsOffered, on: withSubProjects, scope, listId } = useIncludeSubProjects(route, projects, sectionHome)
+  const { layout, prefsRow, offered: subProjectsOffered, on: withSubProjects, scope, listId, label: { shape: labelShape, layout: labelLayout, on: labelBoard }, board } = useIncludeSubProjects(route, projects, sectionHome, labels)
   // A view's tasks follow the rows a write changed (incremental-list-updates D2); a zone change re-groups zoned dues (absolute-datetimes).
   const viewOf = useRef(new Derived<Task[], [string, string, readonly Project[], string, string, string | undefined, boolean, boolean]>(
     (tasks, _view, _id, projects, today, _zone, userId, upcomingToday, othersShown) => tasksForView(routeRef.current, tasks, projects, today, userId, upcomingToday, othersShown),
@@ -451,7 +474,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   // Project and label lists omit habit records across dates; Upcoming can only do so within today.
   const upcomingHabits = useMemo(() => habitsOn && upcomingToday ? upcomingHabitRows(today, zone) : null, [habitsOn, upcomingToday, today, zone])
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !layout.board && !layout.timeline && !layout.fieldColumns, taskMap, upcomingHabits)
+  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !board && !layout.timeline && !layout.fieldColumns, taskMap, upcomingHabits)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -462,7 +485,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const logbook = useMemo(() => (route.view === 'completed' ? logbookGroups(filterCompleted(tasks, completedDisplay, completedQuery), logbookLimit, completedDisplay.groupBy, completedDisplay.order, dt.resolved) : null), [route.view, tasks, logbookLimit, completedDisplay, completedQuery, dt.resolved])
 
   const { collapsed, toggleCollapsed } = useCollapsedRows()
-  const { board, sections, liveSections, collapsedSections } = layout
+  const { sections, liveSections, collapsedSections } = layout
 
   // Project lists keep deferred and parked tasks apart from the active ones, each with its
   // subtasks (subtasks-follow-later): in a folded Later inside their own section when the list
@@ -500,7 +523,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   const scorer = useUrgencyOf(allTasks, today, zone)
   const urgency = display?.sortBy === 'urgency' ? scorer : null
   const score = useMemo(() => (urgency ? scoreOf(urgency) : undefined), [urgency])
-  const { columns, columnChoices, columnsBy } = useBoardColumns(board ? projectId : null, !!projectMap.get(projectId ?? '')?.desk, memberMap, buckets, collapsedSections, boardDone, { display, projects, fields: sortFields, score, fieldPlacement })
+  const { columns, columnChoices, columnsBy } = useBoardColumns(layout.board ? projectId : null, !!projectMap.get(projectId ?? '')?.desk, memberMap, buckets, collapsedSections, boardDone, { display, projects, fields: sortFields, score, fieldPlacement }, { shape: labelBoard ? labelShape : null, labels, allTasks, own: tasks, keep, order: labelRow?.manual_order })
   // Upcoming's Today groups follow Today's own options (builtin-view-options D4).
   const todayDisplay = useStableDisplay(upcomingToday ? displayOf({ kind: 'today' }) : undefined)
   const todayContextFilter = useMemo(() => {
@@ -516,7 +539,7 @@ export function useListModel(route: ListRoute, userId?: string) {
   // The viewer and the people of their shared projects: Today grouped by assignee (group-by-assignee).
   const directory = useMemo(() => ({ me: userId ?? null, members: membersFrom(memberships) }), [userId, memberships])
   const offered = useOfferedDisplay(display, subProjectsOffered, projectId, reusable, projectCompleted, board)
-  const listDisplay = useListDisplay(offered, displayScope, !projectId || layout.viewMode === 'list', sortFields, account, todayChanged, otherPeople(directory), board)
+  const listDisplay = useListDisplay(offered, displayScope, !labelBoard && (!projectId || layout.viewMode === 'list'), sortFields, account, todayChanged, otherPeople(directory), layout.board)
   const savedOrder = route.view === 'label' ? labelRow?.manual_order : todayOrder
   const manualOrder = useMemo(() => route.view === 'label' || savedOrder ? orderRank(savedOrder) : undefined, [route.view, savedOrder])
   const { completedTasks, completedTree } = useCompletedGroup(showProjectCompleted || showViewCompleted, projectId ? doneBySection : viewDone, keep, taskMap, collapsed, { display: route.view === 'upcoming' || (displayScope && DISPLAY_KINDS[displayScope.kind].fixed) ? undefined : display, projects, fields: sortFields, score, fieldPlacement })
@@ -607,7 +630,7 @@ export function useListModel(route: ListRoute, userId?: string) {
     sectionHome, sectionsEditable: route.view === 'inbox' || (!!projectId && canEditTasks(roleOf(projectId, memberMap))),
     withSubProjects,
     allTasks, taskMap, progress, blocked, flow, habits, ...filter, logbook, logbookLimit, setLogbookLimit, completedDisplay, completedQuery, setCompletedQuery, rowHidden: route.view === 'completed' ? completedDisplay.hidden : display?.hidden, // Show on rows; Completed's own (completed-view-options D1)
-    collapsed, toggleCollapsed, ...layout, tree, columns, columnChoices, columnsBy, groups: projectedGroups, rows, ownRows, siblingPos, timeColumn, slotsOff, doneBySection,
+    collapsed, toggleCollapsed, ...layout, board, labelBoard, labelLayout, hasSublabels: !!labelShape, tree, columns, columnChoices, columnsBy, groups: projectedGroups, rows, ownRows, siblingPos, timeColumn, slotsOff, doneBySection,
     showCompleted, completedTasks, completedTree, completedOpen, completedKey, display, displayScope, listDisplay, urgency, nested, dayParts, closed, upcomingToday, upcomingThrough,
     queryFilter: queryKey ? queryFilter : null,
     /** Habits is on and this is Today (habits-home D3): the strip lists its habits. */

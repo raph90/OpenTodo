@@ -106,6 +106,8 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     // Each sub-project's dates follow its own role (PR 162 review), not the parent's task permission.
     return { group, editor: roadmapEditor(new Set(subs.map((r) => r.id)), (id) => canEditProject(roleOf(id, m.memberMap))) }
   }, [timeline, currentProject, m.projects, m.projectMap, m.memberMap])
+  // A label board's card leaves out the chip of its column's sublabel, as a sublabel section's row does (nested-labels D7).
+  const columnLabel = useMemo(() => (m.labelBoard ? new Map(columns.flatMap((c) => (c.sublabel ? c.cards.map((x) => [x.id, c.sublabel!.id] as const) : []))) : null), [m.labelBoard, columns])
   const slotsOff = useMemo(() => route.view === 'today' ? withHabitSlots(m.slotsOff, groups) : m.slotsOff, [route.view, m.slotsOff, groups])
   const renderEntry = useDayEntryRenderer(route.view === 'today' || route.view === 'upcoming', agenda.cal, m.zone, m.projects, slotsOff, route.view)
   const fine = useFinePointer()
@@ -174,9 +176,10 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
             : <EmptyState view={route.view} waiting={groups.find((g) => g.key === 'blocked')?.count ?? 0} readOnly={m.projectReadOnly}
                 completed={hiddenDone} onShowCompleted={showCompleted} />)}
 
-          {board && currentProject ? (
+          {board && (currentProject || m.labelBoard) ? (
+            // A label's board (nested-labels D7) has no project: no quick add, section or fold in its columns.
             <Suspense fallback={<Skeleton shape="row" count={4} />}><BoardView project={currentProject} columns={columns} editable={m.projectEditable} addingTo={addingTo} setAddingTo={ui.setAddingTo}
-              projects={m.projects} labels={m.labels} renderCard={(task) => renderRow(flatRow(task))} onCurrentColumn={setCurrentColumn} placeholder={drag.placeholder} onFold={toggleSection} /></Suspense>
+              projects={m.projects} labels={m.labels} renderCard={(task) => { const label = columnLabel?.get(task.id); return renderRow(label ? { ...flatRow(task), implied: { label } } : flatRow(task)) }} onCurrentColumn={currentProject ? setCurrentColumn : undefined} placeholder={drag.placeholder} onFold={currentProject ? toggleSection : undefined} /></Suspense>
           ) : timeline && currentProject ? (
             <Suspense fallback={<Skeleton shape="row" count={4} />}><TimelineView groups={roadmap ? [roadmap.group, ...upcomingCal.groups] : upcomingCal.groups} today={today} zone={m.zone} editable={m.projectEditable} selectedId={selectedId}
               onSelect={setSelectedId} onOpen={(id) => { if (roadmap?.editor.owns(id)) { navigate({ view: 'project', id }); return } setSelectedId(id); setOpenId(id) }} byId={taskMap} hue={hueFor(currentProject.color)}
