@@ -128,6 +128,11 @@ describe('a phone row', () => {
       expect(factsOf(task({}), undefined, { ...of, labels: [labels[0]], omitLabel: 'l1' })).toEqual([])
     })
 
+    it("leave out a sublabel section's label too, with the page's (nested-labels D3)", () => {
+      const ids = labels.filter((l) => !l.deleted_at).map((l) => l.id)
+      expect(factsOf(task({}), { label: ids[1] }, { ...of, labels, omitLabel: ids[0] })).toEqual([])
+    })
+
     it('follow the list\'s Show on rows for the date, the project and the labels', () => {
       const t = task({ due: { date: '2026-10-20' }, project_id: work.id })
       expect(factsOf(t, undefined, { ...of, project: work, labels, hidden: ['labels'] }).map((f) => f.id)).toEqual(['due', 'project'])

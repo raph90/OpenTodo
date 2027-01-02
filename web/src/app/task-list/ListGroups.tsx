@@ -318,7 +318,7 @@ export function rowRenderer(c: RowContext): RenderRow {
             || (!!c.withSubProjectsOf && r.task.project_id !== c.withSubProjectsOf)}
           logbook={c.view === 'completed'}
           implied={r.implied}
-          omitLabel={r.implied?.label ?? (c.view === 'label' ? c.labelId : undefined)}
+          omitLabel={c.view === 'label' ? c.labelId : undefined}
           selected={!ghost && r.task.id === c.selectedId}
           progress={c.progress.get(r.task.id)}
           blockedBy={c.blocked.get(r.task.id)}

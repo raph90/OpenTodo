@@ -14,7 +14,7 @@ import { setCollapsed } from './collapsedRows'
 import { useMembershipMap } from '../../lib/localData'
 import { preferredPlacement, USER_PREFS_ID } from '../../lib/userPrefs'
 import { useMarkProjectSeen } from '../../lib/feed'
-import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, labelPageCount, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
+import { dayOrderRows, dayOrderSiblings, flatRow, isTodayProjectGroup, labelPageCount, subLabelTrail, sectionOfRows, type ListGroup, type ListRow } from '../../lib/listGroups'
 import { useDayOrderDrop } from './useDayOrderDrop'
 import { withSlotDrops } from './slotDrop'
 import type { TodayListDrop } from './useListDrag'
@@ -170,7 +170,8 @@ function useOwnOrder(route: ListRoute, rows: ListRow[], groups: ListGroup[], boa
   const siblingsOf = useCallback((id: string) => {
     if (page) return dayOrderSiblings(latest.current.groups, id)
     const group = latest.current.groups.find((g) => g.rows.some((r) => r.task.id === id))
-    if (!group || (today && (!isTodayProjectGroup(group) || !canEditTasks(roleOf(group.project, memberships))))) return []
+    // A sublabel section's rows keep their own order: no keyboard or menu move (nested-labels D3).
+    if (!group || group.subLabel || (today && (!isTodayProjectGroup(group) || !canEditTasks(roleOf(group.project, memberships))))) return []
     return group.rows.filter((r) => !today || (r.depth === 0 && !r.task.completed_at)).map((r) => r.task)
   }, [today, page, memberships])
   const step = useCallback((id: string, how: Step) => {
@@ -442,6 +443,8 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
 
   // The list's own rows: Today's Done today group is not part of them (today-closed-list D6).
   const own = m.ownRows
+  // What Select and Select tasks act on: the own rows and a label page's sublabel sections (nested-labels D3).
+  const selectable = own.length + (subLabelTrail(m.groups)?.reduce((n, g) => n + g.rows.length, 0) ?? 0)
   // A project list whose completed tasks are hidden ends with how many (precision-rows D6).
   const hiddenDone = !m.showCompleted && projectId && viewMode === 'list' ? [...m.doneBySection.values()].reduce((n, tasks) => n + tasks.length, 0) : 0
   const showCompleted = projectId ? () => act(setListDisplay({ kind: 'project', id: projectId }, { showCompleted: true })) : undefined
@@ -454,7 +457,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
   const completedNarrowed = route.view === 'completed' && isNarrowed(m.completedDisplay, m.completedQuery)
   const { currentProject, currentLabel, currentPlace } = m
   // Below 768 px the list's actions sit in the shell's bar and its overflow (phone-v2 D1); in a narrow column the header's row takes the same (tablet-header-room).
-  const { phone, room, ...phoneActions } = usePhoneListActions({ route, root: listRoot, userRole, rowCount: own.length,
+  const { phone, room, ...phoneActions } = usePhoneListActions({ route, root: listRoot, userRole, rowCount: selectable,
     onSelectMode: () => setSelectMode(true), extraSlot: displayControl, displayInMenu: route.view !== 'completed' && !!m.listDisplay.control, filterKey: m.filterKey, duration: m.duration, onDuration: m.chooseDuration, queryFilter,
     project: currentProject && { row: currentProject, editable: m.projectEditable, viewMode, onViewMode: chooseViewMode } })
   // The Open Loops move this screen serves (open-loops "References to the method").
@@ -477,7 +480,7 @@ export function useListScreen(route: ListRoute, userId?: string, userRole?: Acco
     quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, listReorder, drag, onAdd, onAddAndOpen, onAddMany,
     toggleComplete, setPrompt, acceptPrompt, listedTasks, rowActions, edgeOf, boardGroups: menuGroups, queryFilter, cardNotes, cardCovers,
     // The query filter is the Filter menu's Custom… step now (quick-filters D1); kept for the phone screen, which still renders it.
-    queryHost: null as ReactNode, own, hiddenDone, showCompleted,
+    queryHost: null as ReactNode, own, selectable, hiddenDone, showCompleted,
     displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   }
 }

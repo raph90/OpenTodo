@@ -383,8 +383,11 @@ func (s *Server) validateParent(ctx context.Context, entity, id string, body map
 // projects, sync ops are never rejected; clients break cycles by display.
 func (s *Server) validateLabelParent(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
 	raw, has := body["parent_id"]
-	if !has || string(raw) == "null" {
-		return nil
+	if !has {
+		return s.validateLabelMove(ctx, uid, id, body, existing)
+	}
+	if string(raw) == "null" {
+		return s.validateLabelChildren(ctx, uid, id, body, existing)
 	}
 	var parentID string
 	if err := json.Unmarshal(raw, &parentID); err != nil || parentID == "" {
@@ -413,6 +416,42 @@ func (s *Server) validateLabelParent(ctx context.Context, uid, id string, body m
 	}
 	if cycle {
 		return fmt.Errorf("%w: label.parent_id: parent is a sublabel of the label", errInvalidParent)
+	}
+	return s.validateLabelChildren(ctx, uid, id, body, existing)
+}
+
+// validateLabelMove checks a write that keeps a label's parent: a new workspace_id
+// must be the workspace of the label's current parent and of its sublabels.
+func (s *Server) validateLabelMove(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
+	if _, moves := body["workspace_id"]; !moves || existing == nil {
+		return nil
+	}
+	if parentID := idOf(existing["parent_id"]); parentID != "" {
+		parent, err := s.sync.Get(ctx, uid, "label", parentID)
+		if err != nil {
+			return err
+		}
+		if parent != nil && !parent.Deleted() && idOf(parent["workspace_id"]) != idOf(body["workspace_id"]) {
+			return fmt.Errorf("%w: label.workspace_id: a sublabel stays in its parent's workspace; move the parent, or set parent_id to null", errInvalidParent)
+		}
+	}
+	return s.validateLabelChildren(ctx, uid, id, body, existing)
+}
+
+// validateLabelChildren refuses a workspace_id that would leave the label's sublabels
+// in another workspace than their parent.
+func (s *Server) validateLabelChildren(ctx context.Context, uid, id string, body map[string]json.RawMessage, existing opsync.Entity) error {
+	if _, moves := body["workspace_id"]; !moves || existing == nil || idOf(body["workspace_id"]) == idOf(existing["workspace_id"]) {
+		return nil
+	}
+	labels, err := s.sync.List(ctx, uid, "label", false)
+	if err != nil {
+		return err
+	}
+	for _, l := range labels {
+		if !l.Deleted() && idOf(l["parent_id"]) == id && idOf(l["id"]) != id {
+			return fmt.Errorf("%w: label.workspace_id: the label has sublabels in its workspace; move them first", errInvalidParent)
+		}
 	}
 	return nil
 }

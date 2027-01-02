@@ -4,13 +4,14 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../lib/db'
-import { addLabel, createLabel, nestLabel, toggleCollapsedLabel } from '../lib/labels'
+import { addLabel, createLabel, labelTree, nestLabel, toggleCollapsedLabel } from '../lib/labels'
 import { createTask, resetDeviceId } from '../lib/ops'
 import type { Label } from '../lib/types'
 import { click, flush, key, render, type, spokenText, visibleText, waitFor } from '../ui/test-utils'
-import { duplicatePair, labelDropAt, labelMenuGroups } from './LabelsView'
+import { duplicatePair, labelDropAt, labelDropEntry, labelMenuGroups, moveTargets } from './LabelsView'
 import { LabelsView } from './LabelsPage'
 import { ActionMenu, loadCatalogue } from '../ui'
+import { hasSubLabels } from './filter/ConditionEditor'
 
 beforeEach(async () => { await db.delete(); await db.open(); resetDeviceId() })
 
@@ -169,8 +170,12 @@ describe('sublabels on the labels page (nested-labels 4)', () => {
     await nestLabel(meet, work)
     const r = await renderPage(() => rows().length === 3 && rows()[1]?.[0] === meet)
     expect(rows()).toEqual([[work, '0'], [meet, '1'], [home, '0']])
+    // The focusable name says whether the sublabels show; a label without any says nothing.
+    const expanded = (id: string) => document.querySelector(`[data-label-row="${id}"] [data-label-open]`)!.getAttribute('aria-expanded')
+    expect([expanded(work), expanded(meet)]).toEqual(['true', null])
     await click(document.querySelector(`[data-label-fold="${work}"]`)!)
     await waitFor(() => rows().length === 2, 'Meetings folded away')
+    expect(expanded(work)).toBe('false')
     expect(rows()).toEqual([[work, '0'], [home, '0']])
     const open = document.querySelector(`[data-label-row="${work}"] [data-label-open]`) as HTMLElement
     open.focus()
@@ -256,6 +261,23 @@ describe('label appearance (menus-one-order)', () => {
   })
 })
 
+describe('sublabel helpers (nested-labels 4)', () => {
+  const l = (id: string, parent: string | null, position: number): Label => ({ id, name: id, color: '#ef4444', position, parent_id: parent, created_at: 0, deleted_at: null, _clock: {} } as unknown as Label)
+  const ls = [l('Work', null, 1), l('Meetings', 'Work', 1), l('1:1s', 'Meetings', 1), l('Home', null, 2)]
+
+  it('Move to lists every label outside its own subtree, with its path', () => {
+    expect(moveTargets(ls[0], ls).map((x) => x.id)).toEqual(['Home'])
+    expect(moveTargets(ls[3], ls).map((x) => [x.id, x.path.join('/')])).toEqual([['Work', ''], ['Meetings', 'Work'], ['1:1s', 'Work/Meetings']])
+  })
+
+  it("a drop below an open parent stays at the parent's level; only the middle nests", () => {
+    const tree = labelTree(ls)
+    expect(labelDropEntry(tree, { id: 'Work', zone: 'after' })).toMatchObject({ parent_id: null, at: { after: 'Work' } })
+    expect(labelDropEntry(tree, { id: 'Work', zone: 'inside' })?.parent_id).toBe('Work')
+    expect(labelDropEntry(tree, { id: 'Meetings', zone: 'before' })).toMatchObject({ parent_id: 'Work', at: { before: 'Meetings' } })
+  })
+})
+
 describe('helpers (5.3, 5.4)', () => {
   it('drop placement: the top quarter places before, the middle nests, the bottom quarter after (nested-labels D2)', () => {
     expect(labelDropAt('b', 101, 100, 40)).toEqual({ id: 'b', zone: 'before' })
@@ -267,5 +289,16 @@ describe('helpers (5.3, 5.4)', () => {
     const l = (id: string, name: string) => ({ id, name } as Label)
     expect(duplicatePair([l('1', 'a'), l('2', 'Errand'), l('3', 'errand ')])?.map((x) => x.id)).toEqual(['2', '3'])
     expect(duplicatePair([l('1', 'a'), l('2', 'b')])).toBeNull()
+  })
+})
+
+describe('Include sublabels in the filter builder (nested-labels 2.1)', () => {
+  const l = (id: string, name: string, parent: string | null = null) => ({ id, name, parent_id: parent, deleted_at: null } as unknown as Label)
+  it('finds the label as evaluation does, ignoring case', () => {
+    const ls = [l('w', 'Work'), l('m', 'Meetings', 'w'), l('h', 'Home')]
+    expect(hasSubLabels(ls, 'work')).toBe(true)
+    expect(hasSubLabels(ls, 'WORK')).toBe(true)
+    expect(hasSubLabels(ls, 'home')).toBe(false)
+    expect(hasSubLabels(ls, 'nowhere')).toBe(false)
   })
 })

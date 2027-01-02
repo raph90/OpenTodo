@@ -43,7 +43,7 @@ The sidebar's Labels group SHALL show each sublabel indented under its parent, s
 - **THEN** the task gains "Meetings" and keeps its other labels, as for any label
 
 ### Requirement: Sublabel sections on the label page
-A label page SHALL list the label's own open tasks first, with the page's display options (grouping, order, completed tasks) applied as before. After them it SHALL show one section per direct sublabel, in sidebar order, headed by the sublabel's name, each listing that sublabel's open tasks, with its own sublabels as sections nested inside it. A task SHALL show once on the page: under the first of the places that hold one of its labels, taking the label's own tasks first and then the sections in sidebar order, depth first. A task that carries only a sublabel SHALL show only under that sublabel's section. A section's count SHALL include the tasks of the sections nested in it, and the page's count SHALL include every section's tasks whether folded or not. A section's rows SHALL leave out the chip of the label its heading names. A section SHALL fold per device and open the sublabel's own page from its heading (on a wide screen; on a phone the sections are not indented and the drawer opens each sublabel). The sections SHALL be derived from local data, so they are live and correct offline.
+A label page SHALL list the label's own open tasks first, with the page's display options (grouping, order, completed tasks) applied as before. After them it SHALL show one section per direct sublabel, in sidebar order, headed by the sublabel's name, each listing that sublabel's open tasks, with its own sublabels as sections nested inside it. A task SHALL show once on the page, in the section of its deepest label there; when two of its labels are equally deep, the first in sidebar order wins. A task that carries the page's label and none of its sublabels SHALL show among the label's own tasks. A task that carries only a sublabel SHALL show only under that sublabel's section. A section's count SHALL include the tasks of the sections nested in it, and the page's count SHALL include every section's tasks whether folded or not. A section's rows SHALL leave out the chip of the label its heading names. A section SHALL fold per device and open the sublabel's own page from its heading (on a wide screen; on a phone the sections are not indented and the drawer opens each sublabel). The sections SHALL be derived from local data, so they are live and correct offline.
 
 #### Scenario: Sections in order
 - **WHEN** "Work" has the sublabels "Meetings" and "Reviews", and "Meetings" has "1:1s"
@@ -55,7 +55,11 @@ A label page SHALL list the label's own open tasks first, with the page's displa
 
 #### Scenario: A task with the label and a sublabel
 - **WHEN** a task carries both "Work" and "Meetings"
-- **THEN** on the "Work" page it shows once, among the label's own tasks
+- **THEN** on the "Work" page it shows once, under the "Meetings" section, not among the label's own tasks
+
+#### Scenario: Two sublabels as deep
+- **WHEN** a task carries "Reviews" and "Meetings", both directly under "Work", and "Reviews" comes first in the sidebar
+- **THEN** on the "Work" page it shows once, under the "Reviews" section
 
 #### Scenario: Display options apply to the label's own tasks
 - **WHEN** the "Work" page is grouped by priority
