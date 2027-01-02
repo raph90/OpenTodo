@@ -800,7 +800,7 @@ function RowMarks({ priority, hiddenPriority, m, counts }: { priority: number | 
   const spoken = hiddenPriority && <span className="sr-only">{priorityAccessibleName(hiddenPriority)}</span>
   if (!priority && !m.repeat && !m.movedFrom && counts.length === 0) return spoken
   return (
-    <span data-row-marks="" className="row-marks">
+    <span data-row-marks="" data-row-moved={m.movedFrom ? '' : undefined} className="row-marks">
       {priority && <PriorityMark priority={priority} />}
       {spoken}
       {m.movedFrom ? <MovedMark from={m.movedFrom} /> : m.repeat && <ToneText tone="faint" icon="repeat" data-repeat="" data-recurring={m.recurring ? '' : undefined} label={m.repeatLabel ?? m.repeat} className="shrink-0">{null}</ToneText>}

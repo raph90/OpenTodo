@@ -116,6 +116,10 @@ describe('one row language (rows-v2)', () => {
     const r = await row({ due: { date: '2026-10-14', time: '11:45' }, series_id: 's1', occurrence_date: '2026-10-10' })
     const pill = r.container.querySelector('[data-row-head] [data-moved-from]')!
     expect(pill.getAttribute('data-moved-from')).toBe('2026-10-10')
+    // The marks run may shrink so the pill truncates on a narrow row (PR 223 review).
+    expect(pill.closest('[data-row-marks]')!.hasAttribute('data-row-moved')).toBe(true)
+    const css = (await import('node:fs')).readFileSync('src/index.css', 'utf8')
+    expect(css).toMatch(/\.row-marks\[data-row-moved\]\s*\{[^}]*min-width:\s*0/)
     expect(visibleText(pill)).toBe('from Sat, Oct 10')
     expect(r.container.querySelector('[data-row-head] [data-repeat]')).toBeNull()
     expect(spokenText(r.container.querySelector('[data-row-head]')!)).toContain('moved from Saturday, October 10')
