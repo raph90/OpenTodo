@@ -1,0 +1,1 @@
+- The fork's changes from upstream are listed one file each in `fork/changes/`; the fork's deploy no longer tests again a tree its pull request already passed.
