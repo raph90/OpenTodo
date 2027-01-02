@@ -39,4 +39,4 @@
 - [x] 7.1 A per-device List/Board switch on a label page whose label has sublabels, absent otherwise; verify by a test that the switch shows only with sublabels
 - [x] 7.2 Columns "No sublabel", then the direct sublabels in sidebar order; a deeper sublabel counts in its ancestor's column; a task in two sibling columns shows in the first; order by the label's manual order; tests of the column model in web/
 - [x] 7.3 Dropping a card on a column swaps the sublabel and keeps the other labels, "No sublabel" removes it and adds the label when missing, one undoable task operation; keyboard move between columns; tests for each drop and Undo; verify `npm test` and `npm run build` in web/
-- [ ] 7.4 `make shots` of the board at 1280 and 390 px, light and dark, reviewed with the `ui` skill; the labels guide describes the board (still under 600 words); `make check` passes
+- [x] 7.4 `make shots` of the board at 1280 and 390 px, light and dark, reviewed with the `ui` skill; the labels guide describes the board (still under 600 words); `make check` passes
