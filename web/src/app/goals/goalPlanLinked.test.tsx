@@ -306,11 +306,18 @@ it('opens a goal folded in another month once a drop gives it a heading', async 
   const speech = await createTask({ title: 'Write the speech' })
   await updateTask(speech, { labels: [label], sector: '2026-02' })
   await setGoalLink(g, 'label', label)
+  // An unrelated goal, folded in January too, with only monthly circles in February: it keeps its fold.
+  const other = await createGoal({ title: 'Read more', start_date: '2026-01-12', target_date: '2026-03-31' })
+  const books = await createProject({ name: 'Books' })
+  await createTask({ title: 'Buy a book', project_id: books, due: { date: '2026-01-16' } })
+  await setGoalLink(other, 'project', books)
+  await setGoalLink(other, 'habit', await habit('Read a chapter', { habit_target: 4, habit_period: 'month' }))
   const page = await render(<GoalsScreen tab="plan" />)
   await waitFor(() => !!q('[data-plan-length]'), 'switch')
   await click([...q('[data-plan-length]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Month')!)
-  await waitFor(() => !!q(`[data-plan-goal-fold="${g}"]`), 'the goal heading')
+  await waitFor(() => !!q(`[data-plan-goal-fold="${g}"]`) && !!q(`[data-plan-goal-fold="${other}"]`), 'the goal headings')
   await click(q(`[data-plan-goal-fold="${g}"]`)!)
+  await click(q(`[data-plan-goal-fold="${other}"]`)!)
   await click(q('[data-plan-next]')!)
   await waitFor(() => !!q(`[data-plan-month-extras] [data-plan-sector-item="${speech}"]`), 'February\'s sector task')
   const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 }
@@ -323,6 +330,8 @@ it('opens a goal folded in another month once a drop gives it a heading', async 
   await waitFor(async () => (await db.tasks.get(speech))?.due?.date === '2026-02-10', 'due set')
   await waitFor(() => !!q(`[data-plan-goal="${g}"] [data-plan-item="${speech}"]`), 'seen under its goal')
   expect(q(`[data-plan-goal-fold="${g}"]`)!.getAttribute('aria-expanded')).toBe('true')
+  await click(q('[data-plan-prev]')!)
+  await waitFor(() => q(`[data-plan-goal-fold="${other}"]`)?.getAttribute('aria-expanded') === 'false', 'the other goal still folded in January')
   await page.unmount()
 })
 
