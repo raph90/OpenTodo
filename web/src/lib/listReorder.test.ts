@@ -5,6 +5,7 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db, useDatabase } from './db'
 import { createTask, resetDeviceId } from './ops'
+import { logicalToday } from './dates'
 import { createLabel } from './labels'
 import { dropInDayGroup, dropInSection, gatherInDay, gatherInPositions, reorderInList } from './listReorder'
 import { createProject } from './ops'
@@ -121,6 +122,22 @@ describe('a native list drag', () => {
     expect(seq.slice(0, 2)).toEqual([b, a])
     // A group without a day: nothing.
     expect(await dropInDayGroup(host, order, groups, false, { id: b, section: 'later' })).toBeNull()
+  })
+
+  it('moves a timed task of Today into Any time, dropping its time as the web does (PR 225 follow-up)', async () => {
+    const day = logicalToday()
+    const call = await createTask({ title: 'Call', due: { date: day, time: '09:00' } })
+    const read = await createTask({ title: 'Read', due: { date: day } })
+    const [tc, tr] = [await task(call), await task(read)]
+    const groups: ListGroup[] = [
+      { key: 'morning', heading: 'Morning', rows: [flatRow(tc)], daySlot: { part: 'morning' } },
+      { key: 'anytime', heading: 'Any time', rows: [flatRow(tr)], daySlot: { part: null } },
+    ]
+    const host = { entity: 'user_prefs' as const, id: USER_PREFS_ID, page: 'today' as const }
+    expect(await dropInDayGroup(host, [tc, tr], groups, true, { id: call, section: 'anytime', below: read })).toBeTruthy()
+    const moved = await task(call)
+    expect(moved.due).toEqual({ date: day })
+    expect(moved.day_part ?? null).toBeNull()
   })
 
   it('gathers ticked tasks of a project beside the row they were dropped by, in their order (native-list-select)', async () => {
