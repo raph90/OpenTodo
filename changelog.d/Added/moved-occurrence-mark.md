@@ -1,0 +1,1 @@
+A repeating task's occurrence moved to another day shows the date it came from, "from Sat 26 Dec", in a pill on its row and calendar block, so last week's postponed occurrence no longer looks like this week's.

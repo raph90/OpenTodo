@@ -1,4 +1,6 @@
 import { tapTask } from './tapTask'
+import { MovedMark } from '../MovedFrom'
+import { movedFrom } from '../../lib/recurring'
 import { use, useState } from 'react'
 import type { DayData, HabitPlacement, SlotHabit } from '../../lib/calendarDays'
 import { SlotHabitMenu, slotHabitRow } from './SlotHabitMenu'
@@ -76,6 +78,7 @@ export function WeekAgenda({ days, today, frames, taskMap, hueOf, projectionHue,
         data-hue={hueOf(task)}>
         <span className="w-14 shrink-0 text-meta tabular-nums">{time ?? t('all day')}</span>
         <span className={`title-phone min-w-0 flex-1 ${task.completed_at && !task.skipped ? 'line-through' : ''}`}>{task.title || t('Untitled')}</span>
+        <MovedMark from={movedFrom(task)} />
         {position && <span data-span-position className="shrink-0 text-meta tabular-nums text-muted">{position}</span>}
         {task.completed_at ? <span className="sr-only">{task.skipped ? t('Skipped') : t('(completed)')}</span> : null}
         {task.deadline === date && !task.completed_at && <><DeadlineDiamond past={past} /><span className="sr-only">, {deadlineMark(task, date)}</span></>}

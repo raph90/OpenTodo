@@ -12,6 +12,8 @@ import { db } from '../lib/db'
 import { addDaysISO, logicalToday } from '../lib/dates'
 import { createProject, createTask, updateTask } from '../lib/ops'
 import { placeHabit } from '../lib/habitInstanceActions'
+import { occurrenceId } from '../lib/ids'
+import { moveOccurrenceFromView } from '../lib/occurrenceActions'
 import { instanceId } from '../lib/habitInstances'
 import type { User } from '../lib/types'
 import { click, minWidthPx, render, type, waitFor } from '../ui/test-utils'
@@ -231,6 +233,21 @@ describe('the date sheet from a calendar row', () => {
     expect(document.querySelector(`[data-agenda-day="${today}"] [data-cal-id="${id}"]`)).toBeNull()
     expect(facts(id).time).toMatch(/^0?9:30/)
     expect((await db.tasks.get(id))?.due).toMatchObject({ date: other, time: '09:30' })
+    await r.unmount()
+  })
+
+  it('lists a moved occurrence with "from" its series date (moved-occurrence-mark)', async () => {
+    const from = addDaysISO(today, -7)
+    const id = await createTask({ title: 'Wash cloths', due: { date: from, time: '11:45' }, recurrence: 'every week' })
+    await moveOccurrenceFromView(id, from, today, '11:45')
+    const r = await open({ view: 'week' })
+    const rec = occurrenceId(id, from)
+    const item = () => document.querySelector(`[data-week-agenda] [data-phone-row="${rec}"]`)
+    await waitFor(() => !!item(), 'the moved occurrence')
+    expect(item()!.querySelector('[data-fact="moved"] [data-moved-pill]')).not.toBeNull()
+    // It gives way on a narrow row, as the project does (PR 223 review); its label keeps the full date.
+    expect(item()!.querySelector('[data-fact="moved"]')!.className).toMatch(/\bshrink\b(?!-)/)
+    expect(item()!.textContent).toContain('moved from')
     await r.unmount()
   })
 })

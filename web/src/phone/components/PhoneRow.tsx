@@ -5,7 +5,7 @@
 // a list it can be indented under its task with a fold, ticked in selection, and
 // lifted by a drag (OpenSpec change phone-lists, design D4).
 import type { HTMLAttributes, PointerEvent as ReactPointerEvent, ReactNode, Ref } from 'react'
-import { Icon, type IconName } from '../../ui'
+import { Badge, Icon, type IconName } from '../../ui'
 import { t } from '../../lib/i18n'
 import { PRIORITY_RING } from '../../lib/priority'
 
@@ -19,6 +19,8 @@ export interface PhoneRowFact {
   mark?: ReactNode
   /** What a screen reader says in place of the text, when the text alone is too short to say it ("3d"). */
   label?: string
+  /** The text drawn as a tinted pill (a moved occurrence's date, moved-occurrence-mark); native rows show the text. */
+  pill?: boolean
 }
 
 export interface PhoneRowModel {
@@ -130,10 +132,12 @@ export function PhoneRow({ row, readOnly = false, swipe, onToggle, onOpen, depth
           {facts.length > 0 && (
             <span className="mt-0.5 flex min-w-0 items-center gap-x-2 text-meta text-muted" data-phone-facts>
               {facts.map((f) => (
-                <span key={f.id} data-fact={f.id} className={`inline-flex min-w-0 items-center gap-1 ${TONE[f.tone ?? ''] ?? ''} ${f.id === 'project' || f.id === 'labels' || facts.length === 1 ? 'shrink' : 'shrink-0'}`}>
+                <span key={f.id} data-fact={f.id} className={`inline-flex min-w-0 items-center gap-1 ${TONE[f.tone ?? ''] ?? ''} ${f.id === 'project' || f.id === 'labels' || f.pill || facts.length === 1 ? 'shrink' : 'shrink-0'}`}>
                   {f.mark}
                   {f.icon && <Icon name={f.icon} size="xs" />}
-                  <span className="truncate" aria-hidden={f.label ? true : undefined}>{f.text}</span>
+                  {f.pill
+                    ? <span aria-hidden={f.label ? true : undefined} data-moved-pill="" className="inline-flex min-w-0"><Badge hue="blue">{f.text}</Badge></span>
+                    : <span className="truncate" aria-hidden={f.label ? true : undefined}>{f.text}</span>}
                   {f.label && <span className="sr-only">{f.label}</span>}
                 </span>
               ))}
