@@ -4,7 +4,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { addDaysISO, logicalToday } from '../../lib/dates'
+import { addDaysISO, logicalToday, weekStartOf } from '../../lib/dates'
 import { db } from '../../lib/db'
 import { createGoal } from '../../lib/goalActions'
 import { planOnDays } from '../../lib/goalPlanActions'
@@ -68,12 +68,12 @@ it('groups the day by goal, names an item on two plans under each, and counts it
   expect(q('[data-plan-summary]')!.textContent).toBe('1 of 2 kept · 1 to go')
   expect(qa('[data-plan-day]')).toHaveLength(1)
   expect(qa(`[data-plan-item="${run}"]`)).toHaveLength(1)
-  expect(q(`[data-plan-item="${run}"] [data-plan-note]`)!.textContent).toBe('For Get fit, Sleep well')
+  expect(q(`[data-plan-item="${run}"] [data-plan-note]`)!.textContent).toBe('Get fit, Sleep well')
   expect(q(`[data-plan-item="${gym}"]`)!.dataset.planStatus).toBe('pending')
   await page.unmount()
 })
 
-it('by goal in a week: each goal heading has its tally and its rows name their day', async () => {
+it('by goal in a week: each goal heading has its tally and its rows sit under their day', async () => {
   const today = logicalToday()
   const fit = await createGoal({ title: 'Get fit', start_date: today, target_date: addDaysISO(today, 60) })
   const sleep = await createGoal({ title: 'Sleep well', start_date: today, target_date: addDaysISO(today, 60) })
@@ -83,7 +83,64 @@ it('by goal in a week: each goal heading has its tally and its rows name their d
   await waitFor(() => qa('[data-plan-goal]').length === 2, 'goals')
   expect(qa('[data-plan-goal-tally]').map((x) => x.textContent)).toEqual(['0 of 1 kept · 1 to go', '0 of 1 kept · 1 to go'])
   expect(q('[data-plan-summary]')!.textContent).toBe('0 of 1 kept · 1 to go')
-  expect(q(`[data-plan-goal="${fit}"] [data-plan-note]`)!.textContent).toBe('Today')
+  expect(q(`[data-plan-goal="${fit}"] [data-plan-goal-day] h5`)!.textContent).toBe('Today')
+  expect(q(`[data-plan-goal="${fit}"] [data-plan-note]`)).toBeNull()
+  await page.unmount()
+})
+
+// plan-tab-folds
+it('by goal, a goal folds to its heading and tally, and stays folded', async () => {
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: today, target_date: addDaysISO(today, 60) })
+  const run = await planned('Run', today, [fit])
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Week')
+  await waitFor(() => !!q(`[data-plan-item="${run}"]`), 'the row')
+  await click(q(`[data-plan-goal-fold="${fit}"]`)!)
+  await waitFor(() => !q(`[data-plan-item="${run}"]`), 'folded')
+  expect(q(`[data-plan-goal-fold="${fit}"]`)!.getAttribute('aria-expanded')).toBe('false')
+  expect(q(`[data-plan-goal="${fit}"] [data-plan-goal-tally]`)!.textContent).toBe('0 of 1 kept · 1 to go')
+  await page.unmount()
+  const again = await render(<GoalsScreen tab="plan" />)
+  await waitFor(() => !!q(`[data-plan-goal-fold="${fit}"]`), 'the goal again')
+  expect(q(`[data-plan-item="${run}"]`)).toBeNull()
+  await click(q(`[data-plan-goal-fold="${fit}"]`)!)
+  await waitFor(() => !!q(`[data-plan-item="${run}"]`), 'open again')
+  await again.unmount()
+})
+
+it('by day, a day folds; a past day starts folded, today open; each row names its goals', async () => {
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: addDaysISO(today, -10), target_date: addDaysISO(today, 60) })
+  const sleep = await createGoal({ title: 'Sleep well', start_date: addDaysISO(today, -10), target_date: addDaysISO(today, 60) })
+  const run = await planned('Run', today, [fit, sleep])
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Month')
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  await waitFor(() => !!q(`[data-plan-item="${run}"]`), 'the row')
+  expect(q(`[data-plan-item="${run}"] [data-plan-note]`)!.textContent).toBe('Get fit, Sleep well')
+  expect(q(`[data-plan-day-fold="${today}"]`)!.getAttribute('aria-expanded')).toBe('true')
+  await click(q(`[data-plan-day-fold="${today}"]`)!)
+  await waitFor(() => !q(`[data-plan-item="${run}"]`), 'today folded')
+  await page.unmount()
+})
+
+it('by day, a past day with items starts folded', async () => {
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: addDaysISO(today, -10), target_date: addDaysISO(today, 60) })
+  const yesterday = addDaysISO(today, -1)
+  const gym = await planned('Gym', yesterday, [fit])
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Week')
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  if (yesterday < weekStartOf(today)) await click(q('[data-plan-prev]')!)
+  await waitFor(() => !!q(`[data-plan-day-fold="${yesterday}"]`), 'yesterday')
+  expect(q(`[data-plan-day-fold="${yesterday}"]`)!.getAttribute('aria-expanded')).toBe('false')
+  expect(q(`[data-plan-item="${gym}"]`)).toBeNull()
+  // Folded, the bar says what the day missed (review).
+  expect(q(`[data-plan-day-fold="${yesterday}"] [data-plan-day-missed]`)!.textContent).toBe('1 missed')
+  await click(q(`[data-plan-day-fold="${yesterday}"]`)!)
+  await waitFor(() => !!q(`[data-plan-item="${gym}"]`), 'opened')
   await page.unmount()
 })
 
@@ -212,4 +269,17 @@ it('a planned check-in shows its day\'s mark, and right-click Skipped skips that
   await waitFor(() => q(`[data-plan-item="${record}"] [data-plan-mark]`)?.dataset.planMark === 'skipped', 'skipped mark')
   expect(q(`[data-plan-item="${record}"] [data-ring="skipped"]`)).not.toBeNull()
   await r.unmount()
+})
+
+it('Day shows its one day open, with no fold', async () => {
+  const today = logicalToday()
+  const fit = await createGoal({ title: 'Get fit', start_date: addDaysISO(today, -10), target_date: addDaysISO(today, 60) })
+  const gym = await planned('Gym', addDaysISO(today, -1), [fit])
+  const page = await render(<GoalsScreen tab="plan" />)
+  await period('Day')
+  await click(q('[data-plan-prev]')!)
+  await waitFor(() => !!q(`[data-plan-item="${gym}"]`), 'yesterday open')
+  expect(q('[data-plan-day-fold]')).toBeNull()
+  expect(q(`[data-plan-item="${gym}"] [data-plan-note]`)!.textContent).toBe('Get fit')
+  await page.unmount()
 })

@@ -165,6 +165,9 @@ it('shows a goal\'s linked task on the Plan tab', async () => {
   const page = await render(<GoalsScreen tab="plan" />)
   await waitFor(() => !!q(`[data-plan-tab] [data-plan-item="${band}"]`), 'linked row')
   expect(q('[data-plan-goal]')!.textContent).toContain('Wedding ready')
+  // By day, a linked row names its goal too (plan-tab-folds).
+  await click([...q('[data-plan-grouping]')!.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'By day')!)
+  await waitFor(() => q(`[data-plan-item="${band}"] [data-plan-note]`)?.textContent === 'Wedding ready', 'the goal named')
   await page.unmount()
 })
 

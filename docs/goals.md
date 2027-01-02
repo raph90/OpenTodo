@@ -85,7 +85,7 @@ An item is kept when it is done on or before its day (a habit's check-in counts 
 
 The **Plan** tab of the Goals space shows what every goal's plan asks of a day, a week or a month. Choose **Day**, **Week** or **Month**, step with **‹** and **›**, and choose **Today** to come back.
 
-- **By goal** lists each goal with how many of its items were kept and how many are still to go; **By day** lists each day, every item naming its goals. A month reads week by week, and a week folds.
+- **By goal** lists each goal with how many of its items were kept and how many are still to go, its items under their days; **By day** lists each day, every item naming its goals. A month reads week by week. Goals, days and weeks fold, and past days start folded.
 - Tick an item to do it. A missed item's menu has **Move to today**.
 - On a wide screen, **Add to plan** opens the same panel as on a goal's page. Choose the goal under **For**, then drag a row onto a day.
 
