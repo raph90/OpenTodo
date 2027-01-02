@@ -5,9 +5,10 @@ import { useEffect, useMemo } from 'react'
 import { ensureSearchEvents } from '../../lib/calendarFeeds'
 import { eventSecondary, searchableEvents } from '../../lib/eventSearch'
 import { useShowEvents, useVisibleCalendarEvents } from '../../lib/liveData'
-import { usePersonRows, useWorkspaceState } from '../../lib/localData'
+import { useGoalLinkRows, useGoalRows, usePersonRows, useWorkspaceState } from '../../lib/localData'
+import { useGoalsEnabled } from '../../lib/goalPrefs'
 import { usePeopleEnabled } from '../../lib/peoplePrefs'
-import type { Label, Project, Task, User, View } from '../../lib/types'
+import type { Goal, GoalLink, Label, Project, Task, User, View } from '../../lib/types'
 import { Partition, type WorkspaceState } from '../../lib/workspaces'
 import { prepareCached } from '../../ui'
 import { useViewerZone } from '../useViews'
@@ -28,17 +29,26 @@ export function elsewhereOf(state: WorkspaceState, everyProject: readonly Projec
   }
 }
 
+const NO_GOALS: Goal[] = []
+const NO_LINKS: GoalLink[] = []
+
 export function usePaletteEntities(user: User | null, today: string, projects: Project[], labels: Label[], views: View[], tasks: Task[], searching = true): Entry[] {
   const workspaceState = useWorkspaceState()
   const people = usePersonRows(usePeopleEnabled())
+  // With Goals off, no goal or link is read (PR 226 review).
+  const goalsOn = useGoalsEnabled()
+  const goalRows = useGoalRows(goalsOn)
+  const linkRows = useGoalLinkRows(goalsOn)
+  const goals = goalsOn ? goalRows : NO_GOALS
+  const goalLinks = goalsOn ? linkRows : NO_LINKS
   // The current workspace's tasks and projects only, every shown workspace's in All workspaces,
   // where each result names its workspace (workspace-search-scope, GitHub issue #3209).
   const elsewhere = useMemo(() => (workspaceState.all ? elsewhereOf(workspaceState, projects, tasks) : undefined), [workspaceState, projects, tasks])
   // The entities do not follow the text typed (ctx does): built once per data change,
   // so the combobox folds their text once (performance-10k).
   const events = usePaletteEvents(today, searching)
-  return useMemo(() => buildEntries({ tasks, projects, labels, views, people, user, today, elsewhere, events }),
-    [tasks, projects, labels, views, people, user, today, elsewhere, events])
+  return useMemo(() => buildEntries({ tasks, projects, labels, views, people, goals, goalLinks, user, today, elsewhere, events }),
+    [tasks, projects, labels, views, people, goals, goalLinks, user, today, elsewhere, events])
 }
 
 /** Folds an entry's text as the bar's combobox does (label; secondary text and keywords), into the shared cache. */

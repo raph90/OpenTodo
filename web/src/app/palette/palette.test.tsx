@@ -12,7 +12,7 @@ import { createProject, createTask, resetDeviceId } from '../../lib/ops'
 import { createPerson } from '../../lib/personActions'
 import { setPeopleOn } from '../../lib/peoplePrefs'
 import { recordPick } from '../../lib/pickRank'
-import type { Person, Task, User } from '../../lib/types'
+import type { Goal, Person, Task, User } from '../../lib/types'
 import { click, flush, key, render, type, waitFor } from '../../ui/test-utils'
 import { registerListState, type ListState } from '../listActions'
 import { navigate, parseRoute, routePath } from '../router'
@@ -102,6 +102,44 @@ describe('people', () => {
     await click(found()!)
     await waitFor(() => location.pathname === `/people/${id}`, 'her page')
     await r.unmount()
+  })
+})
+
+// goals-search
+describe('goals', () => {
+  it('lists a goal, a sub-goal with its parent, and opens its page, only while Goals is on', async () => {
+    const { createGoal } = await import('../../lib/goalActions')
+    const { setGoalsOn } = await import('../../lib/goalPrefs')
+    const parent = await createGoal({ title: 'Get fit', start_date: null, target_date: null })
+    const strong = await createGoal({ title: 'Get strong', start_date: null, target_date: null })
+    // Two parents through the form's links (PR 226 review), and a legacy one.
+    const id = await createGoal({ title: 'Reach 90kg squat', start_date: null, target_date: null, parentEdits: [
+      { action: 'add', parentId: parent, weight: 1, contributes: true }, { action: 'add', parentId: strong, weight: 1, contributes: true },
+    ] })
+    await createGoal({ title: 'Old squat goal', start_date: null, target_date: null, parent_id: parent })
+    navigate({ view: 'inbox' })
+    const r = await render(<CommandPalette user={user} onClose={() => {}} showShortcuts={() => {}} />)
+    await waitFor(() => !!field())
+    const found = () => [...document.querySelectorAll<HTMLElement>('[data-palette] [role="option"]')].find((o) => o.textContent?.includes('Reach 90kg squat'))
+    await type(field(), 'squat')
+    await waitFor(() => options().some((o) => o.includes('Add “squat” as a task')), 'the results')
+    expect(found()).toBeUndefined()
+    await act(async () => { await setGoalsOn(true) })
+    await type(field(), 'squat ')
+    await waitFor(() => !!found(), 'the goal')
+    expect(found()!.textContent).toContain('Get fit, Get strong')
+    const legacy = [...document.querySelectorAll<HTMLElement>('[data-palette] [role="option"]')].find((o) => o.textContent?.includes('Old squat goal'))
+    expect(legacy!.textContent).toContain('Get fit')
+    await click(found()!)
+    await waitFor(() => location.pathname === `/goals/${id}`, 'its page')
+    await r.unmount()
+  })
+
+  it('lists open goals before done ones, marks the done ones and leaves deleted ones out (PR 226 review)', () => {
+    const goal = (id: string, extra: Partial<Goal> = {}) => ({ id, title: id, deleted_at: null, done_at: null, parent_id: null, ...extra }) as Goal
+    const list = buildEntries({ tasks: [], projects: [], labels: [], views: [], user: null, goalLinks: [],
+      goals: [goal('Finished', { done_at: 1 }), goal('Gone', { deleted_at: 1 }), goal('Running')] }).filter((e) => e.kind === 'goal')
+    expect(list.map((e) => [e.label, e.marker])).toEqual([['Running', undefined], ['Finished', 'completed']])
   })
 })
 
