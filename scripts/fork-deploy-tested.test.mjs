@@ -96,8 +96,9 @@ const STEP = (() => {
 const HELPER = readFileSync(fileURLToPath(new URL('./fork-deploy-tested.mjs', import.meta.url)), 'utf8')
 
 function fixture(dir, { helperOnMain = true, prHelper } = {}) {
-  const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
-  const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env }).trim()
+  // The fixture's git ignores the machine's settings: no signing, hooks or global config (PR 221 review).
+  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  const sh = (cwd, ...args) => execFileSync('git', ['-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', '-c', 'core.hooksPath=/dev/null', ...args], { cwd, encoding: 'utf8', env }).trim()
   const origin = join(dir, 'origin')
   mkdirSync(join(origin, 'scripts'), { recursive: true })
   sh(origin, 'init', '-q', '-b', 'main')
