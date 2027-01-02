@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import filtersDoc from '../../../../docs/filters.md?raw'
 import { draftOf, leafOf } from '../../app/filter/ConditionEditor'
 import { builderQuery, formatQuery, fromBuilder, removeItem, stripPositions, toBuilder, updateGroup, type BGroup, type Leaf } from './builder'
-import { parse, type Cmp, type DateExpr, type Node } from './parse'
+import { parse, printQuery, type Cmp, type DateExpr, type Node } from './parse'
 
 const DOC_EXAMPLES = [...filtersDoc.matchAll(/```filter\n([\s\S]*?)```/g)].map((m) => m[1].trim())
 
@@ -37,6 +37,13 @@ const GO_EDGES = [
   // Wildcard names (filter-wildcards).
   '@home*', '@*', '##W* & !#"Client \\*"', '#*Client*', 'section: "In *"', '@to\\*do', '@"to\\* do"', 'section: R\\*',
 ]
+
+it('keeps a literal leading @ distinct from the sublabel operator', () => {
+  const exact = parse('@"@Work"')!
+  for (const print of [printQuery, formatQuery]) {
+    expect(parse(print(exact))).toEqual(exact)
+  }
+})
 
 const same = (a: Node | null, b: Node | null) => expect(a && stripPositions(a)).toEqual(b && stripPositions(b))
 

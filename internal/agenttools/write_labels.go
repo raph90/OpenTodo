@@ -104,7 +104,7 @@ func (r *Registry) planUpdateLabels(ctx context.Context, c Caller, a args, overl
 		} else if has {
 			patch["position"] = v
 		}
-		if v, has, err := snap.labelParentArg(it, p, snap.labelWorkspace(cur), id); err != nil {
+		if v, has, err := snap.labelParentArg(it, p, snap.labelWorkspace(cur)); err != nil {
 			return Plan{}, err
 		} else if has {
 			patch["parent_id"] = v
@@ -155,9 +155,8 @@ var labelParentProp = map[string]any{"type": []string{"string", "null"}, "descri
 
 // labelParentArg reads a parent argument (nested-labels D6): a live label of
 // workspace ws by id, else by name ignoring case, or null for the top level.
-// self is the label being moved ("" when creating): it may not go under itself
-// or one of its sublabels. has is false when the argument is absent.
-func (snap *snapshot) labelParentArg(a args, prefix, ws, self string) (json.RawMessage, bool, error) {
+// Updates check ancestry once the complete batch is known.
+func (snap *snapshot) labelParentArg(a args, prefix, ws string) (json.RawMessage, bool, error) {
 	v, ok := a["parent"]
 	if !ok {
 		return nil, false, nil
@@ -188,29 +187,7 @@ func (snap *snapshot) labelParentArg(a args, prefix, ws, self string) (json.RawM
 	if found == "" {
 		return nil, false, argErr(prefix + "parent: no label of this workspace has that id or name")
 	}
-	if self != "" && snap.labelUnder(found, self) {
-		return nil, false, argErr(prefix + "parent: a label cannot go under itself or one of its sublabels")
-	}
 	return raw(found), true, nil
-}
-
-// labelUnder reports whether id is ancestor or sits below it, following the
-// parent pointers of live labels; the visited set bounds a synced cycle.
-func (snap *snapshot) labelUnder(id, ancestor string) bool {
-	parent := map[string]string{}
-	for _, l := range snap.labelList {
-		if !deleted(l) {
-			parent[str(l, "id")] = str(l, "parent_id")
-		}
-	}
-	seen := map[string]bool{}
-	for cur := id; cur != "" && !seen[cur]; cur = parent[cur] {
-		if cur == ancestor {
-			return true
-		}
-		seen[cur] = true
-	}
-	return false
 }
 
 // labelParentsAcyclic checks the parents a call proposes together: each update may be

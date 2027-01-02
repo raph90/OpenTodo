@@ -10,6 +10,7 @@
 // keycaps, and a footer that names the keys.
 import { useFeatures } from '../../lib/features'
 import { useHabitsEnabled } from '../../lib/habitPrefs'
+import { labelWorkspaceOf } from '../../lib/labels'
 import { useWorkspaceFilter } from '../useWorkspaceFilter'
 import { useAgentExclusions } from '../../lib/agentAccess'
 import { useFieldDefs } from '../useFields'
@@ -139,7 +140,7 @@ export default function CommandPalette({ user, onClose, showShortcuts, initialMo
         reviewEvery: reviewEvery.get(project.id),
       } : undefined,
       view: view ? { row: view, peers: sorted, isStart: startView === `view:${view.id}` } : undefined,
-      label: label ? { row: label, labels: [...labels].sort((a, b) => a.position - b.position), pinned: isFavourite(prefs, 'label', label.id) } : undefined,
+      label: label ? { row: label, wsOf: labelWorkspaceOf(workspaceState), labels: [...labels].sort((a, b) => a.position - b.position), pinned: isFavourite(prefs, 'label', label.id) } : undefined,
       note: route.view === 'notes' && route.id ? { id: route.id, pinned: isFavourite(prefs, 'note', route.id) } : undefined,
       section: sectionInfo && task && list && !list.readOnly(task) ? sectionInfo : undefined,
       earlier,

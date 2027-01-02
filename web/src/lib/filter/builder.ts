@@ -14,9 +14,9 @@ function quoteAlways(s: string, name = false): string {
   return name ? quoteNameAlways(s) : `"${s.replace(/["\\]/g, (c) => '\\' + c)}"`
 }
 
-/** A bare name unless it contains a break character, is empty, or starts with `#` (which would read as `##`). */
+/** A bare name unless it contains a break character, is empty, or starts with `#` or `@`. */
 function quoteName(name: string): string {
-  return BREAK.test(name) || name === '' || name.startsWith('#') ? quoteAlways(name, true) : name
+  return BREAK.test(name) || name === '' || name.startsWith('#') || name.startsWith('@') ? quoteAlways(name, true) : name
 }
 
 /** `search:`, `notes:`, `origin:`, `workspace:` and `section:` text: bare when it reads back as one word. */

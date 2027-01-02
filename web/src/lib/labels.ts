@@ -211,6 +211,10 @@ export function planDeleteLabel(id: string, now = Date.now()): Promise<Change[]>
 /** Rewrite every carrier of `sourceId` to carry `targetId` (de-duplicated), then delete the source, in one batch; none when the two are one label. */
 export async function planMergeLabels(sourceId: string, targetId: string, now = Date.now()): Promise<Change[]> {
   if (sourceId === targetId) return []
+  const [source, target] = await db.labels.bulkGet([sourceId, targetId])
+  if (!source || source.deleted_at || !target || target.deleted_at) return []
+  const wsOf = labelWorkspaceOf(await readWorkspaceState())
+  if (wsOf(source.workspace_id) !== wsOf(target.workspace_id)) return []
   return relabel(sourceId, now, targetId)
 }
 

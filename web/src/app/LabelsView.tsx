@@ -127,7 +127,8 @@ const duplicateNote = () => t('Another label has this name. Merge them from the 
  * the menu is opened from the Favourites group.
  */
 export function labelMenuGroups(label: Label, labels: Label[], a: { rename: () => void; move: (to: -1 | 1) => unknown; pin?: { checked: boolean; toggle: () => unknown }; duplicate?: boolean; /** The page's own items (Print…), before Delete. */ more?: ActionItem[]; /** The keys the row the menu belongs to answers (F2 on a label's row, Alt+↑/↓ there and in Favourites). */ keys?: { rename?: boolean; move?: boolean }; /** The labels' workspaces: Move to offers only the label's own. */ wsOf?: WorkspaceOf }, edges?: { first: boolean; last: boolean }): ActionGroup[] {
-  const others = labels.filter((l) => l.id !== label.id)
+  const others = labels.filter((l) => l.id !== label.id && !l.deleted_at &&
+    (!a.wsOf || a.wsOf(l.workspace_id) === a.wsOf(label.workspace_id)))
   // Move up and Move down step among the label's siblings (nested-labels D2).
   const own = edges ?? siblingEdges(labelTree(labels, a.wsOf), label.id)
   const first = own.first

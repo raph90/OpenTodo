@@ -12,7 +12,7 @@ import { undoBatch } from './undo'
 import { createTask, resetDeviceId } from './ops'
 import type { Label } from './types'
 import type { WorkspaceState } from './workspaces'
-import { moveTargets } from '../app/LabelsView'
+import { labelMenuGroups, moveTargets } from '../app/LabelsView'
 
 const children = (id: string, ls: Label[]) => labelTree(ls).nodes.get(id)?.children.map((n) => n.id) ?? []
 
@@ -42,6 +42,19 @@ describe('labels of several workspaces (All workspaces)', () => {
     expect(children('work', ls)).toEqual(['meet', 'stray'])
     expect(t.nodes.get('meet')!.parent).toBe('work')
     expect(t.nodes.get('stray')!.parent).toBeNull()
+  })
+
+  it('offers only merge targets in the same effective workspace', () => {
+    const groups = labelMenuGroups(ls[0], ls, { wsOf, rename: () => {}, move: () => {} })
+    const merge = groups.flatMap((g) => g.items).find((i) => i.id === 'merge')
+    expect(merge?.kind === 'picker' && merge.picker.source).toEqual([ls[1]])
+  })
+
+  it('refuses a cross-workspace merge before changing the source or its children', async () => {
+    await db.workspaces.bulkPut(state.list)
+    await db.labels.bulkPut(ls.slice(0, 3))
+    expect((await mergeLabelsUndoable('work', 'side', 'Side')).entry).toBeNull()
+    expect(await db.labels.bulkGet(['work', 'meet'])).toEqual(ls.slice(0, 2))
   })
 
   it('refuses nesting under a label of another workspace, and Move to never offers one', () => {

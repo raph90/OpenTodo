@@ -140,7 +140,7 @@ func (r *Registry) planCreateLabel(ctx context.Context, c Caller, a args, overla
 	if hasIcon {
 		patch["icon"] = icon
 	}
-	if parent, has, err := snap.labelParentArg(a, "", ws, ""); err != nil {
+	if parent, has, err := snap.labelParentArg(a, "", ws); err != nil {
 		return Plan{}, err
 	} else if has {
 		patch["parent_id"] = parent

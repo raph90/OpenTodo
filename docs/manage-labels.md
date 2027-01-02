@@ -27,7 +27,7 @@ When adding a label with **+** in the sidebar, use **Colour** beside its name to
 
 ## Merge and delete
 
-- **Merge into…**: type to find the label to keep. A confirmation names both labels and how many tasks change. Tasks and measures with the first label get the second one instead, without duplicates. The first label is deleted, and its sublabels move under the second. **Undo** restores it and the original assignments in one step.
+- **Merge into…**: type to find the label to keep in the same workspace. A confirmation names both labels and how many tasks change. Tasks and measures with the first label get the second one instead, without duplicates. The first label is deleted, and its sublabels move under the second. **Undo** restores it and the original assignments in one step.
 - **Delete label…**: the confirmation says how many tasks carry it. It's removed from them; the tasks stay. Its sublabels move up one level.
 
 Both offer **Undo**, which puts the label back on every task that carried it.

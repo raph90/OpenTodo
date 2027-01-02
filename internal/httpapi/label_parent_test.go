@@ -121,6 +121,20 @@ func TestLabelParentAgent(t *testing.T) {
 		}
 	}
 	refused("update_labels", map[string]any{"updates": []any{map[string]any{"id": work, "parent": hiring}}})
+	// Reverse the edge in both update orders. Only the final graph must be acyclic.
+	for _, parents := range [][2]any{{hiring, nil}, {nil, work}} {
+		e.mustTool(secret, "update_labels", map[string]any{"updates": []any{
+			map[string]any{"id": work, "parent": parents[0]},
+			map[string]any{"id": hiring, "parent": parents[1]},
+		}})
+		for i, id := range []string{work, hiring} {
+			resp, out = e.do("GET", "/api/v1/labels/"+id, nil)
+			e.mustStatus(resp, 200, out)
+			if out["parent_id"] != parents[i] {
+				t.Fatalf("reversed parent for %s: %v", id, out)
+			}
+		}
+	}
 	refused("create_label", map[string]any{"name": "Lost", "parent": "nowhere"})
 	e.mustTool(secret, "update_labels", map[string]any{"updates": []any{map[string]any{"id": hiring, "parent": nil}}})
 	// Two updates fine alone close a cycle together (Work under Hiring, Hiring under Work): refused as a whole.

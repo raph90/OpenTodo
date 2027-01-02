@@ -700,7 +700,7 @@ export function printQuery(n: Node): string {
     case 'not':
       return `!${printQuery(n.item)}`
     case 'label':
-      return `${n.descendants ? '@@' : '@'}${quoteName(n.name)}`
+      return `${n.descendants ? '@@' : '@'}${n.name.startsWith('@') ? quoteNameAlways(n.name) : quoteName(n.name)}`
     case 'project':
       return `${n.descendants ? '##' : '#'}${quoteName(n.name)}`
     case 'priority':
