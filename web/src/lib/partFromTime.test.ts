@@ -7,6 +7,7 @@ import { entryPart, type DayEntry } from './dayTimeline'
 import { occurrenceId } from './ids'
 import { actOnOccurrence } from './occurrenceActions'
 import { createTask, mutate, redirectNextEdit } from './ops'
+import { splitFromOccurrence } from './seriesSplitActions'
 import { dropInDay } from './viewOrderMove'
 import type { Task } from './types'
 import { dayPartUndoable, eveningUndoable } from './undoActions'
@@ -120,6 +121,18 @@ describe('part from time', () => {
     await expect(eveningUndoable(id, true)).rejects.toThrow('Its times set its part of the day')
   })
 
+  it('an Upcoming line drop leaves a habit with several times alone and says why (PR 225 follow-up)', async () => {
+    const id = await createTask({ title: 'Water', recurrence: 'every day', due: { date: today, time: '09:00' } } as never)
+    await mutate('task', id, { habit: true, habit_times: ['09:00', '13:00'] })
+    const other = await createTask({ title: 'Other', due: { date: today }, evening: true })
+    await mutate('user_prefs', 'me', { day_parts: 'on', today_manual_order: [other] })
+    const host = { entity: 'user_prefs', id: 'me', page: 'upcoming' } as const
+    const r = await dropInDay(host, [(await db.tasks.get(id))!, (await db.tasks.get(other))!], id, { kind: 'day', at: { after: other }, part: 'evening' })
+    expect(r).toEqual({ entry: null, label: 'Its times set its part of the day' })
+    expect((await db.tasks.get(id))?.due).toEqual({ date: today, time: '09:00' })
+    expect((await db.userPrefs.get('me'))?.today_manual_order).toEqual([other])
+  })
+
   it('This and following skips the old series\' date check: the split plans the new piece', async () => {
     const id = await zoned()
     await takenDay(id)
@@ -128,6 +141,16 @@ describe('part from time', () => {
     await eveningUndoable(id, true)
     drop()
     expect(ran).toBe(true)
+  })
+
+  it('This and following leaves the piece\'s start and deadline to the split (PR 225 follow-up)', async () => {
+    const id = await zoned()
+    let piece: string | null = null
+    const drop = redirectNextEdit(id, async (patch) => { piece = (await splitFromOccurrence(id, '2027-03-20', patch, { today: '2027-03-01' }))?.id ?? null; return piece })
+    await eveningUndoable(id, true)
+    drop()
+    expect(piece).not.toBeNull()
+    expect(await db.tasks.get(piece!)).toMatchObject({ due: { date: '2027-03-20' }, start: '2027-03-20', deadline: '2027-03-22', evening: true })
   })
 
   it('Shift+E on a timed series without a part leaves a record with its own part at its time (PR 225 review)', async () => {
