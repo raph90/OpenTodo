@@ -1,6 +1,11 @@
 // The deploy's skip decision (fork/CHANGES.md "Deploy reuses PR tests"), with Git and Actions mocked.
 import assert from 'node:assert/strict'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { behindArgs, behindOf, countOf, runsArgs, testedAlready as decide } from './fork-deploy-tested.mjs'
 
 // Up to date by default: the head lacks none of main's commits.
@@ -75,4 +80,36 @@ test('the compare asks how far the head is behind main before the merge', () => 
 
 test('no first parent to compare with tests', () => {
   assert.equal(testedAlready({ git: repo({ base: '' }), runs: () => 1 }), false)
+})
+
+// End to end (PR 221 review): a real merge in a depth-2 clone, the script copied out of the repo
+// as the workflow runs it, and a stub gh answering the compare and the run list.
+test('as the workflow runs it, a depth-2 clone of an up-to-date merge skips; a stale one or a failing gh tests', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fork-deploy-tested-'))
+  const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).trim()
+  try {
+    const origin = join(dir, 'origin')
+    mkdirSync(origin)
+    sh(origin, 'init', '-q', '-b', 'main')
+    writeFileSync(join(origin, 'a'), '1'); sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'base')
+    sh(origin, 'checkout', '-qb', 'pr'); writeFileSync(join(origin, 'b'), '2'); sh(origin, 'add', '.'); sh(origin, 'commit', '-qm', 'pr')
+    sh(origin, 'checkout', '-q', 'main'); sh(origin, 'merge', '-q', '--no-ff', '-m', 'merge', 'pr')
+    const clone = join(dir, 'clone')
+    sh(dir, 'clone', '-q', '--depth', '2', `file://${origin}`, clone)
+    const script = join(dir, 'tested.mjs')
+    copyFileSync(fileURLToPath(new URL('./fork-deploy-tested.mjs', import.meta.url)), script)
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    const run = (behind, runs, code = 0) => {
+      writeFileSync(join(bin, 'gh'), `#!/bin/sh\n[ ${code} -ne 0 ] && exit ${code}\ncase "$1" in api) echo ${behind};; *) echo ${runs};; esac\n`)
+      chmodSync(join(bin, 'gh'), 0o755)
+      return execFileSync(process.execPath, [script], { cwd: clone, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, REPO: 'o/r' } })
+    }
+    assert.equal(run(0, 1), 'skip=true\n')
+    assert.equal(run(3, 1), 'skip=false\n')
+    assert.equal(run(0, 0), 'skip=false\n')
+    assert.equal(run(0, 1, 1), 'skip=false\n') // a failing gh is caught: tests
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

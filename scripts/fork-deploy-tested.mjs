@@ -7,6 +7,7 @@
 // after a revert on main does not qualify (PR 221 review). Anything else, a failed lookup
 // included, tests. Prints `skip=true` or `skip=false` for $GITHUB_OUTPUT.
 import { execFileSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 /**
@@ -54,6 +55,7 @@ function runs(sha) {
   return countOf(execFileSync('gh', runsArgs(process.env.REPO, sha), { encoding: 'utf8' }))
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Resolved, since the module's own URL is (a temp dir behind a symlink otherwise never matches).
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   process.stdout.write(`skip=${testedAlready({ git, behind, runs, log: (line) => console.error(line) })}\n`)
 }
