@@ -6,7 +6,7 @@ This repository is `raph90/OpenTodo`, a fork of OpenTodo. Read and follow `AGENT
 - **Fix the root cause.** Change a test only when the test itself is wrong, and never weaken what it asserts.
 - **Strings are English only** in the fork: new strings go through `t()` and into `web/src/locales/messages.json` (`node scripts/i18n/extract.mjs --write`), never into the other catalogs.
 - **Keep changes small** in upstream's files; every changed line can conflict with the upstream sync.
-- A change that differs from upstream gets a row in `fork/CHANGES.md`, added in the middle of the table.
+- A change that differs from upstream gets its own file in `fork/changes/` (`fork/CHANGES.md` has the format).
 - In a review, flag correctness bugs, missing tests and broken fork rules; skip style nits the linters already check.
 
 ## When maintaining pull requests
@@ -15,7 +15,7 @@ Priority sets the order of work, not its dependencies. Pausing new backlog work 
 
 On every poll, check each assigned PR's head, mergeability, checks, comments and review threads. Act on outstanding work even when nothing has changed since the last poll:
 
-- Resolve conflicts by merging the current target into the PR branch. Preserve both sides' intent and every row in `fork/CHANGES.md`.
+- Resolve conflicts by merging the current target into the PR branch. Preserve both sides' intent.
 - Diagnose failed checks, fix regressions and address review feedback within the agreed scope. Run focused checks before pushing fixes.
 - Before ending the poll, record each open PR's next action in session state. If waiting, name the pending check, review or decision, or explain what will clear the blocker. Continue with independent work rather than waiting on the whole queue.
 

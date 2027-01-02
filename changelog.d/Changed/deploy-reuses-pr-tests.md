@@ -1,0 +1,1 @@
+- The fork's deploy no longer tests again a tree its pull request already passed.
