@@ -9,6 +9,7 @@ import (
 
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
 	"github.com/OpenTodoApp/opentodo/internal/e2ee/crypt"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
 // The tracking writes through `ot mcp --decrypt` (mcp-tracking-writes, PR 209
@@ -100,6 +101,42 @@ func TestMCPBridgeTrackingWrites(t *testing.T) {
 		out, _ := json.Marshal(lines[i])
 		if !bytes.Contains(out, []byte(want)) || bytes.Contains(out, []byte(e2ee.Placeholder)) || bytes.Contains(out, []byte("enc:v1:")) {
 			t.Fatalf("trash reply %d: %s", i, out)
+		}
+	}
+}
+
+// PR 218 review: get_habit's activities inside a check-in open through the bridge: the
+// activity's title and unit by its id, the log's sealed note by its log_id.
+func TestMCPBridgeCheckInActivities(t *testing.T) {
+	h := newHarness(t)
+	h.env["OPENTODO_URL"] = h.srv.URL
+	h.env["OPENTODO_TOKEN"] = h.agentToken()
+	dek := seqBytes(0x41, 32)
+	h.encrypted(1, dek)
+	today := time.Now().UTC().Format("2006-01-02")
+	h.putExact("task", "salad001", map[string]any{"title": h.seal(dek, "task", "salad001", "title", "Salad bar"), "habit": true,
+		"recurrence": "every day", "due": map[string]any{"date": today}, "labels": []string{}, "created_at": 1, "deleted_at": nil})
+	rec := opsync.OccurrenceID("salad001", today)
+	h.putExact("task", rec, map[string]any{"title": h.seal(dek, "task", rec, "title", "Salad bar"), "series_id": "salad001",
+		"occurrence_date": today, "due": map[string]any{"date": today}, "completed_at": 5, "labels": []string{}, "created_at": 5, "deleted_at": nil})
+	h.putExact("task", "act00001", map[string]any{"title": h.seal(dek, "task", "act00001", "title", "Chocolate"),
+		"habit_unit": h.seal(dek, "task", "act00001", "habit_unit", "grams"), "habit": true, "habit_activity": true, "habit_step": 20,
+		"labels": []string{}, "created_at": 1, "deleted_at": nil})
+	h.putExact("habit_tally", "tall0001", map[string]any{"series_id": "act00001", "date": today, "device": "seed:log:one", "count": 20, "checkin_id": rec,
+		"note": h.seal(dek, "habit_tally", "tall0001", "note", "dark, after lunch"), "created_at": 6, "deleted_at": nil})
+	h.mustRun("encryption", "unlock", "--passphrase-file", h.passphraseFile())
+
+	code, lines, errb := h.bridge([]string{"--decrypt"}, toolCall("get_habit", map[string]any{"id": "salad001", "from": today, "to": today}))
+	if code != 0 || len(lines) != 1 {
+		t.Fatalf("bridge: %d %d lines %s", code, len(lines), errb)
+	}
+	out, _ := json.Marshal(lines[0])
+	if bytes.Contains(out, []byte(e2ee.Placeholder)) || bytes.Contains(out, []byte("enc:v1:")) {
+		t.Fatalf("placeholder or ciphertext left: %s", out)
+	}
+	for _, want := range []string{"Chocolate", "grams", "dark, after lunch"} {
+		if !bytes.Contains(out, []byte(want)) {
+			t.Fatalf("%q not decrypted: %s", want, out)
 		}
 	}
 }

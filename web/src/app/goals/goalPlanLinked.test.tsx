@@ -278,3 +278,27 @@ it('shows the days of a folded month on the Plan tab while a sector task drags',
   await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: 80 })) })
   await page.unmount()
 })
+
+// PR 218 review: ending a plan check-in that holds activities offers to remove them, as Habits does.
+it('clearing or unticking a plan check-in with activities offers to remove them', async () => {
+  const { checkInItems } = await import('./planCheckIn')
+  const { completeItem } = await import('./planLinked')
+  const { setLinkedDay } = await import('../../lib/goalPlanActions')
+  const { createActivity, logActivity } = await import('../../lib/activityActions')
+  const { bulkToast } = await import('../bulk/toastStore')
+  const salad = await habit('Salad bar')
+  const fish = await createActivity({ title: 'Fish', unit: 'g', serving: 100 })
+  const record = occurrenceId(salad, today)
+  const standIn = { id: record, series_id: salad, occurrence_date: today, due: { date: today } } as never
+  const item = { task: standIn, day: today, status: 'pending', linked: true, standIn: true } as never
+  const checkedIn = async () => {
+    await setLinkedDay(salad, today, 'done', today)
+    await logActivity(fish, { add: 150 }, { today, checkin: record })
+    return { mark: 'done', series: (await db.tasks.get(salad))! } as never
+  }
+  const clear = checkInItems(await checkedIn(), item, today).find((i) => i.id === 'clear') as { onSelect: () => void }
+  clear.onSelect()
+  await waitFor(() => bulkToast()?.action?.label === 'Remove its activity', 'the menu\'s toast')
+  completeItem(item, false, await checkedIn(), today)
+  await waitFor(() => bulkToast()?.action?.label === 'Remove its # activities'.replace('#', '2'), 'the untick\'s toast')
+})

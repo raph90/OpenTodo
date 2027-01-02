@@ -4,6 +4,7 @@
 // and the Plan tab. Each choice writes that day's record, as Habits does.
 import { createContext, use, useMemo, type ReactNode } from 'react'
 import { checkInMark, type CheckInMark, type PlanItem } from '../../lib/goalPlan'
+import { checkInWithActivities, recordWithActivities } from '../../lib/checkInActivities'
 import { setLinkedDay, setPlannedDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
 import type { DayState } from '../../lib/habits'
@@ -11,10 +12,10 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import type { ActionItem } from '../../ui'
 import { act } from '../actionError'
-import { showUndoToast } from '../bulk/toastStore'
 import { DayMark } from '../habits/DayMark'
 import { dayMenuItems } from '../habits/DayMenu'
 import { dayNote } from '../habits/dayNoteStore'
+import { undoKeepingActivities } from '../habits/habitUndo'
 import { habitHue } from '../habits/habitText'
 import { stripMarkdown } from '../../lib/noteSearch'
 
@@ -69,6 +70,13 @@ export function PlanStatusWord({ item, checkIn }: { item: PlanItem; checkIn: Che
   return word ? <span className="sr-only" data-plan-status-word>{word}</span> : null
 }
 
+const endsCheckIn = (choice: string) => choice === 'clear' || choice === 'skipped' || choice === 'failed' || choice === 'slipped'
+
+/** The activities inside the item's check-in, read before it ends: a linked habit's day, or the planned record. */
+export function checkInActivitiesOf(item: PlanItem, c: CheckIn, day: string) {
+  return item.standIn ? checkInWithActivities(c.series.id, day) : recordWithActivities(item.task.id)
+}
+
 export function futureAvoid(c: CheckIn | null, item: PlanItem, today: string) {
   return !!c && isAvoidHabit(c.series) && (item.task.occurrence_date ?? item.day ?? today) > today
 }
@@ -80,9 +88,12 @@ export function checkInItems(c: CheckIn, item: PlanItem, today: string): ActionI
   const occurrence = item.task.occurrence_date ?? day
   // A linked habit's day without a record is written as Habits writes a day (goal-plan-linked-items).
   const write = (choice: Parameters<typeof setPlannedDay>[1]) => item.standIn ? setLinkedDay(c.series.id, day, choice, today) : setPlannedDay(item.task.id, choice, { today })
-  const pick = (choice: Parameters<typeof setPlannedDay>[1]) => act(write(choice).then((r) => {
-    if (r) showUndoToast(r.label, r.entry?.id ?? null)
-  }))
+  // A check-in ended keeps its activities, and its toast offers to remove them (checkin-activities).
+  const pick = (choice: Parameters<typeof setPlannedDay>[1]) => act((async () => {
+    const tied = endsCheckIn(choice) ? await checkInActivitiesOf(item, c, day) : null
+    const r = await write(choice)
+    if (r) await undoKeepingActivities(r.label, r.entry?.id ?? null, tied)
+  })())
   const state = c.mark === 'open' ? 'pending' : c.mark
   const items = dayMenuItems({ state }, pick, () => dayNote.set({ seriesId: c.series.id, date: day, occurrenceDate: occurrence, ...(item.standIn ? {} : { recordId: item.task.id }) }), undefined, isAvoidHabit(c.series))
   return futureAvoid(c, item, today) ? items.filter((i) => i.id === 'clear') : items

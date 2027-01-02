@@ -26,6 +26,22 @@ const NO_EVENTS: CalendarEvent[] = []
 const NO_SUBSCRIPTIONS: CalendarSubscription[] = []
 const NO_TASKS: Task[] = []
 
+const NO_SERIES = new Map<string, string>()
+
+/**
+ * The habit each check-in record belongs to, by record id, taken-back records
+ * included (checkin-activities): a log keeps its checkin_id after the check-in goes.
+ */
+export function useCheckInSeries(recordIds: readonly string[]): ReadonlyMap<string, string> {
+  const key = [...new Set(recordIds)].sort().join(',')
+  return useLiveQuery(async () => {
+    if (!key) return NO_SERIES
+    const rows = await db.tasks.bulkGet(key.split(','))
+    // A finite habit's last check-in is the series itself (it ended it, with no record): it names itself.
+    return new Map(rows.flatMap((r) => r?.series_id ? [[r.id, r.series_id] as const] : r?.habit ? [[r.id, r.id] as const] : []))
+  }, [key], NO_SERIES)
+}
+
 /** Every section row of a project, deleted ones included (they still resolve a task's section). */
 export function useProjectSectionRows(projectId: string | null): Section[] {
   return useLiveQuery(

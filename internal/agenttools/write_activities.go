@@ -49,6 +49,7 @@ func init() {
 				"set_total": map[string]any{"type": "number", "minimum": 0, "description": "The day's total, instead of adding."},
 				"note":      map[string]any{"type": "string", "maxLength": 2000, "description": "A note on the log (what it was: \"salmon at the salad bar\")."},
 				"log_id":    map[string]any{"type": "string", "description": "Optional id (a UUID) you choose for the new log; refused as conflict when anything already has it."},
+				"habit":     map[string]any{"type": "string", "description": "A habit id (see list_habits): the log goes inside that habit's check-in on the log's day (\"Fish 150 g at Salad bar\"), still counting as any log. Refused when the habit has no done or tiny check-in that day, and with set_total."},
 				"date":      map[string]any{"type": "string", "format": "date", "description": "Local day, YYYY-MM-DD. Default: today in timezone."},
 				"timezone":  timezoneProp,
 			}), false, false, []string{"note"}, false)
@@ -261,7 +262,7 @@ func (d *activityData) resolveActivity(c Caller, id, name string) (opsync.Entity
 }
 
 func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "id", "name", "amount", "set_total", "date", "note", "log_id", "timezone"); err != nil {
+	if err := a.only("", "id", "name", "amount", "set_total", "date", "note", "log_id", "habit", "timezone"); err != nil {
 		return Plan{}, err
 	}
 	// A chosen log id lets `ot mcp --decrypt` seal the note for that log before the call.
@@ -315,6 +316,10 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	if hasTotal && note != "" {
 		return Plan{}, argErr("note: a note goes on a log; give it with amount, not set_total")
 	}
+	habitID, err := habitArg(a, hasTotal)
+	if err != nil {
+		return Plan{}, err
+	}
 	today, _, err := r.habitToday(ctx, c.UserID, a)
 	if err != nil {
 		return Plan{}, err
@@ -337,6 +342,10 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	}
 	if !hasAmount {
 		amount = habits.Serving(t)
+	}
+	checkin, err := d.checkinOf(habitID, date)
+	if err != nil {
+		return Plan{}, err
 	}
 	var exact *float64
 	if hasTotal {
@@ -367,6 +376,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 			if note != "" {
 				w.Patch["note"] = raw(note)
 			}
+			if checkin != "" {
+				w.Patch["checkin_id"] = raw(checkin)
+			}
 			if logID != "" {
 				w.ID = logID
 			}
@@ -392,6 +404,9 @@ func (r *Registry) planLogActivity(ctx context.Context, c Caller, a args, overla
 	}
 	item := map[string]any{"id": aid, "untrusted_text": map[string]any{"title": habitText(t, "title"), "unit": habitText(t, "habit_unit")},
 		"serving": habits.Serving(t), "date": date, "total": sum, "status": "logged"}
+	if checkin != "" {
+		item["checkin_id"] = checkin
+	}
 	return Plan{Result: result("log_activity", []map[string]any{item}, 1), Changes: cs, Count: 1}, nil
 }
 
@@ -425,4 +440,33 @@ func (r *Registry) PlanActivityCreate(ctx context.Context, userID, tokenID strin
 	direct := *r
 	direct.exclusions = nil
 	return direct.planCreateActivity(ctx, Caller{UserID: userID, TokenID: tokenID, Scope: "full", Encrypted: encrypted}, a, nil)
+}
+
+// checkinOf is the check-in record a log goes inside (checkin-activities):
+// the habit's done or tiny check-in on date; none when no habit is given.
+func (d *activityData) checkinOf(habitID, date string) (string, error) {
+	if habitID == "" {
+		return "", nil
+	}
+	// An ended habit still holds its last check-ins (PR 218 review); KeptRecord asks for one that day.
+	row := d.snap.task(habitID)
+	if row == nil || !d.snap.visible(row, true) {
+		return "", notFound("task", []string{habitID})
+	}
+	if _, ok := habits.Rule(row); !ok || !habits.IsHabit(row) || habits.IsActivity(row) {
+		return "", toolErr("not_a_habit", "habit: the task is not a habit; nothing was changed")
+	}
+	checkin := habits.KeptRecord(habitID, row, d.snap.tasks, date)
+	if checkin == "" {
+		return "", toolErr("invalid_input", "habit: it has no done or tiny check-in on "+date+"; check it in first (log_habit); nothing was changed")
+	}
+	return checkin, nil
+}
+
+func habitArg(a args, hasTotal bool) (string, error) {
+	id, err := a.str("habit")
+	if err == nil && hasTotal && id != "" {
+		err = argErr("habit: a log goes inside a check-in; give it with amount, not set_total")
+	}
+	return id, err
 }
