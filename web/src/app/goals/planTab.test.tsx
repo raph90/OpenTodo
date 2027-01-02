@@ -310,22 +310,24 @@ it('a row dragged onto a folded day opens the day while it drags and keeps it op
   await page.unmount()
 })
 
-// PR 227 review: a goal's fold reopens only once the drop's own write shows, not at a sync of another task first.
-it('reads a drop as reflected only once its task is on the day it landed on', async () => {
-  const { dropReflected } = await import('./planLinked')
-  const drop = { date: '2026-02-10', taskId: 'speech' }
-  const other = { id: 'other', series_id: null, due: { date: '2026-02-10' }, deleted_at: null } as never
-  const before = { id: 'speech', series_id: null, due: null, deleted_at: null } as never
-  expect(dropReflected([other, before], drop)).toBe(false)
-  expect(dropReflected([other, { ...(before as object), due: { date: '2026-02-10' } } as never], drop)).toBe(true)
-  // A habit's record of the moved series, on that day.
-  expect(dropReflected([{ id: 'rec', series_id: 'speech', due: { date: '2026-02-10' }, deleted_at: null } as never], drop)).toBe(true)
-  // A planned check-in moved to another day: the landing watches its habit, and the new record is another occurrence of it.
-  const { landingKey } = await import('./planLinked')
-  const source = { id: 'occ-gym-0210', series_id: 'gym' }
-  const moved = { date: '2026-02-12', taskId: landingKey(source) }
-  expect(dropReflected([{ id: 'occ-gym-0212', series_id: 'gym', due: { date: '2026-02-12' }, deleted_at: null } as never], moved)).toBe(true)
-  expect(landingKey({ id: 'speech', series_id: null })).toBe('speech')
-  // A circle placed on a day moves no task: the next change reads.
-  expect(dropReflected([], { date: '2026-02-10' })).toBe(true)
+// PR 227 review: after a drop, only a goal that shows the dropped task, habit record or circle on that day reopens;
+// a sync heading another goal, or arriving before the drop's write, opens nothing.
+it('names only the goals that show a drop on its day', async () => {
+  const { goalsShowingDrop, landingKey } = await import('./planLinked')
+  const item = (id: string, day: string, series_id: string | null = null) => ({ day, task: { id, series_id } }) as never
+  const goal = (goalId: string, items: never[], circles: never[] = []) => ({ goalId, items, circles, sector: [], kept: 0, counted: 0, pending: 0 })
+  const date = '2026-02-10'
+  const goals = [
+    goal('wedding', [item('speech', date)]),
+    goal('unrelated', [item('other', date)]),
+    goal('fit', [item('occ-gym-0210', date, 'gym')]),
+    goal('swim', [], [{ day: date, series: { id: 'gym' } } as never]),
+    goal('elsewhere', [item('speech', '2026-02-11')]),
+  ]
+  expect(goalsShowingDrop(goals, { date, taskId: 'speech' })).toEqual(['wedding'])
+  // A planned check-in moved: the landing watches its habit, so the new record (another id) counts, and the habit's circle.
+  expect(goalsShowingDrop(goals, { date, taskId: landingKey({ id: 'occ-gym-0205', series_id: 'gym' }) })).toEqual(['fit', 'swim'])
+  // Before the drop's write shows, nothing.
+  expect(goalsShowingDrop([goals[1]], { date, taskId: 'speech' })).toEqual([])
+  expect(goalsShowingDrop(goals, { date })).toEqual([])
 })

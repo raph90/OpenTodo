@@ -4,7 +4,7 @@
 // that day's check-in; dragging a sector task onto a day sets its due date.
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { addDaysISO, formatDateHeading, formatDateParts } from '../../lib/dates'
-import type { PlanItem, PlanRange } from '../../lib/goalPlan'
+import type { PeriodGoal, PlanItem, PlanRange } from '../../lib/goalPlan'
 import { pieceOn, type PlanCircle, type SectorItem } from '../../lib/goalPlanLinks'
 import { completePlanned, movePlanned, planOnDays, setLinkedDay, setTaskDay } from '../../lib/goalPlanActions'
 import { isAvoidHabit } from '../../lib/habits'
@@ -32,17 +32,23 @@ const toast = (r: Result) => { if (r) showUndoToast(r.label, r.entry?.id ?? null
 /** The period whose days a circle or sector task is being dragged onto: its folded weeks open meanwhile. */
 export const planDragPeriod = createStore<PlanRange | null>('goalPlanDragPeriod', null)
 
-/** The day a drag just landed on: the plan showing it opens that week in its own folds, then clears it. */
-/** Where a drag landed: the day, and the task it moved when it moved one. */
+/** Where a drag just landed: the day, and the task (or habit) it moved; the plan showing it opens there, then clears it. */
 export interface PlanLanding { date: string; taskId?: string }
 export const planLanded = createStore<PlanLanding | null>('goalPlanLanded', null)
 
 /** What a landing watches for: a record's series (a moved check-in writes another record of it), else the task itself (PR 227 review). */
 export const landingKey = (task: Pick<Task, 'id' | 'series_id'>) => task.series_id ?? task.id
 
-/** Whether the tasks show a drop's own write yet: the moved task, or a record of it, on the day it landed on. */
-export const dropReflected = (tasks: readonly Pick<Task, 'id' | 'series_id' | 'due' | 'deleted_at'>[], drop: PlanLanding) =>
-  !drop.taskId || tasks.some((x) => !x.deleted_at && (x.id === drop.taskId || x.series_id === drop.taskId) && x.due?.date === drop.date)
+/**
+ * The goals that show a drop on its day: a row of the moved task or a record of its habit, or the
+ * habit's circle placed there. Only these reopen, so a sync of anything else opens nothing (PR 227 review).
+ */
+export function goalsShowingDrop(goals: readonly PeriodGoal[], drop: PlanLanding): string[] {
+  const key = drop.taskId
+  if (!key) return []
+  return goals.filter((g) => g.items.some((i) => i.day === drop.date && (i.task.id === key || landingKey(i.task) === key))
+    || g.circles.some((c) => c.day === drop.date && c.series.id === key)).map((g) => g.goalId)
+}
 
 /** Whether a week overlaps the period being dragged onto. */
 export const dragOpens = (drag: PlanRange | null, from: string, to: string) => !!drag && drag.from <= to && from <= drag.to
@@ -162,7 +168,7 @@ function Circle({ circle: c, goalId, days, today }: { circle: PlanCircle; goalId
   return (
     <>
       <button ref={anchor} type="button" aria-label={label} className="rounded-full" data-plan-circle="empty" data-drag-id="goal-plan-circle"
-        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan)}>
+        onClick={() => setOpen(true)} onPointerDown={(e) => dragOnto(e, title, { from: c.from, to: c.to }, plan, c.series.id)}>
         {mark}
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={t('Plan {title} on', { title })} width="sm:w-64">

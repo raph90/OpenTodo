@@ -14,7 +14,7 @@ import { closePanel, openPanel, openTaskPanel, panelOccupant, usePanelOccupantKe
 import { createStore } from '../../lib/store'
 import { navigate } from '../router'
 import { goalLinks, PLAN_DAY, usePlanContext } from './GoalPlan'
-import { completeItem, dragOnto, dragOpens, dropReflected, itemMove, landingKey, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
+import { completeItem, dragOnto, dragOpens, goalsShowingDrop, itemMove, landingKey, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow, type PlanLanding } from './planLinked'
 import { GoalPlanPanel } from './GoalPlanPanel'
 import { DayNoteHost } from '../habits/DayNoteDialog'
 import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
@@ -139,9 +139,8 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   const landed = planLanded.use()
   // The goals with a heading before a drag, kept while it runs.
   const headedAtDrag = useRef<ReadonlySet<string>>(new Set())
-  // Those a drop may give a heading once its own write shows in the tasks: read then, once, and forgotten.
+  // Those a drop may give a heading: each opens once it shows the drop on its day; the next drag or period forgets them.
   const awaitingHeading = useRef<Set<string>>(new Set())
-  const tasksAtLanding = useRef<readonly Task[] | null>(null)
   const pendingDrop = useRef<PlanLanding | null>(null)
   useEffect(() => {
     if (!landed) return
@@ -153,7 +152,6 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
     if (!(next[day] ?? landedOn >= today)) next = rememberFold(next, day, true)
     // The goals folded with no heading when the drag began (only month extras): the one the drop gives a heading opens (PR 227 review).
     awaitingHeading.current = new Set(view.goals.map((g) => g.goalId).filter((id) => !headedAtDrag.current.has(id) && next[`goal:${id}`] === false))
-    tasksAtLanding.current = tasks
     pendingDrop.current = landed
     if (next !== folds) storedFolds.set(next)
     planLanded.set(null)
@@ -232,18 +230,18 @@ export function PlanTab({ goals, tasks, today }: { goals: readonly Goal[]; tasks
   useEffect(() => {
     if (drag) { awaitingHeading.current.clear(); return }
     headedAtDrag.current = headed
-    // Only once the drop's own write shows (a sync of another task may come first): what it heads opens, the rest is forgotten (PR 227 review).
+    // Only a goal that shows the drop itself on its day opens; a sync heading another goal opens nothing (PR 227 review).
     const drop = pendingDrop.current
-    if (!awaitingHeading.current.size || !drop || tasks === tasksAtLanding.current || !dropReflected(tasks, drop)) return
-    pendingDrop.current = null
-    const now = [...awaitingHeading.current].filter((id) => headed.has(id))
-    awaitingHeading.current.clear()
+    if (!awaitingHeading.current.size || !drop) return
+    const showing = new Set(goalsShowingDrop(weeks.flatMap(({ v }) => v?.goals ?? []), drop))
+    const now = [...awaitingHeading.current].filter((id) => showing.has(id))
+    for (const id of now) awaitingHeading.current.delete(id)
     if (!now.length) return
     let next = storedFolds.get()
     for (const id of now) next = rememberFold(next, `goal:${id}`, true)
     storedFolds.set(next)
   })
-  useEffect(() => () => awaitingHeading.current.clear(), [range.from])
+  useEffect(() => () => { awaitingHeading.current.clear(); pendingDrop.current = null }, [range.from])
 
   return (
     <PlanHabitsProvider tasks={tasks}>
