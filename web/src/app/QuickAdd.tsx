@@ -7,8 +7,8 @@ import { parseClock } from '../lib/dates'
 import { useDateTimeFormat } from './DateTimePrefsProvider'
 import { dayPartsOn } from '../lib/dayParts'
 import { timeSectorsOn } from '../lib/sectorNames'
-import { energyLevelsOn } from '../lib/energy'
-import { activityRefs, useActivityRefs, useMembershipMap, useUserPrefsRow } from '../lib/localData'
+import { energyLevelsOn, ownEnergy } from '../lib/energy'
+import { activityRefs, useActivityRefs, useLiveSections, useMembershipMap, useUserPrefsRow } from '../lib/localData'
 import { createLabel, LabelExistsError } from '../lib/labels'
 import {
   chipAtCaret, type Chip, dismissChip, type ActivityRef, type LabelRef, loadQuickAddSettings, type MemberRef, onQuickAddSettingsChange, parse,
@@ -17,6 +17,7 @@ import {
 import { useDictation } from './useDictation'
 import { useTemplateQuery } from './quickadd/useTemplateQuery'
 import { useTokenSuggest } from './TokenSuggest'
+import { usePersonRefs } from './people/TaskPeople'
 import { ParseChips, type ParseChipsProps } from './ParseChips'
 import { QuickAddTint } from './QuickAddTint'
 import { composing, composingEnter } from '../lib/composeKey'
@@ -32,7 +33,7 @@ import { usePasteOffer } from './quickadd/PasteOffer'
 import { addOpenKey, NotesLine, useNotesField } from './quickadd/NotesLine'
 import { VoiceButton, VoiceNotice } from './quickadd/VoiceParts'
 import type { NextChoice } from '../lib/method/rules'
-import type { Due } from '../lib/types'
+import type { Due, Section } from '../lib/types'
 import { usePastedFiles } from './quickadd/PendingFiles'
 import { useInitialQuickAddDraft, useSyncQuickAddDraft } from './quickadd/draft'
 
@@ -135,6 +136,7 @@ export function useAssignable(projects: readonly ProjectRef[]): MemberRef[] {
   return useMemo(() => projects.flatMap((p) => memberships.get(p.id)?.members.map((m) => ({ projectId: p.id, id: m.userId, name: m.name, email: m.email })) ?? []), [projects, memberships])
 }
 
+const NO_LABELS: readonly LabelRef[] = []
 /** The spans of a parse's activity chips, the same array for the same chips (fork: plan-activities). */
 const spansOf = new WeakMap<readonly Chip[], Span[]>()
 function activitySpans(chips: readonly Chip[]): Span[] {
@@ -145,7 +147,7 @@ function activitySpans(chips: readonly Chip[]): Span[] {
 
 /** The parse options of a line typed now (a time alone on `day` when given), or null while parsing is off. */
 const NO_ACTIVITIES: ActivityRef[] = []
-export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string, activities: readonly ActivityRef[] = NO_ACTIVITIES): () => Omit<ParseContext, 'dismissed'> | null {
+export function useParseContext(settings: QuickAddSettings, projects: readonly ProjectRef[], projectId: string | null, members: readonly MemberRef[], day?: string, labels: readonly LabelRef[] = NO_LABELS, activities: readonly ActivityRef[] = NO_ACTIVITIES): () => Omit<ParseContext, 'dismissed'> | null {
   // The user's date format fills the automatic numeric order, and their first day of
   // the week decides "next week" (date-time-preferences D5, D6).
   const { prefs: dtPrefs, resolved } = useDateTimeFormat()
@@ -154,10 +156,15 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
   const dayParts = dayPartsOn(prefs)
   // The `~deep` tokens only while the account offers energy (task-energy D3).
   const energy = energyLevelsOn(prefs)
+  const energyOwn = ownEnergy()
   // Sector phrases only while the account uses time sectors (time-sectors D8).
   const sectors = timeSectorsOn(prefs)
   // Links need an author for their attachment: before the first sign-in they stay text (quick-add-links D2).
   const signedIn = !!useMe()
+  // An `&name` no member answers to may name someone in People (people-in-quick-add D1).
+  const persons = usePersonRefs()
+  // A `/name` names a section of the target project (quick-add-section).
+  const sections = useLiveSections()
   return useCallback(() => {
     if (!settings.enabled) return null
     const langs = preferredLanguages()
@@ -167,22 +174,26 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
       dayMonthOrder: resolveDayMonthOrder(settings, langs, dtPrefs),
       weekStart: resolved.weekStart,
       projects,
+      // A spoken "label urgent" names one of these (quick-add-spoken-tokens).
+      labels,
       dayParts,
-      energy,
+      energy, energyOwn,
       sectors,
       // A link typed or pasted becomes a link attachment (quick-add-links).
       links: signedIn,
       // `&name` assigns a member of the line's project, else of the field's (quick-add-assignee).
       projectId,
       members,
+      sections,
       // An `&name` no member answers to may name an activity (fork: plan-activities).
       activities,
+      persons,
       // The calendar's Add a task on <day>: a time alone falls on that day (#3116).
       ...(day ? { day } : {}),
       // "Keep dates in the title" (#3432): the due date's words stay in the title.
       ...(settings.keepDates ? { keepDates: true } : {}),
     }
-  }, [settings, projects, dtPrefs, resolved, dayParts, energy, sectors, signedIn, projectId, members, day, activities])
+  }, [settings, projects, labels, dtPrefs, resolved, dayParts, energy, energyOwn, sectors, signedIn, projectId, members, sections, persons, day, activities])
 }
 
 /**
@@ -197,6 +208,13 @@ export function useParseContext(settings: QuickAddSettings, projects: readonly P
  * (chips under the field), `palette` (the command bar's field rows and footer) and
  * `sheet` (the phone's neutral chips and tool row).
  */
+/** The live sections of the line's target project, suggested after `/` (quick-add-section). */
+function useTargetSections(target: string | null): Section[] {
+  const all = useLiveSections()
+  return useMemo(() => (target ? all.filter((s) => s.project_id === target) : NO_SECTIONS), [all, target])
+}
+const NO_SECTIONS: Section[] = []
+
 export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   placeholder: string
   projects?: readonly QuickAddProject[]
@@ -269,7 +287,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
   const [settings, setSettings] = useState(loadQuickAddSettings)
   useEffect(() => onQuickAddSettingsChange(() => setSettings(loadQuickAddSettings())), [])
   const members = useAssignable(projects)
-  const context = useParseContext(settings, projects, projectId, members, day, useActivityRefs(value.includes('&'))) // `&name` may also schedule an activity (fork: plan-activities)
+  const context = useParseContext(settings, projects, projectId, members, day, labels, useActivityRefs(value.includes('&'))) // `&name` may also schedule an activity (fork: plan-activities)
   const { parsed, refused } = useMemo(() => parseLine(value, context(), dismissed, !!logDone), [value, dismissed, context, logDone])
   const chips = useMemo(() => parsed?.chips ?? [], [parsed])
   const emptyTitle = parsed !== null && parsed.title === ''
@@ -292,9 +310,10 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
 
   // `#` and `@` suggestions (smart-title-tokens D1): a listbox under the field for the token at the caret.
   const energyOn = energyLevelsOn(useUserPrefsRow())
+  const persons = usePersonRefs() // then the user's people (people-in-quick-add D3)
   const target = parsed?.projectId ?? projectId, people = useMemo(() => members.filter((m) => m.projectId === target), [members, target]) // `&` suggests the line's project's members, else the field's (quick-add-assignee D5)
   const templates = useTemplateQuery(value, change)
-  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, quiet: activitySpans(chips), enabled: settings.enabled && !templates.active, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
+  const suggest = useTokenSuggest({ input: inputRef, value, setValue: change, projects, labels, people, persons, sections: useTargetSections(target), quiet: activitySpans(chips), enabled: settings.enabled && !templates.active, energy: energyOn, reuseProjectId, tickedQuery: parsed?.title ?? value, onTicked: (title) => { void add(false, title) },
     choices: choices && { items: choices.items, onPick: (choice) => { change(''); setDismissed([]); choices.onPick(choice) } } })
   // Unmatched #tokens are explained once the caret has left them (natural-language-capture "Unmatched tokens are explained").
   const misses = (parsed?.unmatched ?? []).filter((m) => !suggest.open || caretOutside(inputRef.current, m.span))
@@ -327,7 +346,7 @@ export const QuickAdd = forwardRef<HTMLTextAreaElement, {
       return
     }
     const next = token.start(r.kind)
-    if (r.kind === 'project' || r.kind === 'label' || r.kind === 'energy' || r.kind === 'priority' || r.kind === 'assignee') suggest.openAt(next.caret, from)
+    if (r.kind === 'project' || r.kind === 'label' || r.kind === 'energy' || r.kind === 'priority' || r.kind === 'assignee' || r.kind === 'section') suggest.openAt(next.caret, from)
     else caretTo(next.caret)
   }
 

@@ -1,0 +1,1 @@
+Measured stats can average activity amounts over a chosen number of days. A habit can confirm which days count. Assistants with write access can configure these stats and their composites through MCP.

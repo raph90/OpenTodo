@@ -223,6 +223,22 @@
  ],
  "points": [
   {
+   "name": "Avoid: one penalty per failure or slip, never for an excused day",
+   "from": "2026-12-12",
+   "today": "2026-12-15",
+   "tasks": [
+    {"id":"soda","habit":true,"habit_mode":"avoid","recurrence":"every day","due":"2026-12-12"},
+    {"record_of":"soda","date":"2026-12-13","mark":"failed"},
+    {"record_of":"soda","date":"2026-12-14","mark":"skipped"},
+    {"record_of":"soda","date":"2026-12-15","mark":"slipped"}
+   ],
+   "effects": [
+    {"source_kind":"habit","source_id":"soda","trigger":"missed","amount":-2},
+    {"source_kind":"habit","source_id":"soda","trigger":"done","amount":1}
+   ],
+   "points": {"2026-12-12":1,"2026-12-13":-2,"2026-12-15":-2}
+  },
+  {
    "name": "Chocolate by the gram: 45 g at −1 a 20 g serving",
    "today": "2026-12-15",
    "tasks": [

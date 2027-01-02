@@ -75,6 +75,79 @@ func TestInstanceReminderQuiet(t *testing.T) {
 	}
 }
 
+func TestZonedHabitRollback(t *testing.T) {
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newTestEnv(t)
+	s := e.service()
+	s.SetUserZone(func(context.Context, string) *time.Location { return loc })
+	*e.clock = time.UnixMilli(utc("2026-11-01 06:45"))
+	e.apply(t, "u1", map[string]map[string]any{
+		"user_prefs:me": {"day_start": "02:00"},
+		"task:h":        {"title": "Read", "habit": true, "recurrence": "every sunday", "due": map[string]string{"date": "2026-11-08", "time": "06:30", "tz": "UTC"}},
+		"task:" + ids.NameID("occurrence", "h:2026-11-01"): {"series_id": "h", "completed_at": 1},
+		"reminder:once": {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+	})
+	if got, err := s.dueReminders(context.Background(), e.clock.UnixMilli()); err != nil || len(got) != 0 {
+		t.Fatalf("Sunday completion missed during rollback: %v, %v", got, err)
+	}
+}
+
+func TestZonedHabitReminderDay(t *testing.T) {
+	e := newTestEnv(t)
+	s := e.service()
+	s.SetUserZone(func(context.Context, string) *time.Location { return time.FixedZone("west", -4*3600) })
+	*e.clock = time.UnixMilli(utc("2026-10-15 02:00"))
+	e.apply(t, "u1", map[string]map[string]any{
+		"task:h": {"title": "Read", "habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-10-16", "time": "01:00", "tz": "UTC"}},
+		"task:" + ids.NameID("occurrence", "h:2026-10-15"): {"series_id": "h", "completed_at": 1},
+		"reminder:once": {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+	})
+	if got, err := s.dueReminders(context.Background(), e.clock.UnixMilli()); err != nil || len(got) != 0 {
+		t.Fatalf("completed zoned day still fires: %v, %v", got, err)
+	}
+}
+
+func TestHabitDayQuietsRepeatsAndOneOffs(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		day  map[string]any
+		want int
+	}{
+		{"done", map[string]any{"completed_at": 1}, 0},
+		{"failed", map[string]any{"completed_at": 1, "failed": true}, 0},
+		{"reopened", map[string]any{"completed_at": nil, "skipped": true}, 2},
+		{"deleted", map[string]any{"completed_at": 1, "deleted_at": 2}, 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e := newTestEnv(t)
+			s := e.service()
+			s.SetUserZone(func(context.Context, string) *time.Location { return time.FixedZone("east", 2*3600) })
+			*e.clock = time.UnixMilli(utc("2026-11-27 00:30"))
+			fire := utc("2026-11-26 00:30")
+			c.day["series_id"] = "h"
+			e.apply(t, "u1", map[string]map[string]any{
+				"user_prefs:me": {"day_start": "03:00"},
+				"task:h":        {"title": "Read", "habit": true, "recurrence": "every day", "due": map[string]string{"date": "2026-11-26", "time": "02:30"}},
+				"task:" + ids.NameID("occurrence", "h:2026-11-26"): c.day,
+				"reminder:daily": {"task_id": "h", "kind": "relative", "offset_minutes": 0, "fire_at": fire, "delivered_at": fire},
+				"reminder:once":  {"task_id": "h", "kind": "absolute", "fire_at": e.clock.UnixMilli()},
+			})
+			got, err := s.dueReminders(context.Background(), e.clock.UnixMilli())
+			if err != nil || len(got) != c.want {
+				t.Fatalf("want %d reminders, got %v, err %v", c.want, got, err)
+			}
+			*e.clock = e.clock.AddDate(0, 0, 1)
+			got, err = s.dueRepeats(context.Background(), e.clock.UnixMilli(), map[string]bool{})
+			if err != nil || len(got) != 1 || got[0].FireAt != e.clock.UnixMilli() {
+				t.Fatalf("want tomorrow's repeat, got %v, err %v", got, err)
+			}
+		})
+	}
+}
+
 func TestSkippedDayQuietsOnlyThatDaysReminders(t *testing.T) {
 	e := newTestEnv(t)
 	s := e.service()

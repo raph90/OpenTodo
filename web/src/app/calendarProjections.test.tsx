@@ -83,8 +83,8 @@ describe('Projected occurrences in the calendar', () => {
     let r = await render(<CalendarView mode="week" date="2026-10-19" />)
     await waitFor(() => projectedIn(r.container, '2026-10-19').length === 1, 'next Monday\'s projection')
     expect(r.container.querySelector('[data-drop-lane="2026-10-19"] [data-projected]')).toBeTruthy()
-    // The Week names its days only; the Day view carries the capacity (rows-one-system D7).
-    expect(r.container.querySelector('[data-day-header="2026-10-19"] [data-capacity]')).toBeNull()
+    // The Week head carries the same figure as the Day view.
+    expect(r.container.querySelector('[data-day-header="2026-10-19"] [data-capacity]')?.textContent).toBe('45m / 8h')
     await r.unmount()
     r = await render(<CalendarView mode="day" date="2026-10-19" />)
     await waitFor(() => r.container.querySelector('[data-day-header="2026-10-19"] [data-capacity]')?.textContent?.includes('45m / 8h') ?? false, 'the Day view\'s capacity')
@@ -223,6 +223,23 @@ describe('Projected occurrences in the Month', () => {
 
 // Review of #67: an earlier day's recorded instances open, and offer nothing to act on.
 describe('a recorded instance block\'s menu', () => {
+  it('offers a slip instead of completion or failure on an Avoid occurrence', async () => {
+    const id = await createTask({ title: 'No soda', due: { date: '2026-10-09' }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_mode: 'avoid' })
+    const { default: OccurrenceMenu } = await import('./calendar/occurrenceMenu')
+    const date = '2026-10-10'
+    const p = { id: `proj:${id}:${date}`, seriesId: id, date, occurrence: date, title: 'No soda', estimate_minutes: null, priority: 4, position: 0, project_id: null, habit: true as const }
+    const r = await render(<OccurrenceMenu p={p} x={10} y={10} onClose={() => {}} />)
+    const action = (a: string) => document.querySelector<HTMLElement>(`[data-occurrence-action="${a}"]`)
+    await waitFor(() => !!action('slipped'), 'the slip action')
+    expect(action('complete') ?? action('tiny') ?? action('failed')).toBeNull()
+    expect(action('skip')).not.toBeNull()
+    await click(action('slipped')!)
+    await waitFor(async () => !!(await db.tasks.get(occurrenceId(id, date)))?.slipped, 'the slip on the selected date')
+    expect((await db.tasks.get(id))!.due?.date).toBe('2026-10-09')
+    await r.unmount()
+  })
+
   it('offers Open only; the same block not recorded offers Complete and Skip', async () => {
     const id = await createTask({ title: 'Stretch', due: { date: '2026-10-12', time: '09:00' }, recurrence: 'every day' })
     await updateTask(id, { habit: true })

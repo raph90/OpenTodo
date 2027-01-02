@@ -16,17 +16,23 @@ type Context struct {
 	DayStart int `json:"dayStart,omitempty"`
 	// RollPastTime false keeps a time already past on Today (rollPastTime in
 	// parse.ts): routine runs read times on the run's day. Nil means true.
-	RollPastTime  *bool     `json:"rollPastTime,omitempty"`
-	Languages     []string  `json:"languages"`
-	Projects      []Project `json:"projects"`
-	DayMonthOrder string    `json:"dayMonthOrder,omitempty"` // DM | MD; the first language's when empty
-	WeekStart     *int      `json:"weekStart,omitempty"`     // 0 = Sunday; Monday when nil
+	RollPastTime *bool     `json:"rollPastTime,omitempty"`
+	Languages    []string  `json:"languages"`
+	Projects     []Project `json:"projects"`
+	// Labels are the account's labels, for a spoken "label urgent"
+	// (quick-add-spoken-tokens); without them the phrase stays text.
+	Labels        []Label `json:"labels,omitempty"`
+	DayMonthOrder string  `json:"dayMonthOrder,omitempty"` // DM | MD; the first language's when empty
+	WeekStart     *int    `json:"weekStart,omitempty"`     // 0 = Sunday; Monday when nil
 	// DayParts reads the part phrases (OpenSpec change day-parts, D5): the
 	// account's Day parts preference.
 	DayParts bool `json:"dayParts,omitempty"`
 	// Energy reads the `~deep` tokens (OpenSpec change task-energy, D4): the
 	// account's Energy levels preference.
 	Energy bool `json:"energy,omitempty"`
+	// EnergyOwn is the person's name for the level below Low (own-energy-level
+	// D3): with Energy, `~name` or a prefix of it reads as minimal.
+	EnergyOwn string `json:"energyOwn,omitempty"`
 	// Sectors reads the time sector phrases (OpenSpec change time-sectors, D8):
 	// the account's Time sectors switch.
 	Sectors bool `json:"sectors,omitempty"`
@@ -40,6 +46,9 @@ type Context struct {
 	// Members are the people the caller may assign in each project it lists,
 	// only the projects the field offers (quick-add-assignee D2).
 	Members []Member `json:"members,omitempty"`
+	// Sections are the sections of the projects the field offers: a `/name`
+	// names one of the target project's (quick-add-section).
+	Sections []Section `json:"sections,omitempty"`
 }
 
 // Due is a floating due date with an optional time.
@@ -67,7 +76,7 @@ type Result struct {
 	ProjectID string   `json:"projectId,omitempty"`
 	Labels    []string `json:"labels"`
 	Priority  int      `json:"priority,omitempty"`
-	// Energy is "deep", "medium" or "low" from a `~` token, the last one on
+	// Energy is "deep", "medium", "low" or "minimal" from a `~` token, the last one on
 	// the line (task-energy D4).
 	Energy          string `json:"energy,omitempty"`
 	EstimateMinutes int    `json:"estimateMinutes,omitempty"`
@@ -82,6 +91,9 @@ type Result struct {
 	// AssigneeID is the member an `&name` token named in the line's target
 	// project (quick-add-assignee); "" when none.
 	AssigneeID string `json:"assigneeId,omitempty"`
+	// SectionID is the section a `/name` token named in the line's target
+	// project (quick-add-section).
+	SectionID string `json:"sectionId,omitempty"`
 }
 
 func spanOf(line string, tokens []token, from, to int) Span {
@@ -99,7 +111,7 @@ func newCtx(ctx Context) *dateCtx {
 	if ctx.WeekStart != nil {
 		ws = *ctx.WeekStart
 	}
-	return &dateCtx{today: ctx.Today, now: ctx.Now, vocabs: vocabs, dayMonthOrder: order, weekStart: ws}
+	return &dateCtx{today: ctx.Today, now: ctx.Now, vocabs: vocabs, dayMonthOrder: order, weekStart: ws, dottedAt: -1}
 }
 
 // Parse reads a quick-add line. Pure: the result depends only on the line and ctx.
@@ -133,7 +145,9 @@ func ParseMarked(line string, ctx Context) (Result, []Mark) {
 	for i := 0; i < len(p.tokens); {
 		i = p.step(i)
 	}
+	p.slashTitleEnd()
 	p.applyNow()
+	p.applySpoken()
 	// A time range's length is the estimate unless the line types one (quick-add-time-ranges D1).
 	if p.estimate.value == 0 && p.timeV.minutes > 0 {
 		p.estimate.value, p.estimate.span = p.timeV.minutes, p.timeV.span
@@ -180,6 +194,7 @@ func (p *parser) marks(r Result) []Mark {
 		add("link", l.span, true)
 	}
 	add("assignee", p.assignee.span, p.assignee.set)
+	add("section", p.section.span, p.section.set)
 	sort.SliceStable(out, func(a, b int) bool { return out[a].Span.Start < out[b].Span.Start })
 	return out
 }
@@ -207,6 +222,8 @@ type parser struct {
 	// date phrase replaces (quick-add-month-and-every-other D1); recStart is the
 	// date of a start phrase next to the rule (quick-add-weekday-recurrence D3).
 	dateBare bool
+	// dateEnd is the token after the date phrase, where a dotted time needs no "at" word (#3870).
+	dateEnd  int
 	recStart string
 	// dayPart is Morning or Afternoon (day-parts D5); Evening is evening.
 	dayPart found
@@ -238,12 +255,20 @@ type parser struct {
 	// first that names a member of the target project (quick-add-assignee D3).
 	people   []found
 	assignee found
+	// slashes are the `/name` tokens, folded, in line order; section is the
+	// first that names a section of the target project (quick-add-section).
+	slashes   []found
+	slashesAt []int
+	section   found
 	// nowWord is the first now word and nowFrom its token; titleEnd is the
 	// last token left as text, so a now word counts only as the last title
 	// word (quick-add-now).
 	nowWord  found
 	nowFrom  int
 	titleEnd int
+	// spoken are the spoken "project Home" / "label urgent" phrases, kept
+	// like a now word only after the last title word (quick-add-spoken-tokens).
+	spoken []spokenHit
 }
 
 // applyNow makes a now word the due: the current minute on the calendar day of
@@ -274,6 +299,10 @@ func (p *parser) step(i int) int {
 	if next, ok := p.attribute(i); ok {
 		return next
 	}
+	if h, ok := p.spokenAt(i); ok {
+		p.spoken = append(p.spoken, h)
+		return h.to
+	}
 	return p.phrase(i)
 }
 
@@ -292,12 +321,16 @@ func (p *parser) attribute(i int) (int, bool) {
 		p.people = append(p.people, found{q, one, true})
 		return i + 1, true
 	}
+	if q := sectionQuery(t.text); q != "" {
+		p.slashes, p.slashesAt = append(p.slashes, found{q, one, true}), append(p.slashesAt, i)
+		return i + 1, true
+	}
 	if l, ok := matchLabel(t.text); ok {
 		p.labels = append(p.labels, found{l, one, true})
 		return i + 1, true
 	}
 	if p.ctx.Energy {
-		if e := matchEnergy(t.text); e != "" {
+		if e := matchEnergy(t.text, p.ctx.EnergyOwn); e != "" {
 			p.energies = append(p.energies, found{e, one, true})
 			return i + 1, true
 		}
@@ -419,9 +452,14 @@ func (p *parser) phrase(i int) int {
 		}
 	}
 	if !p.timeV.set {
+		dctx.dottedAt = -1
+		if p.date.set && !p.dateBare && i == p.dateEnd {
+			dctx.dottedAt = i
+		}
 		if tm = matchTimeAt(tokens, i, dctx); tm == nil {
 			tm = matchByTimeAt(tokens, i, dctx)
 		}
+		dctx.dottedAt = -1
 	}
 	// After the first rule only a literal match still counts; a suffixed number
 	// above four before a weekday is one too (quick-add-nth-weekday D1, D3).
@@ -432,6 +470,10 @@ func (p *parser) phrase(i int) int {
 		if n := ordinalOutOfRangeAt(tokens, i, dctx); n > 0 {
 			rm = &recMatch{from: i, to: i + n, literal: true}
 		}
+	}
+	// A rule wins over a date of the same length ("last friday of every month").
+	if rm != nil && !rm.literal && dm != nil && dm.to == rm.to {
+		dm = nil
 	}
 	mm := matchReminderAt(tokens, i, dctx)
 	end := func(to int, ok bool) int {
@@ -459,7 +501,8 @@ func (p *parser) phrase(i int) int {
 		return i
 	case dm != nil && (tm == nil || dm.to >= tm.to):
 		p.date, p.dateBare = found{dm.date, p.span(dm.from, dm.to), true}, dm.bare
-		return p.partAfter(dm.to)
+		p.dateEnd = p.partAfter(dm.to)
+		return p.dateEnd
 	case tm != nil:
 		p.timeV.value, p.timeV.date, p.timeV.minutes, p.timeV.span, p.timeV.set = tm.time, tm.date, tm.minutes, p.span(tm.from, tm.to), true
 		return tm.to
@@ -577,6 +620,8 @@ func (p *parser) result(quotes []Span) Result {
 	add(p.estimate.span, p.estimate.value > 0)
 	p.resolveAssignee()
 	add(p.assignee.span, p.assignee.set)
+	p.resolveSection()
+	add(p.section.span, p.section.set)
 	due := p.due()
 	rule := p.rec.value
 	if due != nil && rule != "" {
@@ -585,7 +630,7 @@ func (p *parser) result(quotes []Span) Result {
 	}
 	out := Result{Due: due, Deadline: p.deadline.value, StartDate: p.start.value, StartTime: p.startTime, Someday: parked, Sector: map[bool]string{true: p.sector.value}[sectored], Evening: p.evening != nil, DayPart: p.dayPart.value, ProjectID: p.project.value,
 		Priority: p.priority.value, EstimateMinutes: p.estimate.value, SpentMinutes: p.spent, Recurrence: rule, Labels: []string{}, Reminders: []Reminder{},
-		AssigneeID: p.assignee.value}
+		AssigneeID: p.assignee.value, SectionID: p.section.value}
 	for _, e := range p.energies {
 		remove = append(remove, e.span)
 		out.Energy = e.value

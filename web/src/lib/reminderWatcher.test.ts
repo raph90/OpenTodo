@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { checkInInstance, moveInstance } from './habitInstanceActions'
 import { planTimesReminders } from './habitTimes'
+import { occurrenceId } from './ids'
 import { createTask, mutateMany, resetDeviceId, setTaskCompleted, updateTask } from './ops'
 import { addReminder, dismissReminder, snoozeReminder } from './reminders'
 import { checkReminders, inQuietProject, markShown, startReminderWatcher, type DueReminder, type ProjectLink } from './reminderWatcher'
@@ -23,6 +24,19 @@ async function settle(rounds = 20) {
 }
 
 describe('reminder watcher', () => {
+  it('checks zoned habits by their stored date and amount habits by their local day', async () => {
+    const fire = Date.UTC(2026, 10, 11, 18)
+    const h = await createTask({ title: 'Read', due: { date: '2026-11-13', time: '01:00', tz: 'Asia/Tokyo' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true })
+    await addReminder(h, { kind: 'absolute', fire_at: fire })
+    await mutateMany([{ entity: 'task', entityId: occurrenceId(h, '2026-11-12'), patch: {
+      series_id: h, occurrence_date: '2026-11-12', completed_at: fire - 1000,
+    } }])
+    expect(await checkReminders(fire)).toEqual([])
+    await updateTask(h, { habit_amount: 2 })
+    expect(await checkReminders(fire)).toHaveLength(1)
+  })
+
   it('fires a due reminder with fake timers and skips a completed task', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] })
     const start = new Date(2026, 9, 10, 9, 0).getTime()
@@ -156,6 +170,23 @@ describe('reminder watcher', () => {
     expect((await checkReminders(now + 60_000)).map((d) => d.task.title).sort()).toEqual(['In Garden', 'In Work'])
   })
 
+  it.each(['done', 'failed', 'skipped'])('quiets a %s habit day, not the next repeat or a reopened day', async (outcome) => {
+    const h = await createTask({ title: 'Read', due: { date: '2026-11-10', time: '09:00' }, recurrence: 'every day' })
+    await updateTask(h, { habit: true })
+    const at = (day: number) => new Date(2026, 10, day, 10).getTime()
+    const daily = await addReminder(h, { kind: 'relative', offset_minutes: 0 })
+    await addReminder(h, { kind: 'absolute', fire_at: at(11) })
+    const id = occurrenceId(h, '2026-11-11')
+    await mutateMany([{ entity: 'task', entityId: id, patch: {
+      series_id: h, occurrence_date: '2026-11-11', completed_at: at(11) - 7_200_000,
+      failed: outcome === 'failed', skipped: outcome === 'skipped',
+    } }])
+    expect(await checkReminders(at(11))).toEqual([])
+    expect((await checkReminders(at(12))).map((d) => d.reminder.id)).toEqual([daily])
+    await updateTask(id, { completed_at: null })
+    expect(await checkReminders(at(11))).toHaveLength(2)
+  })
+
   it('a check-in made before the times changed keeps the time it now stands for quiet (#42 C6)', async () => {
     const T = '2026-11-11'
     const h = await createTask({ title: 'Stretch', due: { date: T, time: '09:00' }, recurrence: 'every day' })
@@ -191,5 +222,26 @@ describe('reminder watcher', () => {
     await checkInInstance(h, '09:00', false, { today: T, now: at(9, 6) })
     await vi.waitFor(() => expect(seen.at(-1)).toEqual([]), { timeout: 2_000 })
     w.stop()
+  })
+
+  // subtask-reminders-follow-parent D5: an inherited reminder never rings while the task it counts from is completed or in the Trash.
+  it('a reminder counting from a parent waits while the parent is completed or in the Trash', async () => {
+    const now = Date.now()
+    const { createSubtask, mutate, updateTask } = await import('./ops')
+    const due = new Date(now - 60 * 60_000)
+    const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
+    const time = `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}`
+    const parent = await createTask({ title: 'Parent', due: { date: iso, time } })
+    const sub = await createSubtask(parent, 'Sub')
+    await addReminder(sub, { kind: 'relative', offset_minutes: 0 })
+    expect((await checkReminders(now)).map((d) => d.task.title)).toEqual(['Sub'])
+    await mutate('task', parent, { completed_at: now })
+    expect(await checkReminders(now)).toEqual([])
+    await updateTask(parent, { completed_at: null })
+    // Trashed alone (an assistant's trash does not take the subtasks along): still silent.
+    await mutate('task', parent, { deleted_at: now })
+    expect(await checkReminders(now)).toEqual([])
+    await mutate('task', parent, { deleted_at: null })
+    expect((await checkReminders(now)).map((d) => d.task.title)).toEqual(['Sub'])
   })
 })

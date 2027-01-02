@@ -10,7 +10,7 @@ import type { IconName } from '../../ui'
 export type QuickAddProject = ProjectRef & Partial<Pick<Project, 'color' | 'icon'>>
 
 /** The field a row stands for. */
-export type FieldKind = 'when' | 'project' | 'label' | 'priority' | 'estimate' | 'start' | 'deadline' | 'recurrence' | 'reminder' | 'spent' | 'energy' | 'link' | 'assignee' | 'activity'
+export type FieldKind = 'when' | 'project' | 'label' | 'priority' | 'estimate' | 'start' | 'deadline' | 'recurrence' | 'reminder' | 'spent' | 'energy' | 'link' | 'assignee' | 'activity' | 'section'
 
 export interface FieldRow {
   kind: FieldKind
@@ -21,18 +21,19 @@ export interface FieldRow {
 }
 
 /** The token that sets a field, typed at the end of the line; '' for words (dates). */
-export const FIELD_TOKEN: Partial<Record<FieldKind, string>> = { project: '#', label: '@', priority: 'p', estimate: '+', energy: '~', assignee: '&' }
+export const FIELD_TOKEN: Partial<Record<FieldKind, string>> = { project: '#', label: '@', priority: 'p', estimate: '+', energy: '~', assignee: '&', section: '/' }
 
 export const FIELD_ICON: Record<FieldKind, IconName> = {
   when: 'calendar-days', project: 'folder', label: 'tag', priority: 'flag', estimate: 'clock',
-  start: 'calendar-range', deadline: 'hourglass', recurrence: 'repeat', reminder: 'bell', spent: 'timer', energy: 'zap', link: 'link', assignee: 'user-round', activity: 'activity',
+  start: 'calendar-range', deadline: 'hourglass', recurrence: 'repeat', reminder: 'bell', spent: 'timer', energy: 'zap', link: 'link', assignee: 'user-round', activity: 'activity', section: 'rows-3',
 }
 
 const BASE: FieldKind[] = ['when', 'project', 'label', 'priority', 'estimate']
-const EXTRA: FieldKind[] = ['assignee', 'activity', 'start', 'deadline', 'recurrence', 'reminder', 'spent', 'energy', 'link']
+const EXTRA: FieldKind[] = ['section', 'assignee', 'activity', 'start', 'deadline', 'recurrence', 'reminder', 'spent', 'energy', 'link']
 
-/** The row a chip belongs to: due, someday, evening and the day part are all "When". */
+/** The row a chip belongs to: due, someday, evening and the day part are all "When"; a person of People sits with the assignee. */
 export function fieldOf(kind: Chip['kind']): FieldKind {
+  if (kind === 'person') return 'assignee'
   return kind === 'due' || kind === 'someday' || kind === 'sector' || kind === 'evening' || kind === 'daypart' ? 'when' : kind
 }
 

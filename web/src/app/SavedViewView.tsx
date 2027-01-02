@@ -10,6 +10,7 @@ import { parse } from '../lib/filter'
 import { SORT_BY_OPTIONS, storedHiddenProps, type View } from '../lib/types'
 import { displayOptions, runView, updateView, viewGroupOptions, viewRowProps, otherPeople, viewOptions, type ViewPatch } from '../lib/views'
 import { DashboardView } from './DashboardView'
+import { ViewCards } from './views/ViewCards'
 import { ViewMark, ViewMenu } from './ViewsView'
 import { useListKeys, type KeyRow } from './useListKeys'
 import type { ViewStep } from '../lib/viewOrder'
@@ -115,6 +116,8 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
 
   // ---- query editing: the input holds a draft; Enter (or Save) confirms it ----
   const [draft, setDraft] = useState(view.query)
+  const [editingCards, setEditingCards] = useState(false)
+  const cardsOnly = !!view.cards?.length && !view.query.trim()
   const [draftError, setDraftError] = useState<string | null>(null)
   const lastSaved = useRef(view.query)
   // A remote edit of the query replaces the draft unless the user is mid-edit.
@@ -141,7 +144,7 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
   }
 
   async function saveQuery() {
-    const err = parseError(draft)
+    const err = view.cards?.length && !draft.trim() ? null : parseError(draft)
     setDraftError(err)
     if (err) return
     await updateView(view.id, { query: draft })
@@ -239,10 +242,10 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
   return (
     <ListReorderContext.Provider value={listReorder}><UrgencyContext.Provider value={urgency}>
     <PageBody width="list">
-          <PageHeader title={<ViewsCrumb name={view.name} />} meta={count !== null ? count : undefined} help="saved-filter"
+          <PageHeader title={<ViewsCrumb name={view.name} />} meta={!cardsOnly && count !== null ? count : undefined} help="saved-filter"
             leading={view.icon ? <span className="flex h-5 w-5 shrink-0 items-center justify-center text-muted" aria-hidden="true"><ViewMark view={view} /></span> : undefined}
             // Pin and Unpin are items of the view's menu: no button of their own (header-diet).
-            menu={<ViewMenu view={view} print={display.layout !== 'board'} />} />
+            menu={<ViewMenu view={view} print={display.layout !== 'board'} first={[{ kind: 'check', id: 'cards', label: t('Cards'), checked: editingCards, onSelect: () => setEditingCards((on) => !on) }]} />} />
 
           <ViewToolbar sortFields={ctx.fields} groupOptions={groupOptions} rowProps={viewRowProps(ctx.workspaces?.length ?? 0, display.hidden)} query={view.query} filterOpen={filterOpen} setFilterOpen={setFilterOpen} display={display}
             onDisplay={(patch) => act(updateView(view.id, displayPatch(patch)))}
@@ -272,7 +275,10 @@ export function SavedViewView({ view, data }: { view: View; data: ViewData }) {
           )}
           {!filterOpen && message && <ErrorText className="mb-2 px-1">{message}</ErrorText>}
 
-          {result.ok && rows.length === 0 && (
+          <ViewCards cards={view.cards ?? []} today={ctx.today} editing={editingCards} requireCard={!view.query.trim()}
+            onChange={(cards) => act(updateView(view.id, { cards }))} />
+          {editingCards && <Button size="sm" onClick={() => setEditingCards(false)}>{t('Close')}</Button>}
+          {!cardsOnly && result.ok && rows.length === 0 && (
             <div data-empty-state="saved-view">
               <EmptyState title={t('No task matches this view.')} action={{ label: t('Edit the view'), onClick: focusQuery, shortcut: keysOf('view.edit-query') }} />
             </div>

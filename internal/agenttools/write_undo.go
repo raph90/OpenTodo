@@ -132,6 +132,10 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 	if err != nil {
 		return Plan{}, err
 	}
+	people, err := r.book(ctx, c.UserID)
+	if err != nil {
+		return Plan{}, err
+	}
 	type key struct{ entity, id string }
 	byEntity := map[key][]opsync.Op{}
 	var order []key
@@ -142,14 +146,26 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 		}
 		byEntity[k] = append(byEntity[k], o)
 	}
+	// A write that trashed an activity stopped its timer first (trash_activity);
+	// the stop stays, as in the app: restarting it could leave two timers running.
+	trashedTask := false
+	for _, o := range ops {
+		if o.Entity == "task" && o.Field == "deleted_at" && !opsync.IsNull(o.Value) {
+			trashedTask = true
+		}
+	}
 	var fields []undoField
 	var cs ChangeSet
 	for _, k := range order {
+		if k.entity == "time_entry" && trashedTask {
+			fields = append(fields, undoField{Entity: k.entity, EntityID: k.id, Field: "ended_at", Status: "not_undoable", Untrusted: undoValue{Current: json.RawMessage("null")}})
+			continue
+		}
 		cur, err := r.get(ctx, c.UserID, k.entity, k.id)
 		if err != nil {
 			return Plan{}, err
 		}
-		if cur == nil {
+		if cur == nil || !undoShown(c, people, k.entity, cur) {
 			return Plan{}, undoErr("something that write changed is no longer visible to you")
 		}
 		if pid, err := r.projectOfEntity(ctx, c.UserID, k.entity, cur); err != nil {
@@ -159,7 +175,7 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 		}
 		patch := map[string]json.RawMessage{}
 		if created(byEntity[k]) {
-			busy, err := r.createdInUse(ctx, c, k.entity, k.id, w.TS)
+			busy, err := r.createdInUse(ctx, c, k.entity, k.id, w.TS, ops)
 			if err != nil {
 				return Plan{}, err
 			}
@@ -169,6 +185,9 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 				f := undoField{Entity: k.entity, EntityID: k.id, Field: "deleted_at", Status: "trash", Untrusted: undoValue{Current: shownValue(cur["deleted_at"])}}
 				if string(cur["deleted_at"]) == "" || string(cur["deleted_at"]) == "null" {
 					patch["deleted_at"] = raw(stamp())
+					if k.entity == "habit_tally" && strings.Contains(opsync.Entity(cur).String("device"), ":log:") {
+						patch["log_revision"] = patch["deleted_at"]
+					}
 					f.Untrusted.Restore = patch["deleted_at"]
 				} else {
 					f.Status = "changed_since" // already in the Trash
@@ -178,27 +197,11 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 				fields = append(fields, undoField{Entity: k.entity, EntityID: k.id, Field: "created_at", Status: "not_undoable", Untrusted: undoValue{Current: json.RawMessage("null")}})
 			}
 		} else {
-			for _, o := range byEntity[k] {
-				f := undoField{Entity: k.entity, EntityID: k.id, Field: o.Field, Untrusted: undoValue{Current: shownValue(cur[o.Field])}}
-				if opsync.IsDocField(k.entity, o.Field) || strings.HasPrefix(o.Field, opsync.AppendPrefix) {
-					f.Status = "not_undoable"
-					fields = append(fields, f)
-					continue
-				}
-				prev, winner, err := r.fieldBefore(ctx, c.UserID, o)
-				if err != nil {
-					return Plan{}, err
-				}
-				if !winner {
-					f.Status = "changed_since"
-					fields = append(fields, f)
-					continue
-				}
-				f.Status = "restore"
-				f.Untrusted.Restore = shownValue(prev)
-				patch[o.Field] = prev
-				fields = append(fields, f)
+			more, err := r.undoUpdates(ctx, c.UserID, k.entity, k.id, byEntity[k], cur, patch)
+			if err != nil {
+				return Plan{}, err
 			}
+			fields = append(fields, more...)
 		}
 		if len(patch) == 0 {
 			continue
@@ -235,6 +238,42 @@ func (r *Registry) planUndoWrite(ctx context.Context, c Caller, a args, overlay 
 	}
 	out["preview"] = false
 	return Plan{Result: out, Changes: cs, Count: len(cs)}, nil
+}
+
+// undoUpdates plans the fields one write updated on an entity: what goes back
+// into patch, and each field's status.
+func (r *Registry) undoUpdates(ctx context.Context, uid, entity, id string, ops []opsync.Op, cur map[string]json.RawMessage, patch map[string]json.RawMessage) ([]undoField, error) {
+	var fields []undoField
+	for _, o := range ops {
+		f := undoField{Entity: entity, EntityID: id, Field: o.Field, Untrusted: undoValue{Current: shownValue(cur[o.Field])}}
+		if opsync.IsDocField(entity, o.Field) || strings.HasPrefix(o.Field, opsync.AppendPrefix) {
+			f.Status = "not_undoable"
+			fields = append(fields, f)
+			continue
+		}
+		prev, winner, err := r.fieldBefore(ctx, uid, o)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case !winner:
+			f.Status = "changed_since"
+		case opsync.IsEnvelopeOp(opsync.Op{Entity: entity, Field: o.Field, Value: prev}):
+			// An earlier ciphertext written again as a new op is what devices
+			// refuse as an older version (e2ee-rollback D3).
+			f.Status = "not_undoable"
+		default:
+			f.Status = "restore"
+			// Restore the amount, not the old ordering of its offline moves.
+			if entity == "habit_tally" && o.Field == "log_revision" {
+				prev = raw(max(float64(stamp()), opsync.NumberOf(cur[o.Field])+1))
+			}
+			f.Untrusted.Restore = shownValue(prev)
+			patch[o.Field] = prev
+		}
+		fields = append(fields, f)
+	}
+	return fields, nil
 }
 
 // created reports whether a write's ops on one entity created it: it set
@@ -278,15 +317,43 @@ func (r *Registry) fieldBefore(ctx context.Context, uid string, o opsync.Op) (js
 }
 
 // projectOfEntity is the project an entity belongs to, for the kept-away
-// check: a project itself, a task's or section's project, and the task's for
-// its comments, reminders and time entries ("" for none).
+// check: a project itself, a task's or section's project, the task's for its
+// comments, reminders and time entries, the note's for a comment on a
+// note, the series' for a habit or activity log, and for an effect its source's: a project, or a task's (habits and
+// activities are tasks) ("" for none).
 func (r *Registry) projectOfEntity(ctx context.Context, uid, entity string, e opsync.Entity) (string, error) {
 	switch entity {
 	case "project":
 		return e.String("id"), nil
 	case "task", "section", "note", "rule", "field":
 		return e.String("project_id"), nil
+	case "habit_tally":
+		// An activity's or habit's log: its series' project.
+		t, err := r.get(ctx, uid, "task", e.String("series_id"))
+		if err != nil || t == nil {
+			return "", err
+		}
+		return t.String("project_id"), nil
+	case "effect":
+		switch e.String("source_kind") {
+		case "project":
+			return e.String("source_id"), nil
+		case "task", "habit", "activity":
+			t, err := r.get(ctx, uid, "task", e.String("source_id"))
+			if err != nil || t == nil {
+				return "", err
+			}
+			return t.String("project_id"), nil
+		}
 	case "comment", "reminder", "time_entry", "attachment":
+		if nid := e.String("note_id"); entity == "comment" && nid != "" {
+			// A comment on a note's passage (agent-note-comments): the note's project.
+			n, err := r.get(ctx, uid, "note", nid)
+			if err != nil || n == nil {
+				return "", err
+			}
+			return n.String("project_id"), nil
+		}
 		t, err := r.get(ctx, uid, "task", e.String("task_id"))
 		if err != nil || t == nil {
 			return "", err
@@ -329,22 +396,40 @@ func (r *Registry) placeOf(ctx context.Context, uid, entity string, patch map[st
 
 // createdInUse reports whether an entity a write created was changed since by
 // anyone, or (a project) holds tasks: then undo leaves it out of the Trash.
-func (r *Registry) createdInUse(ctx context.Context, c Caller, entity, id string, ts int64) (bool, error) {
+func (r *Registry) createdInUse(ctx context.Context, c Caller, entity, id string, ts int64, write []opsync.Op) (bool, error) {
 	changed, err := r.sync.EntityChangedAfter(ctx, c.UserID, entity, id, ts, c.Device())
 	if err != nil || changed {
 		return changed, err
 	}
-	if entity != "project" {
+	if entity != "project" && entity != "place" {
 		return false, nil
 	}
 	tasks, err := r.list(ctx, c.UserID, "task", false)
 	if err != nil {
 		return false, err
 	}
+	own := map[string]bool{}
+	for _, o := range write {
+		own[o.Entity+"\x00"+o.EntityID] = true
+	}
 	for _, t := range tasks {
-		if t.String("project_id") == id && !deleted(t) {
+		if deleted(t) {
+			continue
+		}
+		// A saved location is in use while a task outside this write links it
+		// (agent-locations D6); the write's own tasks go to the Trash with it.
+		if entity == "project" && t.String("project_id") == id ||
+			entity == "place" && linksPlace(t, id) && !own["task\x00"+t.String("id")] {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// linksPlace reports a task whose location links saved location id.
+func linksPlace(t opsync.Entity, id string) bool {
+	var l struct {
+		PlaceID string `json:"place_id"`
+	}
+	return json.Unmarshal(t["location"], &l) == nil && l.PlaceID == id
 }

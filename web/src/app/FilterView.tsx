@@ -28,6 +28,7 @@ import { FilterPanel, ViewToolbar } from './views/ViewToolbar'
 import { useFoldedGroups } from './views/ViewResults'
 import { QueryInput, QueryResults, useQueryList, useRowFacts } from './views/QueryResults'
 import { SaveViewCard } from './views/SaveViewCard'
+import { ViewCards } from './views/ViewCards'
 import type { ViewDisplay } from './views/DisplayPanel'
 import type { Task } from '../lib/types'
 import { ROW_LAYOUTS, useAccountRowLayout, type RowLayout } from '../lib/rowLayout'
@@ -94,6 +95,9 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
   // `this week` follows the first-day-of-week preference (completed-date-filters D2).
   const weekStart = useDateTimeFormat().resolved.weekStart
   const [query, setQuery] = useState(initialQuery)
+  const [cards, setCards] = useState<string[]>([])
+  const [editingCards, setEditingCards] = useState(false)
+  const cardsOnly = !!cards.length && !query.trim()
   const [debounced, setDebounced] = useState(initialQuery)
   // A query handed over by the command palette is remembered like a typed one.
   useEffect(() => { if (initialQuery.trim()) void addFilterHistory(initialQuery) }, [initialQuery])
@@ -142,13 +146,13 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
     // eslint-disable-next-line react-hooks/exhaustive-deps -- zone: a zone change re-groups zoned dues (absolute-datetimes)
   }, [good, ctx, zone, display.showCompleted])
   const result = useMemo(() => {
-    if (!compiled || !compiled.ok) return null
+    if (cardsOnly || !compiled || !compiled.ok) return null
     // Like the other cross-project views, tasks of archived projects stay out.
     const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id))
     const matches = allTasks.filter((item) => !(item.project_id && archived.has(item.project_id)) && compiled.test(item))
     const tasks = visibleMatches ? visibleMatches(matches) : matches
     return { tasks: tasks.sort(compareTasks(display.sortBy, display.sortDir, ctx)), warnings: compiled.warnings }
-  }, [compiled, allTasks, projects, visibleMatches, display.sortBy, display.sortDir, ctx])
+  }, [cardsOnly, compiled, allTasks, projects, visibleMatches, display.sortBy, display.sortDir, ctx])
   // After `origin:` the kinds and providers are offered (task-origin), else field names.
   const origins = useMemo(() => originSuggestions(query, allTasks), [query, allTasks])
   const suggestions = useMemo(() => (origins.length ? origins : fieldSuggestions(query, fieldDefs)), [origins, query, fieldDefs])
@@ -157,8 +161,7 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
   const list = useQueryList(shown)
   const { rows, selected, setSelected } = list
   const [saving, setSaving] = useState(false)
-  // A view can be saved from any query that parses and is not empty.
-  const canSave = query.trim() !== '' && tryParse(query).ok
+  const canSave = cardsOnly || (query.trim() !== '' && tryParse(query).ok)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -237,10 +240,10 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
 
   async function save(name: string) {
     const id = await createView({
-      name, query, group_by: display.groupBy, sort_by: display.sortBy, sort_dir: display.sortDir,
+      name, query, cards, group_by: display.groupBy, sort_by: display.sortBy, sort_dir: display.sortDir,
       layout: display.layout, show_completed: display.showCompleted, hidden_props: storedHiddenProps(display.hidden), row_layout: display.rowLayout, card_notes: display.cardNotes,
     })
-    remember(query)
+    if (query.trim()) remember(query)
     await draftWs.saved()
     setSaving(false)
     navigate({ view: 'view', id })
@@ -250,7 +253,10 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
     <UrgencyContext.Provider value={urgency}><PageBody width="list">
       {saving ? <SaveViewCard onSave={save} onCancel={() => setSaving(false)} /> : (
         <PageHeader title={<ViewsCrumb name={t('New view')} />} meta={count ?? undefined} help="filter"
-          actions={<Button variant="secondary" size="sm" disabled={!canSave} onClick={() => setSaving(true)}>{t('Save as view')}</Button>} />
+          actions={<>
+            <Button variant="ghost" size="sm" aria-pressed={editingCards} onClick={() => setEditingCards((on) => !on)}>{t('Cards')}</Button>
+            <Button variant="secondary" size="sm" disabled={!canSave} onClick={() => setSaving(true)}>{t('Save as view')}</Button>
+          </>} />
       )}
       <ViewToolbar query={query} filterOpen={filterOpen} setFilterOpen={setFilterOpen} display={{ ...display, rowLayout: display.rowLayout ?? account }} sortOptions={NEW_VIEW_SORT_OPTIONS} sortFields={fieldDefs} groupOptions={viewGroupOptions(ws.workspaces?.length ?? 0, display.groupBy, otherPeople(directory))} rowProps={viewRowProps(ws.workspaces?.length ?? 0, display.hidden)}
         onDisplay={(patch) => setDisplay((d) => ({ ...d, ...patch }))}
@@ -266,6 +272,7 @@ export function FilterView({ initialQuery = '' }: { initialQuery?: string } = {}
             onPick={(q) => { setQuery(q); inputRef.current?.focus() }} />} />
       )}
       {!filterOpen && error && <ErrorText className="mb-2 px-1">{error}</ErrorText>}
+      <ViewCards today={today} cards={cards} editing={editingCards} onChange={setCards} />
 
       {result && rows.length === 0 && (
         <div data-empty-state="filter">

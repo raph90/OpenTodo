@@ -444,9 +444,13 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	// not name them, and the review screen does not describe a reading.
 	"list_measures": true, "get_measure": true, "record_measure": true, "create_measure": true,
 	// Activities likewise (activities D7), until the disclosure names them.
-	"list_activities": true, "create_activity": true, "log_activity": true,
+	"list_activities": true, "create_activity": true, "update_activity": true, "log_activity": true,
 	// Stats likewise (stats D5), until the disclosure names them.
-	"list_stats": true, "stat_summary": true,
+	"list_stats": true, "stat_summary": true, "create_stat": true, "update_stat": true,
+	// And their connections, logs and corrections (mcp-tracking-writes).
+	"list_effects": true, "add_effect": true, "update_effect": true, "remove_effects": true, "link_activities": true, "trash_stat": true,
+	"update_measure": true, "trash_measure": true, "update_measure_reading": true, "remove_measure_reading": true,
+	"trash_activity": true, "list_activity_logs": true, "update_activity_log": true, "remove_activity_log": true,
 	// The app has its own Undo for what the assistant applied (undo-history);
 	// undo_write is for external agents' own writes (mcp-undo-write).
 	"undo_write": true,
@@ -459,7 +463,14 @@ var notInApp = map[string]bool{"update_project": true, "set_favourite": true, "c
 	"set_today_focus": true,
 	// Calendar events (calendar-event-edits D8): the edit is no change set the
 	// review screen can hold, and the disclosure does not name event titles.
-	"list_calendar_events": true, "update_calendar_event": true}
+	"list_calendar_events": true, "update_calendar_event": true,
+	// Note comment threads are answered by external agents (agent-note-comments):
+	// in the app people answer them in the note itself.
+	"list_note_comments": true, "reply_to_note_thread": true, "resolve_note_threads": true,
+	// Objectives, frames and slots are written through MCP only (mcp-plan-writes D1).
+	"create_objective": true, "update_objective": true, "trash_objective": true,
+	"create_frame": true, "update_frame": true, "trash_frame": true,
+	"create_slot": true, "update_slot": true, "trash_slot": true}
 
 // withWorkday gives find_free_time the device's working day when the model
 // names none (assistant-time-blocks D2), so its answer matches the block.

@@ -26,6 +26,7 @@ export function setRefOpener(fn: RefOpener): () => void {
 export function openRef(kind: RefKind, id: string): void {
   const go = () => {
     if (kind === 'task') openTaskPanel(id)
+    else if (kind === 'person') navigate({ view: 'people', id })
     else if (kind === 'goal') navigate({ view: 'goals', id })
     else if (kind === 'stat') navigate({ view: 'goals', tab: 'stats', stat: id })
     else if (kind === 'measure') navigate({ view: 'goals', tab: 'measures', measure: id })
@@ -37,7 +38,7 @@ export function openRef(kind: RefKind, id: string): void {
 }
 
 // note-links-goals: the marks of the Goals sidebar's tabs, and Activities'.
-const REF_ICON: Record<RefKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
+const REF_ICON: Record<RefKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', person: 'user-round', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
 
 /**
  * An internal link as it reads everywhere (note-links D2): the item's icon and
@@ -79,7 +80,7 @@ function HabitMark({ done }: { done?: boolean }) {
   return <Icon name={on ? 'leaf' : REF_ICON.task} size="xs" label={done ? t('Done') : undefined} />
 }
 
-/** A link to a task, note or project, read from the device's rows. */
+/** A link to a task, note, project or person, read from the device's rows. */
 export default function RefLink({ kind, id, children }: { kind: RefKind; id: string; children: ReactNode }) {
   const live = useRefTarget(kind, id)
   return <RefChip kind={kind} id={id} title={live === undefined ? children : live?.title ?? null} done={live?.done} habit={live?.habit} priority={live?.priority} label={children} />

@@ -21,6 +21,7 @@ import (
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"github.com/OpenTodoApp/opentodo/internal/timetrack"
 	"github.com/OpenTodoApp/opentodo/internal/urgency"
+	"github.com/OpenTodoApp/opentodo/internal/viewopts"
 	"github.com/OpenTodoApp/opentodo/internal/zoned"
 )
 
@@ -69,6 +70,9 @@ func ViewTasks(ctx context.Context, db *sql.DB, syncSvc *opsync.Service, now tim
 	}
 	query := view.String("query")
 	if strings.TrimSpace(query) == "" {
+		if view.String("kind") != "dashboard" && viewopts.HasCards(view["cards"]) {
+			return ViewResult{Tasks: []opsync.Entity{}, Warnings: []string{}}, nil
+		}
 		return ViewResult{}, ErrViewNoQuery
 	}
 	ast, err := filter.ParseQuery(query)

@@ -2,11 +2,18 @@
 // through mutate or mutateMany (the op log), works offline, and clamps sub-goal dates in
 // the same batch when a parent's dates narrow.
 import { db } from './db'
+import { byGoalLinkId, goalRelationships } from './goalRelationships'
 import { t } from './i18n'
 import { nameId, uuid } from './ids'
 import { isHabitNumber, statIdOf } from './measures'
 import { mutate, mutateMany, type Change } from './ops'
-import type { Goal, GoalMetricEntry } from './types'
+import { planMove, planStep, type Placement, type PositionChange } from './ordering'
+import type { Goal, GoalLink, GoalMetricEntry } from './types'
+
+export type ParentEdit =
+  | { action: 'add'; parentId: string; weight: number; contributes: boolean }
+  | { action: 'edit'; parentId: string; legacy: boolean; weight?: number; contributes?: boolean }
+  | { action: 'remove'; parentId: string }
 
 export interface GoalInput {
   title: string
@@ -15,8 +22,7 @@ export interface GoalInput {
   parent_id?: string | null
   counts_towards_parent?: boolean
   success_percent?: number | null
-  /** Sync can move a child while the form still shows its original parent. */
-  relationshipWeight?: { parentId: string; weight: number }
+  parentEdits?: ParentEdit[]
   pinned_to_today?: boolean
   color?: string
   icon?: string | null
@@ -37,10 +43,13 @@ export interface GoalInput {
 }
 
 /** Pure planner: clamp sub-goal dates when a parent's start/target dates narrow. */
-export function planSubGoalDateClamps(parentId: string, startDate: string | null, targetDate: string | null, goals: readonly Goal[]): Change[] {
+export function planSubGoalDateClamps(parentId: string, startDate: string | null, targetDate: string | null, goals: readonly Goal[], links: readonly GoalLink[] = []): Change[] {
   const changes: Change[] = []
+  const { edges } = goalRelationships(goals, links)
+  const shared = new Set(edges.filter((e) => !e.legacy).map((e) => e.childId))
+  const legacy = new Set(edges.filter((e) => e.legacy && e.parentId === parentId).map((e) => e.childId))
   for (const child of goals) {
-    if (child.deleted_at || child.parent_id !== parentId) continue
+    if (!legacy.has(child.id) || shared.has(child.id)) continue
     const patch: Record<string, unknown> = {}
     let nextStart = child.start_date
     let nextTarget = child.target_date
@@ -64,6 +73,9 @@ export function planSubGoalDateClamps(parentId: string, startDate: string | null
 
 export async function createGoal(input: GoalInput, now = Date.now()): Promise<string> {
   const id = uuid()
+  const parents = input.parentEdits?.length
+    ? parentChanges(id, input.parentEdits, await db.goals.toArray(), [], now)
+    : []
   await mutateMany([{
     entity: 'goal',
     entityId: id,
@@ -94,43 +106,91 @@ export async function createGoal(input: GoalInput, now = Date.now()): Promise<st
       created_at: now,
       deleted_at: null,
     },
-  }, ...await subgoalWeightChanges(id, input.relationshipWeight, now)])
+  }, ...parents])
   return id
 }
 
-export async function updateGoal(id: string, patch: Partial<GoalInput> & { done_at?: number }): Promise<void> {
-  const all = await db.goals.toArray()
-  const existing = all.find((g) => g.id === id)
-  const nextStart = patch.start_date !== undefined ? patch.start_date : existing?.start_date ?? null
-  const nextTarget = patch.target_date !== undefined ? patch.target_date : existing?.target_date ?? null
-  const clamps = planSubGoalDateClamps(id, nextStart, nextTarget, all)
-  const { relationshipWeight, ...fields } = patch
-  const link = await subgoalWeightChanges(id, relationshipWeight)
-  await mutateMany([{ entity: 'goal', entityId: id, patch: fields }, ...clamps, ...link])
+export async function updateGoal(id: string, patch: Partial<GoalInput> & { done_at?: number }, now = Date.now()): Promise<void> {
+  const { parentEdits, ...fields } = patch
+  const changes: Change[] = Object.keys(fields).length ? [{ entity: 'goal', entityId: id, patch: fields }] : []
+  if (parentEdits?.length || fields.parent_id || fields.start_date || fields.target_date) {
+    const [all, links] = await Promise.all([db.goals.toArray(), db.goalLinks.toArray()])
+    const existing = all.find((g) => g.id === id && !g.deleted_at)
+    if (!existing) throw new Error(t('Goal not found'))
+    if (fields.parent_id && goalRelationships(all, links).wouldCycle(fields.parent_id, id)) throw new Error(t('Goals cannot form a loop.'))
+    if (parentEdits?.length) changes.push(...parentChanges(id, parentEdits, all, links, now))
+    if ((fields.start_date && fields.start_date > (existing.start_date ?? '')) ||
+        (fields.target_date && (!existing.target_date || fields.target_date < existing.target_date))) {
+      const next = { ...existing, ...fields }
+      changes.push(...planSubGoalDateClamps(id, next.start_date, next.target_date, all, links))
+    }
+  }
+  if (changes.length) await mutateMany(changes)
 }
 
-async function subgoalWeightChanges(id: string, edit: GoalInput['relationshipWeight'], now?: number): Promise<Change[]> {
-  return edit ? [await goalLinkChange(edit.parentId, 'subgoal', id, edit.weight, now)] : []
+function parentChanges(childId: string, edits: ParentEdit[], goals: Goal[], links: GoalLink[], now: number): Change[] {
+  const relationships = goalRelationships(goals, links)
+  const child = goals.find((g) => g.id === childId)
+  const changes: Change[] = []
+  for (const edit of edits) {
+    const { parentId } = edit
+    const pair = links.filter((l) => !l.deleted_at && l.goal_id === parentId && l.target_id === childId).sort(byGoalLinkId)
+    const memberships = pair.filter((l) => l.target_kind === 'goal')
+    const legacy = child?.parent_id === parentId
+    if (edit.action === 'remove') {
+      if (legacy) changes.push({ entity: 'goal', entityId: childId, patch: { parent_id: null, counts_towards_parent: false } })
+      for (const link of memberships) changes.push({ entity: 'goal_link', entityId: link.id, patch: { deleted_at: now } })
+      continue
+    }
+    const { weight, contributes } = edit
+    if (weight !== undefined && (!Number.isSafeInteger(weight) || weight < 1)) throw new Error(t('Weight must be a positive integer.'))
+    if (edit.action === 'add') {
+      if (!goals.some((g) => g.id === parentId && !g.deleted_at)) throw new Error(t('Goal not found'))
+      if (relationships.wouldCycle(parentId, childId)) throw new Error(t('Goals cannot form a loop.'))
+    }
+    // A legacy weight belongs to the displayed pair even if sync moved the child.
+    if (edit.action === 'edit' ? edit.legacy : legacy) {
+      if (legacy && contributes !== undefined) changes.push({ entity: 'goal', entityId: childId, patch: { counts_towards_parent: contributes } })
+      if (weight !== undefined) {
+        const old = pair.findLast((l) => l.target_kind === 'subgoal')
+        changes.push(old ? { entity: 'goal_link', entityId: old.id, patch: { weight } } : newLink(parentId, 'subgoal', childId, weight, now))
+      }
+    } else if (memberships.length) {
+      const patch = { ...(weight !== undefined && { weight }), ...(contributes !== undefined && { contributes }) }
+      changes.push({ entity: 'goal_link', entityId: memberships[0].id, patch })
+    } else if (edit.action === 'add') {
+      const link = newLink(parentId, 'goal', childId, edit.weight, now)
+      link.patch.contributes = contributes
+      changes.push(link)
+    }
+  }
+  return changes
 }
 
 export async function deleteGoal(id: string, now = Date.now()): Promise<void> {
   await mutateMany([{ entity: 'goal', entityId: id, patch: { deleted_at: now } }])
 }
 
-async function goalLinkChange(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<Change> {
+type LinkKind = 'task' | 'habit' | 'project' | 'label' | 'subgoal' | 'goal'
+
+function newLink(goalId: string, targetKind: LinkKind, targetId: string, weight: number, now: number): Change {
   const id = nameId('goal-link', `${goalId}:${targetKind}:${targetId}`)
-  // A live link keeps when it was made: a new weight is no new evidence (a goal's trend reads it).
-  const live = await db.goalLinks.get(id)
-  const created = live && !live.deleted_at ? live.created_at : now
   return {
     entity: 'goal_link',
     entityId: id,
-    patch: { goal_id: goalId, target_kind: targetKind, target_id: targetId, weight, created_at: created, deleted_at: null },
+    patch: { goal_id: goalId, target_kind: targetKind, target_id: targetId, weight, created_at: now, deleted_at: null },
   }
 }
 
-export async function setGoalLink(goalId: string, targetKind: 'task' | 'habit' | 'project' | 'label' | 'subgoal', targetId: string, weight = 1, now = Date.now()): Promise<string> {
-  const change = await goalLinkChange(goalId, targetKind, targetId, weight, now)
+export async function setGoalLink(goalId: string, targetKind: LinkKind, targetId: string, weight = 1, now = Date.now()): Promise<string> {
+  if (targetKind === 'goal') {
+    await updateGoal(targetId, { parentEdits: [{ action: 'add', parentId: goalId, weight, contributes: true }] }, now)
+    const kind = (await db.goals.get(targetId))?.parent_id === goalId ? 'subgoal' : 'goal'
+    return nameId('goal-link', `${goalId}:${kind}:${targetId}`)
+  }
+  const change = newLink(goalId, targetKind, targetId, weight, now)
+  const live = await db.goalLinks.get(change.entityId)
+  if (live && !live.deleted_at) change.patch = { weight }
   await mutateMany([change])
   return change.entityId
 }
@@ -170,4 +230,25 @@ export async function editGoalMetric(original: GoalMetricEntry, date: string, va
 
 export function deleteGoalMetric(id: string): Promise<void> {
   return mutate('goal_metric_entry', id, { deleted_at: Date.now() })
+}
+
+async function writeGoalPositions(plan: PositionChange[] | null): Promise<boolean> {
+  if (!plan?.length) return false
+  await mutateMany(plan.map((c) => ({ entity: 'goal' as const, entityId: c.id, patch: { position: c.position } })))
+  return true
+}
+
+const siblingGoals = async (ids: readonly string[]) => {
+  const keep = new Set(ids)
+  return (await db.goals.toArray()).filter((g) => keep.has(g.id) && !g.deleted_at)
+}
+
+/** Put a goal at a place among its siblings as a list shows them (goal-manual-order): drag and drop. */
+export async function moveGoalTo(id: string, siblingIds: readonly string[], at: Placement): Promise<boolean> {
+  return writeGoalPositions(planMove(await siblingGoals(siblingIds), id, at))
+}
+
+/** Move a goal one place up or down among its siblings (goal-manual-order): Alt+Up and Alt+Down. */
+export async function stepGoal(id: string, siblingIds: readonly string[], step: -1 | 1): Promise<boolean> {
+  return writeGoalPositions(planStep(await siblingGoals(siblingIds), id, step))
 }

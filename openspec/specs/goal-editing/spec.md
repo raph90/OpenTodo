@@ -31,11 +31,11 @@ Changes SHALL converge through the normal field-level sync after reconnection.
 On the Goals screen, a goal with open subgoals SHALL have a fold control at the start of its row, named "Subgoals of <name>", that hides or shows its subgoals without opening the goal. A goal without subgoals SHALL have none, but while any goal in the list has subgoals every row SHALL keep the fold's slot, so all titles start in one place.
 
 - A goal SHALL be unfolded until the owner folds it.
-- The fold SHALL be remembered on the device, and SHALL be the same one the Goals sidebar uses: a goal folded in either is folded in both.
+- The fold SHALL be remembered on the device only, never written to the op log.
 
 #### Scenario: Fold and come back
 - **WHEN** the owner folds Health on the Goals screen and opens the screen again later
-- **THEN** Run, Health's subgoal, is hidden, and Health is folded in the Goals sidebar too
+- **THEN** Run, Health's subgoal, is hidden, and another device still lists Run under Health
 
 #### Scenario: No subgoals
 - **WHEN** Solo has no subgoals
@@ -58,3 +58,14 @@ The Goals screen SHALL list open goals as flat rows at least 44 px tall, like Ac
 #### Scenario: A narrow list
 - **WHEN** the Goals list is 25rem wide
 - **THEN** each row shows only its title, percent and trend
+
+### Requirement: Open a Breakdown item
+On a goal's page, each item of the Breakdown SHALL be named by a button that opens what it is: a sub-goal its goal page, a habit its habit page, a project or label its list, and a task the task itself. The goal's own number SHALL open the measure, stat, habit or activities it reads; a number entered on the goal itself SHALL stay plain text, its history being on the same page.
+
+#### Scenario: Open a sub-goal
+- **WHEN** "Fitness" has the sub-goal "Run" and the owner chooses "Run" in Fitness's Breakdown
+- **THEN** Run's goal page opens
+
+#### Scenario: Open the measure a goal reads
+- **WHEN** "Lighter" reads the measure "Body weight" and the owner chooses "Body weight" in its Breakdown
+- **THEN** the measure's page opens

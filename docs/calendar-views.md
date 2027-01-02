@@ -19,11 +19,12 @@ The calendar shows dated tasks by day, week, [month](months-and-year.md), [quart
 
 Choose **Calendar** in the sidebar, then a view in its header's range menu, or press <kbd>g</kbd> <kbd>d</kbd>, <kbd>g</kbd> <kbd>w</kbd>, <kbd>g</kbd> <kbd>m</kbd>, <kbd>g</kbd> <kbd>q</kbd> or <kbd>g</kbd> <kbd>Shift+C</kbd>. Each device remembers the last one.
 
-- Tasks with a date **and** a time are blocks in their project's colour, as tall as the estimate.
-- A timed task without an estimate gets a 30-minute block with a dashed edge.
-- Tasks with a date but no time wait in the **Unscheduled** lane above their day. On a touch screen, more than three fold under a tappable count.
+- Timed blocks use the project's colour and the task's estimated length.
+- Without an estimate, blocks span 30 minutes with a dashed edge.
+- Date-only tasks sit in the **Unscheduled** lane above their day. On touch screens, more than three fold under a tappable count.
 - The top-left arrow folds that section to day names and counts.
-- Past days are dimmed; a red line marks now.
+- Click a block's circle to complete it.
+- Past days are dimmed; an accent line marks now.
 - **+N** shows more all-day events.
 - Tinted bands are [frames](frames.md); checklist blocks are [slots](slots.md).
 - A diamond marks a [deadline](deadlines-and-start-dates.md#deadlines).

@@ -3,18 +3,20 @@ title: Goals
 summary: "Dated personal goals whose progress is derived from linked habits, projects, labels, sub-goals and optional manual metrics, with on-pace tracking, charts and optional Today and Habits trackers."
 audience: user
 section: Reference
-specs: [goal-calculation, goal-editing, goal-plans, today-pins]
+specs: [goals, goal-calculation, goal-editing, goal-plans, today-pins]
 screens: [goals, features/goals]
 order: 52
 ---
 
 # Goals
 
+To create a sub-goal, hover over a goal in **Goals** or move keyboard focus to its row. Choose **+**. On touch screens the button is always visible. The new goal counts towards that parent with weight 1 unless you change it.
+
 Choose **Progress** when creating a goal. To **Reach a target**, choose a [measure](measures.md) or [stat](stats.md), enter a start and target score and set your dates. The best reading counts. **Latest value** follows the most recent reading.
 
 To reach 80 in Strength by June 30, select Strength under **Stats**. A score of 85 in July won’t count. For **Average**, each day with a score counts once. Days before the first score stay out of the average.
 
-For **Linked items**, open the goal and choose **Task** or **Project** under **Breakdown**. Select the item, give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed. You can also link habits and labels.
+For **Linked items**, open **Breakdown** and choose **Link…**. Choose an item's name to open it: a sub-goal, habit, project, label or task, or the measure, stat, habit or activities the goal's number reads. Select a goal, task, project, habit or label. Give it a weight and choose **Link**. A completed task earns its full weight until reopened. A project earns the share of its tasks completed, its sub-projects' tasks included. Choose **Breakdown** to fold the linked items away; the page remembers it.
 
 Select **Choose icon** beside the title when you create or edit a goal. To replace or remove it, select the icon and choose another one or **No icon**. Save the goal to keep your choice.
 
@@ -57,17 +59,27 @@ Goals saved as **Average of entries**, **Running average** or **Daily rating** r
 
 ## Plan a goal
 
-A goal with an end date has a **Plan** on its page, below its breakdown: one week per row from this week to the week of the end date, with this week open and every day listed. Put the things that get you there on days:
+A goal with an end date has a **Plan** below its breakdown. Each week has a row, with this week open. The plan includes items from all nested sub-goals, even when they don't contribute to goal progress. Each item counts once per plan and once overall on the **Plan** tab. Checking it off updates the original. To remove an inherited item, open the plan where you added it.
 
-- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, a list, project, label or saved view. Drag a row onto a day, or press Enter on it and pick the day.
+Put the things that get you there on days:
+
+- On a wide screen, choose **Plan** in the goal's header. In **Add to plan**, choose what to plan from, as on the Calendar: Habits, Activities, **Undated** (the linked projects' and labels' tasks with no date at all), a list, project, label or saved view. A project lists its sub-projects beneath it, each with its tasks; use the arrow beside one to fold it. Drag a row onto a day, or press Enter on it and pick the day.
 - On a phone, tap **+** beside a day and pick what to plan.
 - To plan the same thing on several days, tick them: tick a week's or a month's heading for its days from today on, or Shift-tick for a run of days. Choose **Plan…** in the bar that appears, or drop a row onto a ticked day. A task goes on the first day with a copy on each of the others.
 
 When the goal is linked to a project, the plan shows that project's deadline, and its sub-projects', on their days; choose one to open the project.
 
+The plan also shows what the goal's links ask for, from the goal's start to its end date:
+
+- A linked habit shows on each of its days. A habit done a number of times a week or a month shows that many circles under the week's or the month's heading; each check-in fills one, marked with its day, and one already on a day of the week, planned on any goal or on the Calendar, sits on its circle. Drag an empty circle onto a day, or choose it and pick a day, to plan that day's check-in.
+- A task of a linked project (its sub-projects included) or label shows on its do date, and on its start date with a start icon instead of a tick.
+- A task in a time sector, with no dates, shows under its week or month in **From this time sector** (a quarter's under its first month, marked with the quarter). Drag it onto a day, or use its menu, to give it that do date; while it drags, the folded weeks of its week, month or quarter open.
+
+These count in the score like planned items; start dates do not. A circle still empty when its week or month ends is missed. An item on the plan both ways shows once. To take a linked item off, unlink it or move the task out of the project or label.
+
 A planned habit is that day's check-in, a planned activity is a task that logs the activity when you complete it, and a planned task gets that day as its due date. They show on Today, the Calendar and Habits like any other, with a flag and the goal's name under them. Plan the same item for another goal and it is on both plans, with both names. Drag an item to another day, or use its menu, to move it; **Remove from plan** takes it off this goal's plan (it stays on the others) and a task keeps its date.
 
-An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of kept and missed, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
+An item is kept when it is done on or before its day (a habit's check-in counts for its day even when you tick it later), and missed once its day has passed. A skipped check-in is missed, except during an away period. The plan's score is kept out of everything planned, so a week planned ahead starts at 0%, for each week and for the whole plan, and the goals list shows it beside each goal. The score is about sticking to the plan: it does not change the goal's progress.
 
 ## Every plan at once
 
@@ -85,7 +97,7 @@ The line at the top counts an item on several goals' plans once.
 
 ## Goals and stats space and trackers
 
-- **Goals tab**: choose **Goals** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded.
+- **Goals tab**: choose **Goals** in the sidebar to see active goals, their progress, dates and pace, or open any goal's dashboard. The **Measures** tab lists the numbers goals read ([Measures](measures.md)); an Average goal can also take its daily value from [activities](activities.md). The **Stats** tab scores areas of your life that your actions move ([Stats](stats.md)). Goals without a target date show **Ongoing**. Use the arrow beside a goal to fold or expand its sub-goals. Each device remembers which goals you folded. Drag a goal by its handle, click the handle for **Move up** and **Move down**, or press **Alt+Up** and **Alt+Down**, to put goals in your own order among their siblings, or check **Sort by date** in the page's **…** menu to list the soonest target date first.
 - **Today trackers**: choose **Pin to Today** in a goal's menu (or enable **Pin tracker to Today** in its form) to show a compact progress tracker in Today's **Pinned** strip. Stats, measures, activities and habits have **Pin to Today** in their page menus too.
 - **Habits overview trackers**: when both Habits and Goals are on and at least one open goal links to a habit, the Habits screen shows compact trackers for those habit-linked goals.
 
@@ -104,7 +116,9 @@ In **Metric history**, choose a date, enter the value and an optional note, then
 - **Habits**: share of due days kept, or of periods for a habit with a target. A check-in counts at once; a skipped day counts as missed, except during your away period; today waits until you check in or skip. A target's current period counts once the target is met.
 - **Projects and labels**: completed tasks divided by completed plus open tasks.
 - **Metrics**: total (entries add up), latest value (towards target, up or down), or average ([Track an average](#track-an-average)).
-- **Sub-goals**: child goals with **Counts towards parent** enabled contribute their progress to the parent. Under **Breakdown** on the parent's page, change the child's **Weight** and select **Save weight**. The default is 1. A weight of 2 gives the child twice the influence of a sibling with weight 1. Narrowing a parent's dates clamps its sub-goals' dates to fit.
+- **Sub-goals**: choose **Goal** under **Breakdown** to link the same goal to several parents. It appears under each in the Goals list. Each parent has its own **Weight** (default 1) and **Counts towards parent** setting. A weight of 2 gives twice the influence of 1. Removing a link keeps the goal and its history.
+
+For example, link "Run twice a week" to both "Fitness" and "Train for a 10K". Log each run once. Each parent uses its own scoring period. Moving the race deadline leaves the shared goal's dates alone. For an existing goal with just its original parent, narrowing the parent's dates still shortens the child's dates to fit.
 
 **Week** (Monday start), **Month**, **Quarter** and **Year** show calendar periods. For a dated weight or total, the pace line follows the full goal. December ends at the weight needed by 31 December, even if the deadline is in February.
 

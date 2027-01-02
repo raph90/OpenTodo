@@ -26,24 +26,26 @@ func init() {
 
 // activityData is what activities are read from.
 type activityData struct {
-	snap     *snapshot
-	overlay  ChangeSet
-	tallies  []opsync.Entity
-	effects  []opsync.Entity
-	measures map[string]opsync.Entity
-	goals    map[string]opsync.Entity
-	stats    map[string]opsync.Entity
+	snap      *snapshot
+	overlay   ChangeSet
+	tallies   []opsync.Entity
+	latest    []opsync.Entity
+	revisions map[string]float64
+	effects   []opsync.Entity
+	measures  map[string]opsync.Entity
+	goals     map[string]opsync.Entity
+	stats     map[string]opsync.Entity
 }
 
 func (d *activityData) apply(overlay ChangeSet) {
 	if len(overlay) > 0 {
 		d.overlay = overlay
 		d.snap.apply(overlay)
-		d.tallies = overlay.habitRows("habit_tally", d.tallies)
+		d.setTallies(overlay.mergeHabitRows("habit_tally", d.latest))
 	}
 }
 
-func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity {
+func (cs ChangeSet) mergeHabitRows(kind string, rows []opsync.Entity) []opsync.Entity {
 	for _, ch := range cs {
 		if ch.Entity != kind {
 			continue
@@ -60,6 +62,11 @@ func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity
 			rows = append(rows, merge(opsync.Entity{"id": raw(ch.EntityID)}, ch.Patch))
 		}
 	}
+	return rows
+}
+
+func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity {
+	rows = cs.mergeHabitRows(kind, rows)
 	live := rows[:0]
 	for _, row := range rows {
 		if !row.Deleted() {
@@ -69,15 +76,25 @@ func (cs ChangeSet) habitRows(kind string, rows []opsync.Entity) []opsync.Entity
 	return live
 }
 
+func (r *Registry) liveTallies(ctx context.Context, userID string) ([]opsync.Entity, error) {
+	rows, err := r.list(ctx, userID, "habit_tally", true)
+	if err != nil {
+		return nil, err
+	}
+	return habits.OriginalTallies(rows), nil
+}
+
 func (r *Registry) loadActivities(ctx context.Context, userID string) (*activityData, error) {
 	d := &activityData{measures: map[string]opsync.Entity{}, goals: map[string]opsync.Entity{}, stats: map[string]opsync.Entity{}}
 	var err error
 	if d.snap, err = r.load(ctx, userID); err != nil {
 		return nil, err
 	}
-	if d.tallies, err = r.list(ctx, userID, "habit_tally", false); err != nil {
+	rows, err := r.list(ctx, userID, "habit_tally", true)
+	if err != nil {
 		return nil, err
 	}
+	d.setTallies(rows)
 	if d.effects, err = r.list(ctx, userID, "effect", false); err != nil {
 		return nil, err
 	}
@@ -93,6 +110,24 @@ func (r *Registry) loadActivities(ctx context.Context, userID string) (*activity
 		}
 	}
 	return d, nil
+}
+
+func (d *activityData) setTallies(rows []opsync.Entity) {
+	d.latest = habits.LatestTallies(rows)
+	d.tallies = nil
+	d.revisions = map[string]float64{}
+	for _, row := range d.latest {
+		if !row.Deleted() {
+			d.tallies = append(d.tallies, row)
+		}
+		if revision := row.Number("log_revision"); revision > 0 {
+			origin := row.String("log_origin")
+			if origin == "" {
+				origin = row.String("id")
+			}
+			d.revisions[origin] = revision
+		}
+	}
 }
 
 // activities are the open activities, in their order.
@@ -120,6 +155,9 @@ func (d *activityData) effectsView(id string) []map[string]any {
 			continue
 		}
 		kind, target := e.String("target_kind"), e.String("target_id")
+		if kind == "activity" {
+			continue
+		}
 		row := d.measures[target]
 		switch kind {
 		case "goal":
@@ -157,10 +195,21 @@ func (r *Registry) listActivities(ctx context.Context, userID string, a args) (m
 		return nil, err
 	}
 	list := []map[string]any{}
+	d.tallies = habits.EffectiveTallies(d.snap.tasks, d.effects, d.tallies)
 	for _, t := range d.activities() {
 		list = append(list, d.view(t, today))
 	}
-	out := map[string]any{"activities": list, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}
+	sections, err := r.list(ctx, userID, "tracker_section", false)
+	if err != nil {
+		return nil, err
+	}
+	groups := []map[string]any{}
+	for _, section := range sections {
+		if activitySection(section) {
+			groups = append(groups, map[string]any{"id": section.String("id"), "kind": "tracker_section", "untrusted_text": map[string]any{"name": habits.Display(section, "name")}})
+		}
+	}
+	out := map[string]any{"activities": list, "sections": groups, "today": today, "timezone": loc.String(), "server_time": r.serverTime()}
 	if len(list) > MaxItems {
 		out["activities"], out["truncated"] = list[:MaxItems], true
 	}

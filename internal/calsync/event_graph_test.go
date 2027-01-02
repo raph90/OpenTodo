@@ -1,12 +1,14 @@
 package calsync
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/calfeed"
 	"github.com/OpenTodoApp/opentodo/internal/calsync/graphtest"
+	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"github.com/OpenTodoApp/opentodo/internal/zoned"
 )
 
@@ -218,5 +220,21 @@ func TestGraphCreateEventRefused(t *testing.T) {
 	w := *when(t, "2026-11-20", "14:00", "15:00", "UTC")
 	if _, err := f.w.CreateEvent(f.ctx, CreateRequest{UserID: "alice", ConnID: f.c.ID, Calendar: "cal-work", Event: NewEvent{UID: newUID, Summary: "x", When: w}}); code(err) != CodeReadOnly+":" {
 		t.Fatalf("403 = %v", err)
+	}
+}
+
+// people-in-meetings D1: Graph's guests and organiser, once People is on.
+func TestGraphGuests(t *testing.T) {
+	f := newGraphFix(t)
+	if _, err := f.sync.Apply(f.ctx, "alice", []opsync.Op{{ID: "people", Entity: "user_prefs", EntityID: "me", Field: "people", Value: json.RawMessage(`"on"`), TS: 1, Device: "d"}}); err != nil {
+		t.Fatal(err)
+	}
+	f.add(graphtest.Event{Subject: "Meeting", Attendees: []string{"Bob@example.org"}, Organizer: "ines@example.org"})
+	rows := []calfeed.EventRow{f.row("Meeting")}
+	if err := f.w.Feeds.AddGuests(f.ctx, calfeed.Reader{UserID: "alice"}, rows); err != nil {
+		t.Fatal(err)
+	}
+	if got := rows[0].Guests; len(got) != 2 || got[0].Email != "ines@example.org" || got[1].Email != "bob@example.org" {
+		t.Fatalf("guests = %+v", got)
 	}
 }

@@ -8,6 +8,7 @@ import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../../lib/db'
+import * as lineage from '../../lib/lineageRows'
 import { setDateTime } from '../../lib/dates'
 import { setHabitsOn } from '../../lib/habitPrefs'
 import { occurrenceId } from '../../lib/ids'
@@ -98,7 +99,8 @@ describe('the Habits screen', () => {
   })
 
   it('the control that opens the other ways to check in shows by touch, and on hover or focus with a mouse (touch-open-and-controls)', async () => {
-    const read = await habit('Read', 'every day', '2026-11-11')
+    // Read in another part, so Walk is alone in its part and has no Move up or down either (habit-own-order).
+    const read = await habit('Read', 'every day', '2026-11-11', { day_part: 'morning' })
     const walk = await habit('Walk', 'every day', '2026-11-11')
     const r = await render(<HabitsScreen />)
     await waitFor(() => !!document.querySelector(`[data-habit-row="${walk}"]`), 'the rows')
@@ -371,6 +373,43 @@ describe('habits-polish', () => {
     await r.unmount()
   })
 
+  it('does not load unrelated history for new or unsplit habits', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const reads = vi.spyOn(lineage, 'lineageRows')
+    try {
+      for (const task of [null, (await db.tasks.get(id))!]) {
+        const r = await render(<HabitFormDialog req={task ? { taskId: task.id } : {}} task={task} />)
+        await r.unmount()
+      }
+      expect(reads).not.toHaveBeenCalled()
+    } finally {
+      reads.mockRestore()
+    }
+  })
+
+  it('cancels, saves and clears the history start without moving the next occurrence', async () => {
+    const id = await habit('Read', 'every day', '2026-11-11')
+    const open = async () => render(<HabitFormDialog req={{ taskId: id }} task={(await db.tasks.get(id))!} />)
+    const field = () => document.querySelector<HTMLInputElement>('[data-habit-start]')!
+    let r = await open()
+    await type(field(), '2026-11-09')
+    await click([...document.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!)
+    await r.unmount()
+    expect((await db.tasks.get(id))?.habit_start_date).toBeFalsy()
+    r = await open()
+    await type(field(), '2026-11-09')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === '2026-11-09', 'history extended')
+    await r.unmount()
+    r = await open()
+    expect(field().value).toBe('2026-11-09')
+    await type(field(), '')
+    await click(document.querySelector('[data-habit-save]')!)
+    await waitFor(async () => (await db.tasks.get(id))?.habit_start_date === null, 'history reset')
+    expect((await db.tasks.get(id))?.due?.date).toBe('2026-11-11')
+    await r.unmount()
+  })
+
   it('Edit saves in one batch with the colour; "?" explains Tiny version and After', async () => {
     const read = await habit('Read', 'every day', '2026-11-11')
     const r = await render(<HabitFormDialog req={{ taskId: read }} task={(await db.tasks.get(read))!} />)
@@ -460,7 +499,7 @@ describe('Habits off (task 3.2)', () => {
     await r.unmount()
     // The task page's repeat section has no habit section while off.
     const page = await render(<RecurrenceField task={(await db.tasks.get(read))!} />)
-    await waitFor(() => !!document.querySelector('[aria-label="Repeat rule"]'), 'the repeat field')
+    await waitFor(() => !!document.querySelector('[data-repeat-sentence]'), 'the repeat field')
     await waitFor(() => !document.querySelector('[data-habit]'), 'no habit section')
     await page.unmount()
     await completeTask(read, { today: '2026-11-11' })

@@ -3,14 +3,70 @@ import { describe, expect, it } from 'vitest'
 import { compositeLevels, breakdown } from "./statComposite"
 import { OP_DEFAULTS } from '../generated/opSchema'
 import { occurrenceId } from './ids'
-import { measuredLevels, measuredSummary, type MeasuredRead, bandOf, dailyPoints, statLevels, statPoints, statSummary, type StatPart } from './statLevel'
-import type { Effect, GoalMetricEntry, HabitTally, Task } from './types'
+import { measuredLevels, measuredSummary, rollingLevels, type MeasuredRead, bandOf, dailyPoints, statLevels, statPoints, statSummary, type StatPart } from './statLevel'
+import type { Effect, GoalMetricEntry, HabitTally, Stat, Task } from './types'
 import vectors from './statLevel.vectors.json'
+import rolling from './rollingActivity.vectors.json'
+import { statViews } from './statViews'
+import { activityBreakdown } from './activityBreakdown'
+
+it('counts zoned confirmations on the logical day and hides warm-up dates', () => {
+  const due = { date: '2026-10-13', time: '01:00', tz: 'UTC' }
+  const tasks = [taskOf({ id: 'veg', habit: true, habit_activity: true }), { ...taskOf({ id: 'log', habit: true, recurrence: 'every day' }), due }, { ...taskOf({ record_of: 'log', date: due.date }), due }]
+  const stat = { ...OP_DEFAULTS.stat, id: 's', kind: 'measured', activity_id: 'veg', confirmation_habit_id: 'log', window_days: 1, zero: 0, hundred: 1, _clock: {} } as Stat
+  const read = () => statViews([stat], [], { tasks, tallies: [], readings: new Map(), dayOf, projects: [], labels: [], measures: [], habitOpts: { weekStart: 1, zone: 'UTC', dayStart: 240 } }, '2026-10-12', 1)[0]
+  expect(read().summary.level).toBe(0)
+  stat.confirmation_habit_id = null
+  stat.window_days = 14
+  expect(read().levels[0].date).toBe('2026-07-20')
+})
+
+it('uses confirmed amounts independent of the chart range and expires without losing history', () => {
+  const s = { ...OP_DEFAULTS.stat, id: 's', kind: 'measured', activity_id: 'veg', confirmation_habit_id: 'log', zero: 0, hundred: 4, window_days: 14, _clock: {} } as Stat
+  const tasks = [taskOf({ id: 'veg', habit: true, habit_activity: true }), taskOf({ id: 'log', habit: true, recurrence: 'every day', due: '2026-01-02' }), taskOf({ record_of: 'log', date: '2026-01-01' })]
+  const tallies = [{ ...OP_DEFAULTS.habit_tally, id: 'a', series_id: 'veg', date: '2026-01-01', count: 2, device: 'phone', _clock: {} } as HabitTally]
+  const read = (today: string, weeks: number) => statViews([s], [], { tasks, tallies, readings: new Map(), dayOf, projects: [], labels: [], measures: [], habitOpts: { weekStart: 1 } }, today, weeks)[0]
+  expect(read('2026-01-14', 1).summary.level).toBe(50)
+  expect(read('2026-01-14', 4).summary.level).toBe(50)
+  expect(read('2026-01-15', 4).summary.level).toBeNull()
+  expect(read('2026-01-15', 4).levels.at(-1)?.date).toBe('2026-01-14')
+  expect(activityBreakdown(read('2026-12-01', 4), '2026-01-14', '2026-12-01')).toMatchObject({ count: 1, sum: 2, score: 50 })
+  tasks.shift()
+  expect(read('2026-01-14', 1).summary.level).toBeNull()
+})
+
+it('matches the MCP setup with five rates sharing one confirmation', () => {
+  const ids = ['Vegetables', 'Protein', 'Sugar', 'Carbs', 'Meat']
+  const today = '2026-01-01'
+  const tasks = ids.map((id) => taskOf({ id, habit: true, habit_activity: true }))
+  tasks.push(taskOf({ id: 'log', habit: true, recurrence: 'every day', due: '2026-01-02' }))
+  const tallies = ids.map((id) => ({ ...OP_DEFAULTS.habit_tally, id, series_id: id, date: today, count: 1, device: 'phone', _clock: {} } as HabitTally))
+  const rates = ids.map((id) => ({ ...OP_DEFAULTS.stat, id: `rate-${id}`, kind: 'measured', activity_id: id, confirmation_habit_id: 'log', zero: 0, hundred: 2, _clock: {} } as Stat))
+  const parent = { ...OP_DEFAULTS.stat, id: 'nutrition', kind: 'composite', _clock: {} } as Stat
+  const links = rates.map(({ id }) => ({ ...OP_DEFAULTS.effect, id, source_kind: 'stat', source_id: id, target_kind: 'stat', target_id: parent.id, weight: 1, _clock: {} } as Effect))
+  const read = () => statViews([parent, ...rates], links, { tasks, tallies, readings: new Map(), dayOf, projects: [], labels: [], measures: [], habitOpts: { weekStart: 1 } }, today, 4)[0]
+  expect(read().summary.level).toBeNull()
+  tasks.push(taskOf({ record_of: 'log', date: today }))
+  expect(read().summary.level).toBe(50)
+})
+
+it.each(rolling)('$name', (v) => {
+  const dates = v.amounts.map((_, i) => `2026-01-0${i + 1}`)
+  const amounts = new Map(dates.map((d, i) => [d, v.amounts[i]] as const).filter(([, n]) => n))
+  const confirmed = v.confirmed && new Set(dates.filter((_, i) => v.confirmed?.[i]))
+  const result = rollingLevels({ window_days: v.days, rate_period: v.period, zero: v.zero, hundred: v.hundred }, amounts, confirmed, dates[0], dates.at(-1)!)
+  expect(result.count).toBe(v.count)
+  if (v.weeklyChange !== undefined) expect(measuredSummary(OP_DEFAULTS.stat, result.days, 1, dates.at(-1)!).change).toBe(v.weeklyChange)
+  const last = result.days.find((d) => d.date === dates.at(-1))
+  expect(last?.value ?? null).toBe(v.value)
+  expect(last?.level ?? null).toBe(v.level)
+})
 
 const noon = (date: string) => Date.parse(`${date}T12:00:00Z`)
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 interface VTask {
+  habit_mode?: string
   id?: string; title?: string; habit?: boolean; habit_activity?: boolean; habit_step?: number; habit_amount?: number
   recurrence?: string; due?: string; completed?: string; deleted?: boolean; project_id?: string; labels?: string[]
   record_of?: string; date?: string; mark?: string; parent_id?: string
@@ -23,11 +79,11 @@ function taskOf(v: VTask): Task {
     return {
       ...OP_DEFAULTS.task, id: occurrenceId(v.record_of, v.date!), title: '', series_id: v.record_of, occurrence_date: v.date!,
       due: { date: v.due ?? v.date! }, completed_at: done ? noon(v.date!) : null, project_id: v.project_id ?? null, labels: v.labels ?? [], skipped: v.mark === 'skipped' || v.mark === 'failed',
-      failed: v.mark === 'failed', tiny: v.mark === 'tiny', _clock: {},
+      failed: v.mark === 'failed', slipped: v.mark === 'slipped', tiny: v.mark === 'tiny', _clock: {},
     } as Task
   }
   return {
-    ...OP_DEFAULTS.task, id: v.id!, title: v.title ?? '', habit: !!v.habit, habit_activity: !!v.habit_activity, habit_step: v.habit_step ?? 0,
+    ...OP_DEFAULTS.task, id: v.id!, title: v.title ?? '', habit: !!v.habit, habit_mode: v.habit_mode ?? '', habit_activity: !!v.habit_activity, habit_step: v.habit_step ?? 0,
     habit_amount: v.habit_amount ?? 0, recurrence: v.recurrence ?? null, due: v.due ? { date: v.due } : null,
     completed_at: v.completed ? noon(v.completed) : null, deleted_at: v.deleted ? 1 : null, project_id: v.project_id ?? null,
     labels: v.labels ?? [], parent_id: v.parent_id ?? null,

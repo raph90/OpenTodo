@@ -20,7 +20,7 @@ import { addStepName, habitHue, measureText } from './habitText'
 import { checkInInstanceWithUndo, checkInWithUndo, pickDay, uncheckWithUndo } from './habitUndo'
 import { dayInstances, dayShare, placeCount } from '../../lib/habitInstances'
 import { habitTimesOf, hasInstances } from '../../lib/habitTimes'
-import { useHabitInstances, useMembershipMap, useRemindersOf } from '../../lib/localData'
+import { useHabitInstances, useMembershipMap, useRemindersOf, useUserPrefsRow } from '../../lib/localData'
 import { roleOf } from '../../lib/sharing'
 import { askWhen, liftCard, WhenHost } from './HabitPlace'
 import { CheckInNoteSlot } from './CheckInNoteSlot'
@@ -33,6 +33,7 @@ import { useSeenOpen } from './DoneToday'
 import { deckCount, HabitDeck } from './HabitDeck'
 import { amountTarget } from './amountStore'
 import { useRowMenuShortcut } from '../menus/useRowMenuShortcut'
+import { compareHabits, habitRank } from '../../lib/habitOrder'
 
 // The phone's one Habits row (calm-mobile) draws the same marks; it may import from this file only (phone-ui-trial D1).
 export { DayMark, habitHue, useHabitOptions }
@@ -43,13 +44,16 @@ const AmountHost = lazy(() => import('./AmountDialog').then((m) => ({ default: m
 /** A title that starts with an emoji (a pictograph), whose glyph sits a little in from the line's start. */
 const EMOJI_START = /^\p{Extended_Pictographic}/u
 
-const PART_ORDER = (x: Task) => (x.day_part === 'morning' ? 0 : x.day_part === 'afternoon' ? 1 : x.evening ? 2 : 3)
-
 /** `skipped`: skipped today, a card that shows the skip until the day ends (fork: habit-skip-card). */
 export interface StripHabit { task: Task; state: DayState; kept: boolean; skipped: boolean }
 
-/** The strip's habits (D3): due today or earlier and open, or kept today, a met target habit left out; in part-of-the-day order, then time and title. */
-export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitOptions): StripHabit[] {
+/**
+ * The strip's habits (D3): due today or earlier and open, or kept today, a met target habit
+ * left out; in part-of-the-day order, then the person's own order within it (`rank`,
+ * habit-own-order D2), then time and title. `opts` carries the person's first day of the
+ * week, which decides a target habit's period (habit-rest-everywhere D2).
+ */
+export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitOptions, rank: ReadonlyMap<string, number> = new Map()): StripHabit[] {
   const rowsOf = habitRowsOf(tasks)
   const continued = continuedIds(tasks)
   const out: StripHabit[] = []
@@ -66,7 +70,8 @@ export function stripHabits(tasks: readonly Task[], today: string, opts?: HabitO
     // A target habit is offered every day until its period is met, wherever its series stands (fork: target-habit-log).
     if (kept || habitViewDate(x, x.due.date, opts) <= today || habitTarget(x) || openRecordOn(x, rowsOf(x), today)) out.push({ task: x, state, kept, skipped: false })
   }
-  return out.sort((a, b) => PART_ORDER(a.task) - PART_ORDER(b.task) || (a.task.due?.time ?? '99').localeCompare(b.task.due?.time ?? '99') || a.task.title.localeCompare(b.task.title))
+  const order = compareHabits(rank)
+  return out.sort((a, b) => order(a.task, b.task))
 }
 
 /** Where Today shows its habits (habits-kept-below): at the top while one is still to do, at the end of the list once all are kept. */
@@ -116,14 +121,19 @@ function remPx(): number {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 }
 
-export function TodayStrip({ tasks, projects, today, place = 'top' }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; place?: HabitsPlace }) {
+export function useStripHabits(tasks: readonly Task[], today: string, opts: HabitOptions) {
   // In All workspaces a habit of a workspace with Habits off stays out (all-workspaces D5).
   const taskOn = useTaskFeature()
+  const stored = useUserPrefsRow()?.habits_manual_order
+  return useMemo(() => stripHabits(tasks, today, opts, habitRank(stored)).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn, stored])
+}
+
+export function TodayStrip({ tasks, projects, today, place = 'top' }: { tasks: readonly Task[]; projects: readonly Project[]; today: string; place?: HabitsPlace }) {
   // Every habit of the day keeps its card, also one drawn as rows in Today's list (fork: today-habit-cards).
   // A habit kept or skipped today leaves the strip, unless that happened while the strip was in view:
   // that card stays, to take back or add a note to, until Today opens again (fork: habits-done-today).
   const opts = useHabitOptions()
-  const strip = useMemo(() => stripHabits(tasks, today, opts).filter((h) => taskOn(h.task, 'habits')), [tasks, today, opts, taskOn])
+  const strip = useStripHabits(tasks, today, opts)
   const seen = useSeenOpen(useMemo(() => strip.filter((h) => !h.kept && !h.skipped).map((h) => h.task.id), [strip]), today)
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; rem: number }>({ width: 0, rem: 16 })

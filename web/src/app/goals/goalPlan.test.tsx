@@ -27,6 +27,24 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 const q = (s: string) => document.querySelector<HTMLElement>(s)
 
+it('checks off a child task from its parent without changing the assignment', async () => {
+  const today = logicalToday()
+  const parent = await createGoal({ title: 'Fitness', start_date: today, target_date: today })
+  const child = await createGoal({ title: 'Run', start_date: today, target_date: today, parent_id: parent })
+  const id = await createTask({ title: 'Training' })
+  await planOnDays(child, { kind: 'task', id }, [today], { today })
+  const page = await render(<GoalPage id={parent} />)
+  const row = `[data-plan-item="${id}"]`
+  await waitFor(() => !!q(row), 'inherited task')
+  await click(q(`${row} [data-plan-check]`)!)
+  await waitFor(() => q(row)?.dataset.planStatus === 'kept', 'kept on parent')
+  expect(await db.tasks.get(id)).toMatchObject({ plan_goal_id: child, completed_at: expect.any(Number) })
+  await click(q(`${row} [aria-label="Menu for Training"]`)!)
+  await waitFor(() => !!q('[role="menu"]'), 'item menu')
+  expect(q('[role="menu"]')?.textContent).not.toContain('Remove from plan')
+  await page.unmount()
+})
+
 it('lists the weeks to the end date, this week open with seven days, and no score', async () => {
   const today = logicalToday()
   const id = await createGoal({ title: 'Body fat 19%', start_date: today, target_date: addDaysISO(today, 27) })
@@ -357,6 +375,28 @@ it('the plan\'s and each week\'s percentage has a pie beside it (goal-plan-pie)'
   await page.unmount()
 })
 
+// goal-plan-pie-planned: a week planned ahead reads 0 of 3 by an empty pie while folded, and fills as items are kept.
+it('a week planned ahead shows 0 of 3 and an empty pie, then 1 of 3 once one is done (goal-plan-pie-planned)', async () => {
+  const today = logicalToday()
+  const day = addDaysISO(today, 7)
+  const id = await createGoal({ title: 'Run a 10k', start_date: today, target_date: addDaysISO(today, 27) })
+  const runs: string[] = []
+  for (const title of ['Intervals', 'Long run', 'Easy run']) {
+    const task = await createTask({ title })
+    await updateTask(task, { due: { date: day }, plan_goal_id: id })
+    runs.push(task)
+  }
+  const page = await render(<GoalPage id={id} />)
+  const week = () => [...document.querySelectorAll<HTMLElement>('[data-plan-week]')].find((w) => w.querySelector('[data-group-detail]')?.textContent?.includes('of 3'))
+  await waitFor(() => !!week(), 'the planned week')
+  expect(week()!.querySelector('[data-plan-item]')).toBeNull()
+  expect(week()!.querySelector('[data-group-detail]')!.textContent).toContain('0 of 3 · 0%')
+  expect(week()!.querySelector('[data-group-detail] [data-plan-pie] [data-progress-pie]')).not.toBeNull()
+  await updateTask(runs[0], { completed_at: Date.now() })
+  await waitFor(() => !!week()?.querySelector('[data-group-detail]')?.textContent?.includes('1 of 3 · 33%'), 'one kept')
+  await page.unmount()
+})
+
 // PR 192 review: with no word beside rows, a task's tick still shows a missed day: a grey tick when
 // done after its day, a dashed red circle when its day passed open.
 it('a task done after its planned day has a grey tick, and one left open a dashed red circle (goal-plan-check-ins)', async () => {
@@ -375,5 +415,68 @@ it('a task done after its planned day has a grey tick, and one left open a dashe
   expect(tick(late).className).toContain('bg-faint')
   expect(tick(late).className).not.toContain('bg-accent')
   expect(tick(open).className).toContain('border-dashed')
+  await page.unmount()
+})
+
+it('a project lists its sub-projects beneath it with their tasks, each folding on its own (goal-plan-project-tree)', async () => {
+  const { GoalPlanPanel } = await import('./GoalPlanPanel')
+  const { createProject } = await import('../../lib/ops')
+  const today = logicalToday()
+  const home = await createProject({ name: 'Home' })
+  const kitchen = await createProject({ name: 'Kitchen', parent_id: home })
+  const sink = await createProject({ name: 'Sink', parent_id: kitchen })
+  const garden = await createProject({ name: 'Garden', parent_id: home })
+  await createTask({ title: 'Call the plumber', project_id: home })
+  await createTask({ title: 'Mow the lawn', project_id: garden })
+  await createTask({ title: 'Paint the walls', project_id: kitchen })
+  await createTask({ title: 'Fix the tap', project_id: sink })
+  const id = await createGoal({ title: 'Finish the house', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPlanPanel goalId={id} />)
+  const rows = () => [...document.querySelectorAll('[data-plan-source-row]')].map((r) => r.textContent)
+  const fold = (p: string) => q(`[data-plan-subproject="${p}"] > button`)!
+  await click(q('[data-plan-source]')!)
+  await waitFor(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent === 'Home'), 'Home offered')
+  await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === 'Home')!)
+  await waitFor(() => rows().length === 4, 'the whole tree')
+  expect(rows()).toEqual(['Call the plumber', 'Paint the walls', 'Fix the tap', 'Mow the lawn'])
+  expect(q(`[data-plan-subproject="${sink}"]`)!.closest(`[data-plan-subproject="${kitchen}"]`)).not.toBeNull()
+  await click(fold(sink))
+  expect(rows()).toEqual(['Call the plumber', 'Paint the walls', 'Mow the lawn'])
+  await click(fold(kitchen))
+  expect(rows()).toEqual(['Call the plumber', 'Mow the lawn'])
+  await click(fold(kitchen))
+  // Kitchen opens as it was: Sink still folded.
+  expect(rows()).toEqual(['Call the plumber', 'Paint the walls', 'Mow the lawn'])
+  expect(fold(sink).getAttribute('aria-expanded')).toBe('false')
+  // Find opens every branch with a match and hides the rest.
+  await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, 'tap')
+  await waitFor(() => rows().length === 1, 'one match')
+  expect(rows()).toEqual(['Fix the tap'])
+  // Garden holds no match: its heading goes while searching and comes back after.
+  expect(q(`[data-plan-subproject="${garden}"]`)).toBeNull()
+  await type(document.querySelector<HTMLInputElement>('input[type="search"]')!, '')
+  await waitFor(() => !!q(`[data-plan-subproject="${garden}"]`), 'Garden back')
+  await page.unmount()
+})
+
+it('a project tree breaks a parent cycle as the sidebar does, never listing the project under itself (goal-plan-project-tree)', async () => {
+  const { GoalPlanPanel } = await import('./GoalPlanPanel')
+  const { createProject } = await import('../../lib/ops')
+  const today = logicalToday()
+  const home = await createProject({ name: 'Home' })
+  const kitchen = await createProject({ name: 'Kitchen', parent_id: home })
+  await createTask({ title: 'Call the plumber', project_id: home })
+  await createTask({ title: 'Paint the walls', project_id: kitchen })
+  // Two devices moved the projects under each other at once.
+  await db.projects.update(home, { parent_id: kitchen })
+  const id = await createGoal({ title: 'Finish the house', start_date: today, target_date: addDaysISO(today, 27) })
+  const page = await render(<GoalPlanPanel goalId={id} />)
+  const rows = () => [...document.querySelectorAll('[data-plan-source-row]')].map((r) => r.textContent)
+  await click(q('[data-plan-source]')!)
+  await waitFor(() => [...document.querySelectorAll('[role="option"]')].some((o) => o.textContent === 'Home'), 'Home offered')
+  await click([...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === 'Home')!)
+  await waitFor(() => rows().includes('Call the plumber'), 'Home listed')
+  expect(q(`[data-plan-subproject="${home}"]`)).toBeNull()
+  expect(rows().filter((r) => r === 'Call the plumber')).toHaveLength(1)
   await page.unmount()
 })

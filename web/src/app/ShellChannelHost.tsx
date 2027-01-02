@@ -7,7 +7,7 @@
 // `today` view, while a surface subscribes, and the `task` and `undo` intents. Loaded lazily
 // by ShellChannelGate, only in a shell that opens the channel.
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ShellCounts, ShellFindQuery, ShellFrame, ShellListView, ShellNavigate, ShellQuickAdd, ShellQuickAddLine, ShellBarIcon, ShellBarPress, ShellShortcut, ShellSidebarView, ShellTabPress, ShellTaskIntent, ShellUndo } from '../generated/bridge'
+import type { ShellCounts, ShellFindQuery, ShellFrame, ShellListView, ShellNavigate, ShellQuickAdd, ShellQuickAddLine, ShellBarIcon, ShellBarPress, ShellShortcut, ShellSidebarView, ShellTabPress, ShellTaskIntent, ShellTaskSheet, ShellUndo } from '../generated/bridge'
 import { lazy } from '../lib/lazy'
 import { appearanceNow, effectiveSide, onAppearanceApplied, tabBarDestinations } from '../lib/appearance'
 import { useUpdateReason } from '../lib/appUpdate'
@@ -22,17 +22,19 @@ import type { TodayFeed } from './surfaces/TodayViewHost'
 import type { ListFeed } from './surfaces/ListViewHost'
 import type { SidebarFeed } from './surfaces/SidebarViewHost'
 import type { QuickAddFeed } from './surfaces/QuickAddHost'
+import type { TaskSheetFeed } from './surfaces/TaskSheetHost'
 import { findTasks } from './surfaces/findQuery'
 import { switchWorkspace, workspaceOfSwitchPath } from './workspaceNav'
 import { useOverlayDepth } from '../ui'
 import { logWinRequest } from './signals'
-import { syncNow } from '../lib/sync'
+import { syncNow, syncStarted } from '../lib/sync'
 import { LIST_READY } from '../lib/perfMarks'
 import { useProjects, useUserPrefsRow } from '../lib/localData'
 import { shell } from '../lib/shell'
 import { openShellChannel, resetShellChannel, type ShellChannel } from '../lib/shellChannel'
 import { shellTitlesEnabled } from '../lib/shellPublish'
 import { nativeTheme, probeRoles } from '../lib/theme/nativeRoles'
+import { TEXT_SCALE, useTextSize } from '../lib/textSize'
 import { frameActions, setFrameOut, setFrameState } from './nativeFrame'
 import { routeDepth } from './pageTransition'
 import { goalsTabOfSidebarPath, selectGoalsTab } from './goals/goalsTabs'
@@ -121,6 +123,7 @@ const TodayViewHost = lazy(() => import('./surfaces/TodayViewHost'))
 const ListViewHost = lazy(() => import('./surfaces/ListViewHost'))
 const QuickAddHost = lazy(() => import('./surfaces/QuickAddHost'))
 const SidebarViewHost = lazy(() => import('./surfaces/SidebarViewHost'))
+const TaskSheetHost = lazy(() => import('./surfaces/TaskSheetHost'))
 const NO_TASKS: readonly Task[] = []
 
 /** A project's layout from a native list's menu (native-lists-polish D5), saved as the web menu saves it. */
@@ -134,7 +137,7 @@ function saveLayout(path: string, layout: string): boolean {
 /** A web sheet over the native screen (native-today-android D3, D5): the row's date sheet, or the web list's selection. */
 function openSheet(sheet: NonNullable<ShellTaskIntent['sheet']>, ids: readonly string[], view?: string) {
   if (sheet === 'date' && ids.length === 1) void import('./task-list/RowSwipe').then((m) => m.openRowSchedule(ids[0]))
-  else if (sheet === 'select' && view) requestSelect(view, ids[0])
+  else if (sheet === 'select' && view) requestSelect(view, ids)
   else if (sheet === 'win') logWinRequest.request('today')
   // The row's project picker, over the list (native-lists-android D4).
   else if (sheet === 'move' && ids.length === 1) requestRowPicker(ids[0], 'move')
@@ -213,6 +216,9 @@ export default function ShellChannelHost() {
   // The tablet's native sidebar (native-tablet-android D2): a SidebarViewHost while it has subscribers.
   const [sidebar] = useState<SidebarFeed>(() => ({ emits: new Set(), last: null, fold: () => false }))
   const [sidebarWanted, setSidebarWanted] = useState(false)
+  // The iPhone's quick task sheets (native-task-sheet D1): a TaskSheetHost while one is open.
+  const [taskSheets] = useState<TaskSheetFeed>(() => ({ subs: new Set(), added: () => {} }))
+  const [taskSheetWanted, setTaskSheetWanted] = useState(false)
   const live = useLiveTasks()
   const liveRef = useRef(live)
   liveRef.current = live
@@ -237,7 +243,7 @@ export default function ShellChannelHost() {
       const route = typeof args?.route === 'string' ? args.route : ''
       const send = emit as unknown as (view: ShellListView) => void
       let feed = lists.get(route)
-      if (!feed) { feed = { emits: new Set(), last: null, fold: () => false, reorder: async () => null, step: async () => null }; lists.set(route, feed) }
+      if (!feed) { feed = { emits: new Set(), last: null, fold: () => false, reorder: async () => null, step: async () => null, gather: async () => null }; lists.set(route, feed) }
       const f = feed
       f.emits.add(send)
       if (f.last) send(f.last)
@@ -266,6 +272,16 @@ export default function ShellChannelHost() {
       else { quickAdd.waiting.push(answer); setQuickAddWanted(true) }
       return () => { live = false }
     })
+    ch.view('task-sheet', (emit, args, fail) => {
+      const sub = { id: typeof args?.id === 'string' ? args.id : '', emit: emit as unknown as (view: ShellTaskSheet) => void, fail: fail ?? (() => {}) }
+      taskSheets.subs.add(sub)
+      setTaskSheetWanted(true)
+      taskSheets.added()
+      return () => {
+        taskSheets.subs.delete(sub)
+        if (taskSheets.subs.size === 0) setTaskSheetWanted(false)
+      }
+    })
     // Siri's task intents (app-intents-engine D1): the open tasks a query names, from the local rows, at once.
     ch.view('find', (emit, args) => {
       const enc = encryptionSnapshot()
@@ -281,12 +297,17 @@ export default function ShellChannelHost() {
     })
     const fold = (route: string | undefined, section: string, open: boolean) => (route === undefined ? today : route === 'sidebar' ? sidebar : lists.get(route))?.fold(section, open) ?? false
     const reorder = (route: string, id: string, above?: string, below?: string, section?: string) => lists.get(route)?.reorder(id, above, below, section) ?? Promise.resolve(null)
+    const gather = (route: string, ids: readonly string[], above?: string, below?: string, section?: string) => lists.get(route)?.gather(ids, above, below, section) ?? Promise.resolve(null)
     const step = (route: string | undefined, id: string, by: -1 | 1) => (route === undefined ? today : lists.get(route))?.step(id, by) ?? Promise.resolve(null)
-    const ctx = { tasks: () => liveRef.current ?? NO_TASKS, dayOrder: () => today.dayOrder, reorder, step, todayMove: (...a: Parameters<TodayFeed['move']>) => today.move(...a), rowMenu: (id: string) => requestRowMenu(id), openSheet, fold, foldRow: (id: string, open: boolean) => toggleCollapsed(id, !open), layout: saveLayout, startFocus: (id: string) => import('./focus/startFocus').then((m) => m.startFocusOn(id)) }
+    const ctx = { tasks: () => liveRef.current ?? NO_TASKS, dayOrder: () => today.dayOrder, reorder, gather, step, todayMove: (...a: Parameters<TodayFeed['move']>) => today.move(...a), rowMenu: (id: string) => requestRowMenu(id), openSheet, fold, foldRow: (id: string, open: boolean) => toggleCollapsed(id, !open), layout: saveLayout, startFocus: (id: string) => import('./focus/startFocus').then((m) => m.startFocusOn(id)) }
     ch.intent('task', (args) => import('../lib/intents/tasks').then((m) => m.runTaskIntent(args as unknown as ShellTaskIntent, ctx)))
     ch.intent('undo', (args) => import('../lib/intents/tasks').then((m) => m.runUndo(args as unknown as ShellUndo)))
     // A native list's pull (native-today-android): the sync the web list's pull runs; the answer once it ends.
-    ch.intent('sync', async () => { await syncNow(); return { status: navigator.onLine === false ? 'queued' : 'applied' } })
+    ch.intent('sync', async () => {
+      if (!syncStarted()) return { status: 'queued' }
+      await syncNow()
+      return { status: navigator.onLine === false ? 'queued' : 'applied' }
+    })
     // A key command of the shell (the iPad's shortcut overlay, tablet-shells D1): the page's own shortcut by its registry id.
     ch.intent('shortcut', async (args) => runShortcut((args as unknown as ShellShortcut).id) ? { status: 'applied' as const } : { error: 'not-found' as const, message: 'no such shortcut here' })
     const s = latest.current
@@ -303,7 +324,7 @@ export default function ShellChannelHost() {
       ch.event('signed-out')
       resetShellChannel()
     }
-  }, [today, lists, quickAdd, sidebar])
+  }, [today, lists, quickAdd, sidebar, taskSheets])
 
   useEffect(() => {
     const s = latest.current
@@ -317,7 +338,9 @@ export default function ShellChannelHost() {
     if (channel && loaded) channel.event('ready')
   }, [channel, loaded])
 
-  // The theme after `ready`, then on every appearance the app applies, when anything in it changed.
+  // The theme after `ready`, then on every appearance the app applies and every text size this
+  // device picks, when anything in it changed. Default leaves the native screens on the system's size.
+  const textSize = useTextSize()
   useEffect(() => {
     if (!channel || !loaded) return
     let sent = ''
@@ -325,14 +348,15 @@ export default function ShellChannelHost() {
       const now = appearanceNow()
       if (!now) return
       const { mode, density } = now.appearance
-      const theme = nativeTheme({ themes: now.themes, mode, density: density ?? 'comfortable', shown: effectiveSide(mode), probe: (side) => probeRoles(side) })
+      const textScale = textSize === 'default' ? undefined : TEXT_SCALE[textSize]
+      const theme = nativeTheme({ themes: now.themes, mode, density: density ?? 'comfortable', shown: effectiveSide(mode), probe: (side) => probeRoles(side), textScale })
       if (theme.id === sent) return
       sent = theme.id
       channel.event('theme', theme)
     }
     send()
     return onAppearanceApplied(send)
-  }, [channel, loaded])
+  }, [channel, loaded, textSize])
 
   const wasLocked = useRef(locked)
   useEffect(() => {
@@ -410,6 +434,7 @@ export default function ShellChannelHost() {
       {todayWanted && <Suspense fallback={null}><TodayViewHost feed={today} /></Suspense>}
       {quickAddWanted && <Suspense fallback={null}><QuickAddHost feed={quickAdd} /></Suspense>}
       {sidebarWanted && <Suspense fallback={null}><SidebarViewHost feed={sidebar} /></Suspense>}
+      {taskSheetWanted && <Suspense fallback={null}><TaskSheetHost feed={taskSheets} /></Suspense>}
       {listRoutes.map((r) => { const feed = lists.get(r); return feed && <Suspense key={r} fallback={null}><ListViewHost route={r} feed={feed} /></Suspense> })}
     </>
   )

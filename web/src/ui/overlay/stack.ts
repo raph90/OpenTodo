@@ -8,7 +8,7 @@ import { lastInputWasTap } from '../../lib/inputMode'
 import { createSignal } from '../../lib/store'
 import { composing } from '../../lib/composeKey'
 
-interface Entry { id: number; onEscape: () => void }
+interface Entry { id: number; onEscape: () => void; panel?: () => Element | null }
 const stack: Entry[] = []
 let nextId = 1
 let listening = false
@@ -16,12 +16,43 @@ let listening = false
 const depth = createSignal()
 const notifyDepth = depth.notify
 
+// Open tooltips: the first Escape closes one whose control is inside the topmost overlay, not the overlay.
+const escapeClaims = new Map<() => void, () => Element | null>()
+
+/**
+ * While registered, Escape runs `close` instead of the topmost overlay's handler when
+ * `anchor` (the tooltip's control) is inside that overlay's panel; returns the unregister.
+ */
+export function claimEscape(close: () => void, anchor: () => Element | null): () => void {
+  escapeClaims.set(close, anchor)
+  return () => { escapeClaims.delete(close) }
+}
+
+let escapeHeld = false
+function onKeyUp(e: KeyboardEvent) { if (e.key === 'Escape') escapeHeld = false }
+
 function onKey(e: KeyboardEvent) {
   if (e.key !== 'Escape' || composing(e)) return
   const top = stack[stack.length - 1]
   if (!top) return
   // A field whose own suggestion list is open closes that list first (data-claims-escape).
   if (e.target instanceof Element && e.target.closest('[data-claims-escape]')) return
+  const panel = top.panel?.()
+  // Only a tip inside the topmost overlay's own panel: an entry without one (an inline rename) keeps its Escape.
+  const tips = [...escapeClaims].filter(([, anchor]) => { const a = anchor(); return !!a && !!panel && panel.contains(a) })
+  if (tips.length) {
+    e.preventDefault()
+    e.stopPropagation()
+    for (const [close] of tips) close()
+    escapeHeld = true
+    return
+  }
+  // Escape held down after it closed a tip: its repeats close nothing until it is let go.
+  if (e.repeat && escapeHeld) {
+    e.preventDefault()
+    e.stopPropagation()
+    return
+  }
   // Capture phase on window: the topmost overlay wins over every other Escape
   // handler (detail panel, list selection) and nothing behind it reacts.
   e.preventDefault()
@@ -30,12 +61,13 @@ function onKey(e: KeyboardEvent) {
 }
 
 /** Registers an open overlay; returns its id and the function that removes it. */
-export function pushOverlay(onEscape: () => void, target: Pick<Window, 'addEventListener'> | null = typeof window === 'undefined' ? null : window): { id: number; pop: () => void } {
-  const entry = { id: nextId++, onEscape }
+export function pushOverlay(onEscape: () => void, target: Pick<Window, 'addEventListener'> | null = typeof window === 'undefined' ? null : window, panel?: () => Element | null): { id: number; pop: () => void } {
+  const entry: Entry = { id: nextId++, onEscape, panel }
   stack.push(entry)
   notifyDepth()
   if (!listening && target) {
     target.addEventListener('keydown', onKey as EventListener, true)
+    target.addEventListener('keyup', onKeyUp as EventListener, true)
     listening = true
   }
   return {

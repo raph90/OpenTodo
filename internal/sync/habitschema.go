@@ -21,6 +21,12 @@ var habitSchemas = map[string]map[string]Field{
 		"deleted_at": {Kind: kNullableNumber, Default: `null`},
 		// Original series dates and occurrence state, stamped with a direct activity completion.
 		"activity_restore": {Kind: kActivityRestore, Default: `null`},
+		// Date moves replace an immutable tally. Retain one original identity and clock.
+		"log_origin":   {Kind: kString, Default: `""`},
+		"log_revision": {Kind: kNumber, Default: `0`},
+		// The habit check-in this activity log was logged inside (fork change checkin-activities):
+		// the check-in record's id; "" for a log of its own.
+		"checkin_id": {Kind: kString, Default: `""`},
 	},
 	// habit_instance: one time of one day of a habit with two or more times (habit-times D2),
 	// id NameID(series_id:date:time), time the set time; series_id, date and time never change.

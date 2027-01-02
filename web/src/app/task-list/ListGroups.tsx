@@ -5,7 +5,7 @@ import { type CSSProperties, Fragment, isValidElement, Suspense, type ReactEleme
 import type { DayEntry, PlacedEntry } from '../../lib/dayTimeline'
 import { lazy } from '../../lib/lazy'
 import { t, useLanguageVersion } from '../../lib/i18n'
-import { BLOCKED_OPEN_KEY, flatRow, SUB_PROJECTS, subProjectLead, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
+import { BLOCKED_OPEN_KEY, EMPTY_SECTIONS, flatRow, SUB_PROJECTS, subProjectLead, type ListGroup, type ListRow as Row } from '../../lib/listGroups'
 import type { DropAt } from '../listDrop'
 import { peopleNames } from '../../lib/sharing'
 import { taskPeople } from '../../lib/people'
@@ -13,7 +13,7 @@ import type { Progress } from '../../lib/subtasks'
 import type { HabitStats } from '../../lib/habits'
 import type { RowLayout } from '../../lib/rowLayout'
 import type { FieldDef, Label, Membership, Project, RowProperty, Task } from '../../lib/types'
-import { Button, DESKTOP_HEADER_QUERY, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
+import { Button, DESKTOP_HEADER_QUERY, Icon, GroupBarContext, ListGroupHeader, useMediaQuery, type HueName } from '../../ui'
 
 // Upcoming's projected rows load with their switch (series-occurrences D4).
 const ProjectedGroupRows = lazy(() => import('./ProjectedGroupRows'))
@@ -558,6 +558,8 @@ export interface GroupedListProps {
   siblingPos?: ReadonlyMap<string, { pos: number; size: number }>
   /** Whether the person may edit tasks of a project: its sub-project row takes a dropped task (subproject-inline D5). */
   canEdit?: (projectId: string) => boolean
+  /** A task is being dragged: hidden empty sections show as drop targets (hide-empty-sections). */
+  dragging?: boolean
 }
 
 /** Rows drawn in the first frame of a list, and added in each later idle moment. */
@@ -608,7 +610,10 @@ export function GroupedList(p: GroupedListProps) {
     : <RowList extra={extra}>{flatRows(children)}</RowList>)
   // The Sub-projects group leads a project's list, its open sub-projects' rows inside it (subproject-inline D1).
   const lead = subProjectLead(p.groups)
-  const groups = lead ? p.groups.slice(lead.length) : p.groups
+  // Hidden empty sections (hide-empty-sections) are left out, and come back while a task is dragged.
+  const all = lead ? p.groups.slice(lead.length) : p.groups
+  const groups = p.dragging ? all : all.filter((g) => !g.hiddenEmpty)
+  const emptyLine = groups.find((g) => g.key === EMPTY_SECTIONS)
   const subs = lead && <SubProjectsGroup key={SUB_PROJECTS} groups={lead} projects={p.projects} toggle={p.toggleCollapsed} canEdit={p.canEdit ?? (() => false)}
     rows={(g) => rowList(renderListRows(g.rows, p.renderRow), { 'aria-label': g.heading ?? '' })} />
   // First and last among the real sections: "No section" is not always there (a project
@@ -625,15 +630,16 @@ export function GroupedList(p: GroupedListProps) {
     : []
   // A subtotal under each section while more than one section holds open rows (#3498); with one, it would repeat the total.
   const subtotals = p.fieldColumns && sectioned && groups.filter((g) => g.section !== undefined && g.laterOf === undefined && g.rows.some((r) => !r.task.completed_at)).length > 1
-  const body = [subs, ...groups.map((g) => (g.laterOf !== undefined && sectioned ? null : g.section !== undefined && sectioned
+  const body = [subs, ...groups.map((g) => (g.laterOf !== undefined && sectioned ? null : g.key === EMPTY_SECTIONS ? (p.fieldColumns ? null : <EmptySectionsLine key={g.key} g={g} toggle={p.toggleCollapsed} />)
+    : g.section !== undefined && sectioned
     ? <SectionGroup key={g.key} g={g} subtotal={subtotals} later={laterOf.get(g.section?.id ?? '')} first={!g.section || g.key === sectionKeys[0]} last={!g.section || g.key === sectionKeys[sectionKeys.length - 1]} rowList={rowList} {...p} project={p.project ?? null} />
     : <HeadedGroup key={g.key} g={g} rowList={rowList} {...p} />)),
   p.fieldColumns && <FieldColumnsTotalRow key="total" defs={p.projectFieldDefs} tasks={totalTasks} />,
-  p.completed && p.completed.tasks.length > 0 && <CompletedGroup key="completed" c={p.completed} rowList={rowList} renderRow={p.renderRow} fieldColumns={p.fieldColumns} />]
+  p.completed && p.completed.tasks.length > 0 && <CompletedGroup key="completed" project={p.view === 'project'} c={p.completed} rowList={rowList} renderRow={p.renderRow} fieldColumns={p.fieldColumns} />]
   const aria = p.siblingPos ? <SiblingAria key="aria" positions={p.siblingPos} drawn={Math.min(limit, total)} /> : null
   const estimate = total > ROWS_PER_STEP ? <RowEstimate key="estimate" list={`${p.view}:${p.project?.id ?? ''}`} /> : null
   // The columns layout offers no arrow, so the Sub-projects group has no rows and stays outside the table (D6).
-  return p.fieldColumns ? <>{subs}<FieldColumnsTable defs={p.projectFieldDefs}>{body.slice(1)}{aria}{estimate}</FieldColumnsTable></> : <>{body}{aria}{estimate}</>
+  return p.fieldColumns ? <>{subs}<FieldColumnsTable defs={p.projectFieldDefs}>{body.slice(1)}{aria}{estimate}</FieldColumnsTable>{emptyLine && <EmptySectionsLine g={emptyLine} toggle={p.toggleCollapsed} />}</> : <>{body}{aria}{estimate}</>
 }
 
 /** Rows read to estimate the height of the rows not drawn yet. */
@@ -793,6 +799,22 @@ function RowList({ children, extra }: { children: ReactNode[]; extra?: Record<st
   )
 }
 
+/**
+ * The line after a project's sections while its empty ones are hidden (hide-empty-sections):
+ * how many there are, and Show or Hide on this device.
+ */
+function EmptySectionsLine({ g, toggle }: { g: ListGroup; toggle: (key: string) => void }) {
+  return (
+    <p className="mx-2 mb-3 flex items-center gap-1 border-t border-soft pt-3 text-meta text-muted" data-empty-sections>
+      <Icon name="eye-off" size="xs" className="text-faint" />
+      <span>{g.heading}</span>
+      <button type="button" className="rounded-chip px-1.5 py-0.5 text-meta text-accent hover:bg-sunken dark:hover:bg-raised" aria-expanded={!g.folded} onClick={() => toggle(g.openKey!)}>
+        {g.folded ? t('Show') : t('Hide')}
+      </button>
+    </p>
+  )
+}
+
 /** Project list grouped by section (board-view). */
 function SectionGroup({ g, later, first, last, rowList, project, subtotal = false, ...p }: Omit<GroupedListProps, 'project'> & { g: ListGroup; later?: ListGroup; first: boolean; last: boolean; rowList: RowList; project: Project | null; subtotal?: boolean }) {
   const key = g.section?.id ?? ''
@@ -883,6 +905,7 @@ function HeadedGroup({ g, rowList, view, collapsedGroups, toggleCollapsed, rende
       style={g.edge && project?.color ? { borderInlineStartColor: project.color } : undefined}>
       {g.folded !== undefined ? inTable(fieldColumns, barDrop(editable && g.dropProject ? taskDrop.project(g.dropProject) : undefined, (
         <ListGroupHeader title={g.heading ?? ''} count={g.count} detail={g.folded ? g.detail : undefined} collapsed={g.folded} onToggle={() => toggleCollapsed(g.openKey ?? BLOCKED_OPEN_KEY)}
+          completed={view === 'today' && g.key === 'done'} countLabel={g.key === 'done' ? completedCount : undefined}
           actions={view === 'today' && g.key === 'done' ? <LogWinAction /> : undefined}
           actionsAlwaysVisible={g.key === 'done'} />
       ))) : g.heading && inTable(fieldColumns, barDrop(g.dropPart && `part:${g.dropPart}`, (
@@ -980,10 +1003,10 @@ function LogWinAction() {
  * The project's completed tasks at the end of its list (project-completed-section):
  * closed by default, newest first; unchecking one puts it back among the open tasks.
  */
-function CompletedGroup({ c, rowList, renderRow, fieldColumns }: { c: NonNullable<GroupedListProps['completed']>; rowList: RowList; renderRow: RenderRow; fieldColumns: boolean }) {
+function CompletedGroup({ c, project, rowList, renderRow, fieldColumns }: { c: NonNullable<GroupedListProps['completed']>; project: boolean; rowList: RowList; renderRow: RenderRow; fieldColumns: boolean }) {
   return (
     <section role={fieldColumns ? 'rowgroup' : undefined} className="mb-3" data-completed-group>
-      {inTable(fieldColumns, <ListGroupHeader title={t('Completed')} count={c.tasks.length} countLabel={completedCount} collapsed={!c.open} onToggle={c.onToggle} />)}
+      {inTable(fieldColumns, <ListGroupHeader completed={project} title={t('Completed')} count={c.tasks.length} countLabel={completedCount} collapsed={!c.open} onToggle={c.onToggle} />)}
       {c.open && rowList(renderListRows(c.rows ?? c.tasks.map((task) => flatRow(task)), renderRow))}
     </section>
   )

@@ -22,6 +22,8 @@ func TestGoalValidation(t *testing.T) {
 		{"goal", "counts_towards_parent", `true`},
 		{"goal_link", "goal_id", `"g1"`},
 		{"goal_link", "target_kind", `"habit"`},
+		{"goal_link", "target_kind", `"goal"`},
+		{"goal_link", "contributes", `false`},
 		{"goal_link", "weight", `2`},
 		{"goal_metric_entry", "date", `"2026-03-15"`},
 		{"goal_metric_entry", "value", `72.5`},
@@ -55,6 +57,8 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 		f.op("goal", "g-a", "start_date", `"2026-01-01"`),
 		f.op("goal", "g-a", "target_date", `"2026-06-30"`),
 		f.op("goal_link", "gl-a", "goal_id", `"g-a"`),
+		f.op("goal_link", "gl-a", "target_kind", `"goal"`),
+		f.op("goal_link", "gl-a", "contributes", `false`),
 		f.op("goal_metric_entry", "gm-a", "goal_id", `"g-a"`),
 	)
 	ops, _ := f.pullAll("bob", "B", 0)
@@ -80,6 +84,51 @@ func TestGoalIsPersonalAndConverges(t *testing.T) {
 	}
 	if string(e["title"]) != `"Run half marathon"` || string(e["pinned_to_today"]) != `true` {
 		t.Fatalf("goal = %v", e)
+	}
+}
+
+func TestHabitStartDateSync(t *testing.T) {
+	s := newTestService(t)
+	ctx := context.Background()
+	mustApply(t, s, "u1", op("a", "task", "h", "habit", `true`, 100, "phone"))
+	check := func(want string) {
+		t.Helper()
+		row, err := s.Get(ctx, "u1", "task", "h")
+		if err != nil || row == nil || row.String("habit_start_date") != want || IsNull(row["habit_start_date"]) != (want == "") {
+			t.Fatalf("start = %s, want %q: %v", row["habit_start_date"], want, err)
+		}
+	}
+	check("")
+	mustApply(t, s, "u1", op("b", "task", "h", "habit_start_date", `"2026-10-10"`, 300, "phone"))
+	mustApply(t, s, "u1", op("c", "task", "h", "habit_start_date", `"2026-10-09"`, 200, "laptop"))
+	mustApply(t, s, "u1", op("d", "task", "h", "title", `"Read"`, 400, "laptop"))
+	check("2026-10-10")
+	var exported []Entity
+	err := s.EachExportPage(ctx, "u1", "task", func(page []Entity) error {
+		exported = append(exported, page...)
+		return nil
+	})
+	if err != nil || len(exported) != 1 || exported[0].String("habit_start_date") != "2026-10-10" || exported[0].String("title") != "Read" {
+		t.Fatalf("export: %v, %v", exported, err)
+	}
+	mustApply(t, s, "u1", op("e", "task", "h", "habit_start_date", `null`, 500, "phone"))
+	check("")
+}
+
+func TestRollingStatOfflineEdits(t *testing.T) {
+	s := newTestService(t)
+	mustApply(t, s, "u1", op("a", "stat", "s1", "kind", `"measured"`, 100, "phone"))
+	for field, want := range map[string]string{"activity_id": "null", "confirmation_habit_id": "null", "window_days": "14", "rate_period": `"day"`} {
+		if got := Schema["stat"][field].Default; got != want {
+			t.Errorf("%s defaults to %q, want %q", field, got, want)
+		}
+	}
+	mustApply(t, s, "u1", op("b", "stat", "s1", "activity_id", `"veg"`, 200, "phone"))
+	mustApply(t, s, "u1", op("c", "stat", "s1", "window_days", `28`, 400, "phone"))
+	mustApply(t, s, "u1", op("d", "stat", "s1", "confirmation_habit_id", `"done"`, 300, "laptop"))
+	e, err := s.Get(context.Background(), "u1", "stat", "s1")
+	if err != nil || string(e["activity_id"]) != `"veg"` || string(e["confirmation_habit_id"]) != `"done"` || string(e["window_days"]) != "28" {
+		t.Fatalf("merged stat: %s, %v", e, err)
 	}
 }
 

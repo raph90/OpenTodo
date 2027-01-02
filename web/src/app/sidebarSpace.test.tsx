@@ -9,6 +9,7 @@ import { db } from '../lib/db'
 import { setFavourite } from '../lib/favourites'
 import { setGoalsOn } from '../lib/goalPrefs'
 import { setHabitsOn } from '../lib/habitPrefs'
+import { setPeopleOn } from '../lib/peoplePrefs'
 import { createNote } from '../lib/noteOps'
 import { createProject, createTask, resetDeviceId, updateTask } from '../lib/ops'
 import type { User } from '../lib/types'
@@ -44,7 +45,18 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     await r.unmount()
   })
 
-  it('keeps the same groups on Notes, Habits, Activities and Goals, with no habits of the day or active goals', async () => {
+  it('shows People in the same sidebar only when enabled', async () => {
+    const r = await render(<Sidebar route={{ view: 'today' }} user={user} />)
+    await waitFor(() => primary(r.container).includes('projects'), 'Projects')
+    expect(primary(r.container)).not.toContain('people')
+    await setPeopleOn(true)
+    await waitFor(() => primary(r.container).includes('people'), 'People')
+    await click(r.container.querySelector<HTMLButtonElement>('[data-destination="people"]')!)
+    expect(location.pathname).toBe('/people')
+    await r.unmount()
+  })
+
+  it('keeps the same groups and lists no goals on any screen', async () => {
     await setHabitsOn(true)
     await setGoalsOn(true)
     const home = await createProject({ name: 'Home' })
@@ -55,11 +67,10 @@ describe('one sidebar on every screen (steady-sidebar)', () => {
     const project = () => r.container.querySelector(`[data-project-id="${home}"]`)
     await waitFor(() => !!project(), 'the Projects group on Today')
     const onToday = groups(r.container)
-    for (const route of [{ view: 'notes' }, { view: 'habits' }, { view: 'habits', tab: 'activities' }, { view: 'goals', tab: 'goals' }, { view: 'goals', tab: 'stats' }] as const) {
+    for (const route of [{ view: 'notes' }, { view: 'habits' }, { view: 'habits', tab: 'activities' }, { view: 'goals', entryTab: 'goals' }, { view: 'goals', tab: 'stats' }] as const) {
       await r.rerender(<Sidebar route={route as never} user={user} onAddTask={() => {}} />)
       await waitFor(() => !!project(), `the Projects group on ${JSON.stringify(route)}`)
       expect(groups(r.container)).toEqual(onToday)
-      // The Habits space's day and Active goals are gone; Add task stays.
       expect(r.container.textContent).not.toContain('Get fit')
       expect(r.container.querySelector(`[data-space-habit="${read}"]`)).toBeNull()
       expect(r.container.querySelector('button[aria-label="Add task"]')).not.toBeNull()

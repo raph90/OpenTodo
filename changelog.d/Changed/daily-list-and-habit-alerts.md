@@ -1,0 +1,5 @@
+- Use **+** on a goal row to create a sub-goal with its parent already selected.
+- A checkmark, shaded heading and divider separate completed tasks on Today and in projects.
+- Project names and estimates stay aligned on wide lists with a mix of timed and untimed rows.
+- Completing, failing or skipping a habit day stops the remaining reminders for that day.
+- Fold **Calendar** on Today or on an Upcoming date to hide separate events without hiding tasks.

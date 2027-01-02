@@ -73,4 +73,19 @@ func TestViewTools(t *testing.T) {
 	if list := ok(call(reader, "list_views", nil))["views"].([]any); len(list) != 2 {
 		t.Fatalf("list_views shows %d views, want the user's two", len(list))
 	}
+	f.put("u1", "task", "walk", map[string]any{"title": "Walk", "habit": true, "habit_activity": true})
+	ref := "one:log:activity:walk"
+	saved := ok(call(agent, "create_view", map[string]any{"name": "Exercise", "query": "", "cards": []string{ref}}))
+	cardID := saved["results"].([]any)[0].(map[string]any)["id"].(string)
+	for _, row := range ok(call(reader, "list_views", nil))["views"].([]any) {
+		if v := row.(map[string]any); v["id"] == cardID && v["cards"].([]any)[0] != ref {
+			t.Fatal("lost action card")
+		}
+	}
+	for _, patch := range []map[string]any{{"id": cardID, "cards": []string{}}, {"id": cardID, "query": "p1 & ("}} {
+		if r := call(agent, "update_view", patch); toolError(r) == "" && r["error"] == nil {
+			t.Fatalf("invalid card view update accepted: %v", patch)
+		}
+	}
+	ok(call(agent, "update_view", map[string]any{"id": cardID, "query": "today", "cards": []string{}}))
 }

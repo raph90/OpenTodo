@@ -2,14 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { db, useDatabase } from './db'
 import { logicalToday, setDayStart } from './dates'
 import { completeTask, createTask, resetDeviceId } from './ops'
-import { habitRule, habitStats, monthGrid, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { habitRule, habitStats, monthGrid, patchHabitStats, pieceFor, recordsByDate, scheduled, threadDays, type DayState, type HabitOptions, type HabitStats } from './habits'
+import { addDaysISO } from './dateParts'
 import rawVectors from './habits.vectors.json'
-import { ownForExact } from './habitAmounts'
+import { ownForExact, planAmount } from './habitAmounts'
 import { occurrenceId } from './ids'
 import { parseRule, type Rule } from './recurrence'
 import type { HabitTally, Task } from './types'
 
 interface Case {
+  historyStart?: string
   name: string; rule: string; due: string; today: string; records: Record<string, string>; split?: Split; stats: HabitStats | null; grids?: { month: string; days: string }[]
   target?: number; period?: string; weekStart?: number; amount?: number; tallies?: Record<string, Record<string, number>>; mode?: string
 }
@@ -66,6 +68,47 @@ function recordRows(seriesId: string, records: Record<string, string>): Task[] {
   })
 }
 
+it('invalidates cached streaks when an original task gains or loses a history start', () => {
+  const original = task({ id: ROOT, habit: false, recurrence: 'every day' })
+  const extended = { ...original, habit_start_date: '2025-12-31' }
+  for (const [before, after] of [[original, extended], [extended, original]]) {
+    expect(patchHabitStats(new Map(), [{ id: ROOT, before, after }])).toBeNull()
+  }
+})
+
+it('backfills against the original rule after more than 50 pieces and a conversion', () => {
+  const root = task({ id: ROOT, habit: false, recurrence: 'every wed', due: { date: '2025-12-31' }, habit_start_date: '2025-12-31' })
+  const all = [root]
+  for (let i = 1; i <= 50; i++) {
+    const date = addDaysISO('2026-01-01', i)
+    all.push(task({ id: `part-${i}`, habit: true, recurrence: 'every day', due: { date }, split_from: { series: all.at(-1)!.id, date } }))
+  }
+  const last = all.at(-1)!
+  expect(monthGrid(last, all, 2026, 1, '2026-02-20')[0].state).toBe('blank')
+  expect(monthGrid(last, all, 2025, 12, '2026-02-20')[30].state).toBe('missed')
+  expect(pieceFor(last, all, '2025-12-31').id).toBe(ROOT)
+  all.push(...recordRows(ROOT, { '2025-12-31': 'done' }))
+  root.habit_start_date = null
+  expect(monthGrid(last, all, 2025, 12, '2026-02-20')[30].state).toBe('done')
+  expect(habitStats(last, all, '2026-02-20')?.best).toBe(1)
+})
+
+it('accepts a past amount on the start but not before it', () => {
+  const [series] = rows('every day', '2026-10-12', {}, undefined, { habit_start_date: '2026-10-11', habit_amount: 8 })
+  const add = (day: string) => planAmount(series, [], [], day, { add: 1 }, 'phone', 1, '2026-10-12')
+  expect(add('2026-10-10')).toBeNull()
+  expect(add('2026-10-11')).not.toBeNull()
+})
+
+it('maps the history start to the logical day without changing the occurrence key', () => {
+  const [series] = rows('every day', '2026-10-16', {}, undefined, {
+    habit_start_date: '2026-10-15', due: { date: '2026-10-16', time: '01:00', tz: 'UTC' },
+  })
+  const opts = { dayStart: 240, zone: 'UTC' }
+  expect(threadDays(series, [], '2026-10-15', opts).at(-2)).toMatchObject({ date: '2026-10-14', state: 'missed', occurrenceDate: '2026-10-15' })
+  expect(monthGrid(series, [], 2026, 10, '2026-10-15', opts)[13].state).toBe('blank')
+})
+
 it('uses the logical day for zoned records without shifting floating or amount dates', () => {
   setDayStart(240)
   try {
@@ -95,6 +138,7 @@ function mustRule(text: string): Rule {
  * vectors file stays upstream's (internal/habits reads it, and the server keeps upstream's rule).
  */
 const FORK_GRIDS: Record<string, Record<string, string>> = {
+  'history start: overdue without records': { '2026-10': '............................MMP' },
   'daily, the day is over: at risk, still pending and not missed': { '2026-10': '..........DDDMPUUUUUUUUUUUUUUUU' },
   'a new habit with no records has no history': { '2026-10': '...................PUUUUUUUUUUU' },
 }
@@ -104,6 +148,7 @@ describe('habit vectors', () => {
     it(v.name, () => {
       const { fields, opts } = targetsOf(v)
       const all = rows(v.rule, v.due, v.records, v.split, fields)
+      if (v.historyStart) all.find((t) => t.id === (v.split ? ROOT : SERIES))!.habit_start_date = v.historyStart
       expect(habitStats(all[0], all, v.today, opts)).toEqual(v.stats)
       for (const g of v.grids ?? []) {
         const [y, m] = g.month.split('-').map(Number)

@@ -7,7 +7,7 @@ import { planReopen, toProposed } from './bulk'
 import { db, type AssistantUndo } from './db'
 import { logicalToday } from './dates'
 import { nameId, occurrenceId } from './ids'
-import { habitRule, scheduled } from './habits'
+import { habitRule, isAvoidHabit, scheduled } from './habits'
 import { getDeviceId, planTask, trackingStops, type Change } from './ops'
 import { occurrenceFields, isOccurrenceRecord } from './recurring'
 import { freedBy, usedUpBy } from './planRevive'
@@ -15,7 +15,7 @@ import { taskActivityEdit } from './activityLinks'
 import { completeUndoable } from './undoActions'
 import { withTallyLock } from './tallyLock'
 import { t } from './i18n'
-import type { DayChoice } from './habitLog'
+import { dayChoiceFor, type DayChoice } from './habitLog'
 import type { Due, Task } from './types'
 import { onPlanOf, planGoals, withGoal, withoutGoal } from './goalPlan'
 
@@ -151,7 +151,10 @@ export async function completePlanned(taskId: string, opts: { done?: boolean; no
   const task = await db.tasks.get(taskId)
   // A habit's check-in: its circle sets the whole day as the menu does, instances and tallies with it (PR 193 review).
   const series = task && isOccurrenceRecord(task) && task.series_id ? await db.tasks.get(task.series_id) : undefined
-  if (series?.habit) return (await setPlannedDay(taskId, (opts.done ?? true) ? 'done' : 'clear', opts)) ?? { entry: null, label: '' }
+  if (series?.habit) {
+    const choice = isAvoidHabit(series) ? (task?.completed_at ? 'clear' : 'slipped') : (opts.done ?? true) ? 'done' : 'clear'
+    return (await setPlannedDay(taskId, choice, opts)) ?? { entry: null, label: '' }
+  }
   // A skipped or failed check-in is completed in one step: done, the skip and the failure cleared.
   if (task?.completed_at && (task.skipped || task.failed) && (opts.done ?? true)) {
     const label = t('Completed {title}', { title: task.title })
@@ -178,12 +181,19 @@ export function setPlannedDay(taskId: string, choice: DayChoice, opts: { now?: n
 async function setPlannedDayNow(taskId: string, choice: DayChoice, opts: { now?: number; today?: string; also?: Change[] }) {
   const task = await db.tasks.get(taskId)
   if (!task || task.deleted_at) return null
+  const series = task.series_id ? await db.tasks.get(task.series_id) : undefined
+  if (series) {
+    const outcome = dayChoiceFor(series, choice)
+    if (!outcome) return null
+    choice = outcome
+  }
   const now = opts.now ?? Date.now()
   const kept = !!task.completed_at && !task.skipped
   const tiny = choice === 'tiny'
   if (choice === 'clear') return reopenPlannedNow(task, kept && !task.slipped, now, opts.today ?? logicalToday())
   // A habit with several times a day: the day's instances follow the whole-day choice, as on Habits.
   const date = task.occurrence_date ?? task.due?.date
+  if (series && isAvoidHabit(series) && date && date > (opts.today ?? logicalToday())) return null
   const extra = task.series_id && date ? await (await import('./habitActions')).dayChoiceExtras(task.series_id, date, choice, now) : []
   if ((choice === 'done' || tiny) && !task.completed_at) return completeUndoable(taskId, true, { now, today: opts.today, tiny, extra, tallyLocked: true })
   const patch = { completed_at: task.completed_at ?? now, skipped: choice === 'skipped' || choice === 'failed', failed: choice === 'failed', tiny, slipped: choice === 'slipped' }
@@ -283,3 +293,33 @@ export async function movePlanned(taskId: string, date: string, opts: { now?: nu
   return { id: taskId, entry: await commit([{ entity: 'task', entityId: taskId, patch: { due: dueOn(date, task.due) } }], label), label }
 }
 
+
+/**
+ * Put a linked task, or a task from a time sector, on a day (goal-plan-linked-items D5, D7):
+ * its due date changes and nothing else, so its sector stays and it joins no plan.
+ */
+export async function setTaskDay(taskId: string, date: string): Promise<PlanResult | null> {
+  const task = await db.tasks.get(taskId)
+  if (!task || task.deleted_at || task.due?.date === date) return null
+  const label = t('Moved {title}', { title: task.title })
+  return { id: taskId, entry: await commit([{ entity: 'task', entityId: taskId, patch: { due: dueOn(date, task.due) } }], label), label }
+}
+
+/**
+ * Set the day of a linked habit that has no record for it yet (goal-plan-linked-items D4), as
+ * Habits writes a day: the record is written then.
+ */
+export async function setLinkedDay(seriesId: string, date: string, choice: DayChoice, today = logicalToday()): Promise<{ entry: AssistantUndo | null; label: string } | null> {
+  // A finite habit's last day completed on the series, with no record: clearing it reopens the habit (PR 202 review).
+  if (choice === 'clear') {
+    const series = await db.tasks.get(seriesId)
+    const record = await db.tasks.get(occurrenceId(seriesId, date))
+    if (series?.completed_at && series.due?.date === date && (!record || record.deleted_at)) {
+      const r = await completeUndoable(seriesId, false, { today })
+      return { entry: r.entry ?? null, label: r.label }
+    }
+  }
+  const { setPastDay } = await import('./habitActions')
+  const r = await setPastDay(seriesId, date, choice, Date.now(), today)
+  return r ? { entry: r.entry ?? null, label: r.label ?? '' } : null
+}

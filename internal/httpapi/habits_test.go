@@ -21,6 +21,52 @@ func habitEnv(t *testing.T) (*env, string) {
 	return e, out["id"].(string)
 }
 
+func TestAvoidOutcomeREST(t *testing.T) {
+	e, id := habitEnv(t)
+	resp, out := e.do("PATCH", "/api/v1/tasks/"+id, map[string]any{"habit_mode": "avoid", "habit_start_date": "2026-10-10"})
+	e.mustStatus(resp, 200, out)
+	for _, tc := range []struct {
+		state  string
+		streak float64
+	}{{"failed", 0}, {"skipped", 2}, {"slipped", 0}, {"clear", 2}} {
+		resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"state": tc.state})
+		e.mustStatus(resp, 200, out)
+		if h := out["habit"].(map[string]any); h["streak"] != tc.streak || h["current_date"] != "2026-10-12" {
+			t.Fatalf("%s: %v", tc.state, h)
+		}
+	}
+}
+
+func TestHabitStartDateREST(t *testing.T) {
+	e, id := habitEnv(t)
+	path := "/api/v1/tasks/" + id
+	start := map[string]any{"habit_start_date": "2026-10-11"}
+	c := e.bearerClient()
+	read := e.token("read")
+	before := countOps(t, e)
+	resp, out := c.do("PATCH", path, start, bearer(read)...)
+	c.mustStatus(resp, 403, out)
+	for _, date := range []string{"2026-02-30", "2026-10-13"} {
+		resp, out = e.do("PATCH", path, map[string]any{"habit_start_date": date, "title": "Changed"})
+		e.mustStatus(resp, 400, out)
+	}
+	if countOps(t, e) != before {
+		t.Fatal("rejected start wrote operations")
+	}
+	resp, out = e.do("PATCH", path, start)
+	e.mustStatus(resp, 200, out)
+	resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"date": "2026-10-11", "state": "done"})
+	e.mustStatus(resp, 200, out)
+	if h := out["habit"].(map[string]any); h["habit_start_date"] != "2026-10-11" || h["current_date"] != "2026-10-12" {
+		t.Fatalf("history = %v", h)
+	}
+	resp, out = e.do("PATCH", path, map[string]any{"habit_start_date": nil})
+	e.mustStatus(resp, 200, out)
+	if out["habit_start_date"] != nil {
+		t.Fatalf("not cleared: %v", out)
+	}
+}
+
 func TestHabitsRouteLogsWater(t *testing.T) {
 	e, water := habitEnv(t)
 	c := e.bearerClient()
@@ -109,6 +155,18 @@ func TestHabitsRouteAgentToken(t *testing.T) {
 }
 
 // OpenSpec change habit-targets, "Targets and amounts in tools and routes".
+func TestAmountBeforeHabitStart(t *testing.T) {
+	e, id := habitEnv(t)
+	resp, out := e.do("PATCH", "/api/v1/tasks/"+id, map[string]any{"habit_amount": 8, "habit_start_date": "2026-10-11"})
+	e.mustStatus(resp, 200, out)
+	before := countOps(t, e)
+	resp, out = e.do("POST", "/api/v1/habits/"+id+"/log", map[string]any{"date": "2026-10-10", "amount": 1})
+	e.mustStatus(resp, 400, out)
+	if errCode(out) != "invalid_input" || countOps(t, e) != before {
+		t.Fatalf("expected invalid input without writes: %v", out)
+	}
+}
+
 func TestHabitsRouteAmounts(t *testing.T) {
 	e := ownerEnv(t)
 	e.now.Freeze(time.Date(2026, 10, 12, 12, 0, 0, 0, time.Local))
@@ -139,6 +197,15 @@ func TestHabitsRouteAmounts(t *testing.T) {
 	c.mustStatus(resp, 200, out)
 	if h := out["habit"].(map[string]any); h["today_amount"] != float64(8) || h["current_date"] != "2026-10-13" {
 		t.Fatalf("after set_amount = %v", h)
+	}
+	// Below the goal again: the check-in is taken back and the habit is due today.
+	resp, out = c.do("POST", "/api/v1/habits/"+water+"/log", map[string]any{"set_amount": 7}, bearer(full)...)
+	c.mustStatus(resp, 200, out)
+	if h := out["habit"].(map[string]any); h["today_amount"] != float64(7) || h["current_date"] != "2026-10-12" {
+		t.Fatalf("after set_amount below the goal = %v", h)
+	}
+	if d := out["days"].([]any)[0].(map[string]any); d["state"] != "partial" {
+		t.Fatalf("today after set_amount below the goal = %v", d)
 	}
 	before := countOps(t, e)
 	// Amount on a plain habit, and a negative amount: 400 naming amount, nothing written.

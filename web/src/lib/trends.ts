@@ -41,7 +41,7 @@ function habitCounts(series: Task, rows: readonly Task[], from: string, to: stri
   for (const day of habitDays(series, rows, from, to, today, opts)) {
     if (day.state === 'done' || day.state === 'tiny') { kept++; due++ }
     // A failed day counts against the habit at once, today included (habit-failed D3).
-    else if (day.state === 'failed') due++
+    else if (day.state === 'failed' || day.state === 'slipped') due++
     // Today counts only once kept: an amount part-logged today is not yet due.
     else if ((day.state === 'partial' || day.state === 'missed') && day.date !== today) due++
   }

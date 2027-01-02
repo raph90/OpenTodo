@@ -52,7 +52,7 @@ Describe what you want on the **New view** page, press <kbd>s</kbd> and name it.
 
 ## Build a dashboard
 
-A dashboard shows up to six task views or item cards together, for a morning review on one screen. See [Build a dashboard](saved-views.md#build-a-dashboard).
+[Build a dashboard](saved-views.md#build-a-dashboard) with six panels or fewer. [Activity and habit cards](view-cards.md) work with or without panels or filters.
 
 ## Display mode
 
@@ -60,7 +60,7 @@ A dashboard shows up to six task views or item cards together, for a morning rev
 
 ## Choose where the app opens
 
-Each device can open on a different view, a project, a display or [All projects](all-projects.md): pick it in **Settings → Tasks → Start view and briefing**, or with **Start view on this device** in a saved view's menu. If that view or project is deleted, the device opens on the Inbox.
+Each device can open on a different view, a project, a calendar page, a display or [All projects](all-projects.md): pick it in **Settings → Today**, or with **Start view on this device** in a saved view's menu. If that view or project is deleted, the device opens on the Inbox.
 
 Choose **Last used** to open on the list you were in last, such as a shopping list you add to over the week. A task page or Settings doesn't count: the list you opened it from does. If that list is gone or belongs to another workspace, the Inbox opens. A link or a notification still opens its own page.
 

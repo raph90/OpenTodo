@@ -29,6 +29,7 @@ import (
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 	"github.com/OpenTodoApp/opentodo/internal/textutil"
 	"github.com/OpenTodoApp/opentodo/internal/webhook"
+	"github.com/OpenTodoApp/opentodo/internal/zoned"
 )
 
 // Defaults of the scheduler and the sender.
@@ -86,7 +87,7 @@ type Service struct {
 
 	// onDue receives every firing before the devices are pushed (OpenSpec
 	// notification-channels D1): delivery channels queue it once per firing.
-	onDue func(ctx context.Context, r DueReminder)
+	onDue []func(ctx context.Context, r DueReminder)
 
 	// zone is the user's time zone (nil: UTC), for the logical day an away
 	// period is read on (away-periods D4).
@@ -113,10 +114,12 @@ type DueReminder struct {
 	Due                json.RawMessage
 }
 
-// SetReminderHook installs a consumer called for every eligible due reminder on
+// AddReminderHook adds a consumer called for every eligible due reminder on
 // each pass, before the devices are pushed; it must be idempotent per firing,
 // because a reminder whose pushes are retried is handed over again.
-func (s *Service) SetReminderHook(f func(ctx context.Context, r DueReminder)) { s.onDue = f }
+func (s *Service) AddReminderHook(f func(ctx context.Context, r DueReminder)) {
+	s.onDue = append(s.onDue, f)
+}
 
 // SetUserZone installs the user's time zone, read for the logical day of an
 // away period (away-periods D4).
@@ -562,6 +565,27 @@ func (s *Service) eligible(ctx context.Context, d *dueReminder, quiet map[string
 	return true, false, nil
 }
 
+// A zoned occurrence can fall on a different logical day in the viewer's zone.
+// At rollback two series dates can share that day; check both for recorded outcomes.
+func reminderDays(task opsync.Entity, date string, loc *time.Location, dayStart int) []string {
+	due := zoned.DecodeDue(task["due"])
+	if due == nil || due.TZ == nil || due.Time == nil || habits.Goal(task) > 0 {
+		return []string{date}
+	}
+	day, err := time.Parse(time.DateOnly, date)
+	if err != nil {
+		return []string{date}
+	}
+	var dates []string
+	for _, offset := range []int{0, 1, -1, 2, -2} {
+		due.Date = day.AddDate(0, 0, offset).Format(time.DateOnly)
+		if at, ok := zoned.DueInstantMs(due, loc); ok && habits.LogicalToday(time.UnixMilli(at), loc, dayStart) == date {
+			dates = append(dates, due.Date)
+		}
+	}
+	return dates
+}
+
 // instanceQuiet reports a habit time's reminder whose instance is done, skipped or moved that
 // day (habit-times D5). The first time's reminder has id NameID("habit-reminder", task), the
 // n-th (from 1) NameID("habit-reminder", task:n); the instance record is
@@ -585,13 +609,15 @@ func (s *Service) instanceQuiet(ctx context.Context, uid, taskID string, t opsyn
 		dayStart = digest.DayStart(opsync.StringOf(prefs["day_start"]))
 	}
 	date := habits.LogicalToday(time.UnixMilli(fireAt), loc, dayStart)
-	// A whole-day skip covers every reminder, including one-offs and single-time habits.
-	day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, date))
-	if err != nil {
-		return false, err
-	}
-	if day != nil && !day.Deleted() && day.Bool("skipped") && !opsync.IsNull(day["completed_at"]) {
-		return true, nil
+	// Done, failed and skipped days close the occurrence, including for one-offs.
+	for _, key := range reminderDays(t, date, loc, dayStart) {
+		day, err := s.sync.Get(ctx, uid, "task", opsync.OccurrenceID(taskID, key))
+		if err != nil {
+			return false, err
+		}
+		if day != nil && !day.Deleted() && !opsync.IsNull(day["completed_at"]) {
+			return true, nil
+		}
 	}
 	var raw []string
 	if err := json.Unmarshal(t["habit_times"], &raw); err != nil {
@@ -724,7 +750,8 @@ func normaliseHabitTimes(in []string) []string {
 	return out
 }
 
-// keptTask reports whether t is a kept subtask, reading its ancestors.
+// keptTask reports whether t is a kept subtask, or under a task in the Trash,
+// reading its ancestors.
 func (s *Service) keptTask(ctx context.Context, uid string, t opsync.Entity) (bool, error) {
 	self := kept.Of(t)
 	if self.Completed || self.Deleted || self.ParentID == "" {
@@ -748,6 +775,13 @@ func (s *Service) keptTask(ctx context.Context, uid string, t opsync.Entity) (bo
 			break
 		}
 		id = row.ParentID
+	}
+	// Under a task in the Trash it is hidden as well, so it waits like a task in
+	// the Trash (subtask-reminders-follow-parent D5); a restore lets it fire.
+	for _, row := range chain {
+		if row.Deleted {
+			return true, nil
+		}
 	}
 	return kept.Is(self, func(id string) (kept.Task, bool) { x, ok := chain[id]; return x, ok }), nil
 }
@@ -863,8 +897,8 @@ func (s *Service) tickUser(ctx context.Context, now time.Time, userID string, du
 	start := time.Now()
 	recorded := 0
 	for _, d := range due {
-		if s.onDue != nil {
-			s.onDue(ctx, DueReminder(d))
+		for _, hook := range s.onDue {
+			hook(ctx, DueReminder(d))
 		}
 		attempted, transient, deferred := 0, 0, false
 		for _, sub := range subs {

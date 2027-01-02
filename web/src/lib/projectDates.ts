@@ -12,6 +12,7 @@ import { hiddenProblem } from './projectDatesRemote'
 import { applyBatch } from './undo'
 import type { UndoableResult } from './undoActions'
 import type { GoalLink, Project, Task } from './types'
+import { linkedProjectIds } from './projectSubtree'
 
 export { datesClash, datesOf, datesText, type ProjectDates } from './projectDatesRule'
 import { datesOf, spanOf, storedProblem, type ProjectDates } from './projectDatesRule'
@@ -103,22 +104,12 @@ export interface PlanDeadline { id: string; name: string; date: string }
  * goal's plan in the week they fall, so the plan is drawn against them.
  */
 export function goalDeadlines(goalId: string, links: readonly Pick<GoalLink, 'goal_id' | 'target_kind' | 'target_id' | 'deleted_at'>[], projects: readonly Project[]): Map<string, PlanDeadline[]> {
-  const live = projects.filter((p) => !p.deleted_at && !p.archived)
-  const kids = new Map<string, Project[]>()
-  for (const p of live) if (p.parent_id) kids.set(p.parent_id, [...(kids.get(p.parent_id) ?? []), p])
-  const seen = new Set<string>()
+  const byId = new Map(projects.map((p) => [p.id, p]))
   const out = new Map<string, PlanDeadline[]>()
-  const visit = (p: Project) => {
-    if (seen.has(p.id)) return
-    seen.add(p.id)
+  for (const id of linkedProjectIds(goalId, links, projects)) {
+    const p = byId.get(id)!
     if (p.deadline) out.set(p.deadline, [...(out.get(p.deadline) ?? []), { id: p.id, name: p.name, date: p.deadline }])
-    for (const c of kids.get(p.id) ?? []) visit(c)
-  }
-  const byId = new Map(live.map((p) => [p.id, p]))
-  for (const l of links) {
-    if (l.goal_id !== goalId || l.deleted_at || l.target_kind !== 'project' || !l.target_id) continue
-    const p = byId.get(l.target_id)
-    if (p) visit(p)
   }
   return out
 }
+

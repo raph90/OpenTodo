@@ -41,4 +41,4 @@ In a goal's form, **Measure** picks an existing measure or one of a habit's numb
 
 ## Assistants, the API and the command line
 
-Assistants connected with [MCP](mcp.md) read measures with `list_measures` and `get_measure`, record with `record_measure` (by name: "squat 92.5") and add one with `create_measure`; the [REST API](api.md#measures) and [`ot measures`](cli.md#measures) do the same. A measure from tasks refuses a reading, as does a day after today.
+Assistants connected with [MCP](mcp.md) read measures with `list_measures` and `get_measure`, record with `record_measure` (by name: "squat 92.5") add or change one with `create_measure` and `update_measure`, and correct a reading with `update_measure_reading`; the [REST API](api.md#measures) and [`ot measures`](cli.md#measures) do the same. A measure from tasks refuses a reading, as does a day after today.

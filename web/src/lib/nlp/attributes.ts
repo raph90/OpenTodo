@@ -112,16 +112,17 @@ export function matchPriority(token: string): Priority | null {
 }
 
 /**
- * `~deep`, `~medium`, `~low` or any shorter prefix (`~d`, `~me`), any case, a
- * trailing comma dropped → the energy (task-energy D4); null otherwise, so `~6`
- * stays text.
+ * `~deep`, `~medium`, `~low`, `~minimal` or any shorter prefix (`~d`, `~me`), any case, a
+ * trailing comma dropped → the energy (task-energy D4), then the person's own name for
+ * minimal, folded like a project's (own-energy-level D3); null otherwise, so `~6` stays text.
  */
-export function matchEnergy(token: string): 'deep' | 'medium' | 'low' | null {
-  const m = /^~([a-z]+)$/i.exec(token.replace(/[,;]+$/, ''))
-  if (!m) return null
-  const w = m[1].toLowerCase()
-  for (const e of ['deep', 'medium', 'low'] as const) if (e.startsWith(w)) return e
-  return null
+export function matchEnergy(token: string, own = ''): 'deep' | 'medium' | 'low' | 'minimal' | null {
+  const text = token.replace(/[,;]+$/, '').slice(1)
+  if (token[0] !== '~' || !text) return null
+  const w = text.toLowerCase()
+  for (const e of ['deep', 'medium', 'low', 'minimal'] as const) if (e.startsWith(w)) return e
+  const folded = foldName(text)
+  return folded && foldName(own).startsWith(folded) ? 'minimal' : null
 }
 
 const SPENT_PART = '(\\d+(?:[.,]\\d+)?h(?:\\d{1,2}(?:m|min)?)?|\\d+(?:m|min|mins|minutes))'
@@ -197,6 +198,38 @@ export interface MemberRef {
 }
 
 /** The folded name an `&name` token asks for (letters, digits and `. _ - '`, a trailing comma dropped), or null. */
+/** A section of a project, as a `/name` token resolves it (quick-add-section). */
+export interface SectionRef {
+  id: string
+  name: string
+  project_id: string
+}
+
+/**
+ * The folded name of a `/name` token (quick-add-section): `/` at a word's start, then
+ * a letter, a trailing comma dropped. Anything else (`/2`, `and/or`) is text.
+ */
+export function sectionQuery(token: string): string | null {
+  if (!token.startsWith('/')) return null
+  const name = token.slice(1).replace(/[,;]+$/, '')
+  return /^\p{L}\S*$/u.test(name) ? foldName(name) : null
+}
+
+/**
+ * Resolve a folded `/name` among the target project's sections: an exact name wins,
+ * else one prefix. Null when there is no target or it has no sections: the token is text.
+ */
+export function matchSection(q: string, projectId: string | null | undefined, sections: readonly SectionRef[] = []): { section: SectionRef } | { reason: 'none' } | { reason: 'ambiguous'; count: number } | null {
+  if (!projectId) return null
+  const own = sections.filter((s) => s.project_id === projectId)
+  if (own.length === 0) return null
+  const exact = own.filter((s) => foldName(s.name) === q)
+  if (exact.length === 1) return { section: exact[0] }
+  const pool = exact.length > 1 ? exact : own.filter((s) => foldName(s.name).startsWith(q))
+  if (pool.length === 1) return { section: pool[0] }
+  return pool.length === 0 ? { reason: 'none' } : { reason: 'ambiguous', count: pool.length }
+}
+
 export function memberQuery(token: string): string | null {
   if (!token.startsWith('&')) return null
   const name = token.slice(1).replace(/[,;]+$/, '')
@@ -231,6 +264,38 @@ export function matchActivityRef(q: string | null, activities: readonly Activity
   if (exact.length === 1) return exact[0]
   const prefix = activities.filter((a) => foldName(a.name).startsWith(q))
   return !exact.length && prefix.length === 1 ? prefix[0] : null
+}
+
+/**
+ * Someone the user keeps in People (people-in-quick-add D1): an `&name` that names no
+ * member of the target project names one of them, and the new task is linked to them.
+ * The caller lists only people who are neither archived nor dead and whose name it can read.
+ */
+export interface PersonRef {
+  id: string
+  name: string
+  nickname?: string
+}
+
+/** The folded names a person answers to: the whole name, its first word and the nickname. */
+function personKeys(p: PersonRef): string[] {
+  const name = p.name.trim()
+  const space = name.indexOf(' ')
+  return [foldName(name), space >= 0 ? foldName(name.slice(0, space)) : '', foldName(p.nickname ?? '')].filter(Boolean)
+}
+
+/** What an `&name` token found in People: the person, or why it found none. */
+export type PersonMatch = { person: PersonRef } | { reason: 'none' } | { reason: 'ambiguous'; count: number }
+
+/** One person whose name, first name or nickname is the query, else the one whose keys start with it; null without a query or people. */
+export function matchPerson(q: string | null, people: readonly PersonRef[] = []): PersonMatch | null {
+  if (!q || !people.length) return null
+  const exact = people.filter((p) => personKeys(p).includes(q))
+  if (exact.length === 1) return { person: exact[0] }
+  const prefix = people.filter((p) => personKeys(p).some((k) => k.startsWith(q)))
+  if (!exact.length && prefix.length === 1) return { person: prefix[0] }
+  const count = exact.length || prefix.length
+  return count > 1 ? { reason: 'ambiguous', count } : { reason: 'none' }
 }
 
 /** What an `&name` token resolved to: the member, or why it named none (the preview says it). */

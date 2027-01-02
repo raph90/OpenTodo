@@ -1,4 +1,5 @@
 import { isAverageGoal } from './goalAverage'
+import { goalRelationships } from './goalRelationships'
 import { evaluateGoal, type GoalEvalContext, type GoalPeriod } from './goals'
 import type { Goal } from './types'
 
@@ -12,15 +13,16 @@ export function goalDetail(goal: Goal, ctx: GoalEvalContext, period: GoalPeriod,
     changes.set(date, day)
   }
   const ongoing = !goal.metric_kind && !goal.target_date
-  const ev = evaluateGoal(goal, ongoing ? { ...ctx, record } : ctx, period, today)
+  const relationships = ctx.relationships ?? goalRelationships(ctx.goals, ctx.links)
+  const ev = evaluateGoal(goal, { ...ctx, relationships, ...(ongoing ? { record } : {}) }, period, today)
   if (!ongoing || !ev.items.length) return ev
   for (const item of ev.items) {
     if (item.kind === 'habit') continue
     if (item.kind !== 'subgoal') return ev
     const child = ctx.goals.find((g) => g.id === item.id)
     if (!child || child.target_date || !(isAverageGoal(child) || child.metric_kind === 'total')
-      || ctx.links.some((l) => !l.deleted_at && l.target_kind !== 'habit_points' && l.goal_id === child.id)
-      || ctx.goals.some((g) => !g.deleted_at && g.parent_id === child.id && g.counts_towards_parent)) return ev
+      || ctx.links.some((l) => !l.deleted_at && l.goal_id === child.id && !['habit_points', 'goal', 'subgoal'].includes(l.target_kind))
+      || relationships.edges.some((edge) => edge.parentId === child.id && edge.contributes)) return ev
   }
   const total = ev.items.reduce((sum, item) => sum + item.weight, 0)
   const scores = new Map<string, number>()

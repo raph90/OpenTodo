@@ -49,7 +49,8 @@ func Holds(id string, effects []opsync.Entity, data Data, from, today string) ([
 	live := Effects(id, normalized, data)
 	days := map[string][]string{}
 	if from != "" {
-		for day, parts := range Points(id, live, data, from, today) {
+		data.Tallies = habits.EffectiveTallies(data.Tasks, effects, data.Tallies)
+		for day, parts := range points(id, live, data, from, today) {
 			for _, p := range parts {
 				if p.Count > 0 {
 					days[day] = append(days[day], p.EffectID)
@@ -68,6 +69,57 @@ type MeasuredDay struct {
 	Value, Tested, Regained float64
 	TestedOn, Event         string
 	Holders                 []string
+}
+
+// RollingLevels mirrors statLevel.ts. A nil confirmation map means no habit is linked.
+func RollingLevels(s opsync.Entity, amounts map[string]float64, confirmed map[string]bool, from, today string) ([]MeasuredDay, int) {
+	span := int(s.Number("window_days"))
+	if opsync.IsNull(s["window_days"]) {
+		span = 14
+	} else if span < 1 || float64(span) != s.Number("window_days") {
+		return nil, 0
+	}
+	zero, hundred := s.Number("zero"), s.Number("hundred")
+	if opsync.IsNull(s["zero"]) || opsync.IsNull(s["hundred"]) || zero == hundred || from == "" {
+		return nil, 0
+	}
+	included := func(date string) bool {
+		if confirmed != nil {
+			return confirmed[date]
+		}
+		_, ok := amounts[date]
+		return date < today || ok
+	}
+	var days []MeasuredDay
+	var sum float64
+	var count, index int
+	for date := from; date <= today; date = habits.AddDays(date, 1) {
+		if index >= span {
+			expired := habits.AddDays(date, -span)
+			if included(expired) {
+				sum -= amounts[expired]
+				count--
+				if count == 0 {
+					sum = 0
+				}
+			}
+		}
+		index++
+		if included(date) {
+			sum += amounts[date]
+			count++
+		}
+		if count == 0 {
+			continue
+		}
+		value := sum / float64(count)
+		if s.String("rate_period") == "week" {
+			value *= 7
+		}
+		level := max(0, 100*(value-zero)/(hundred-zero))
+		days = append(days, MeasuredDay{Level: Level{Date: date, Level: level}, Value: value})
+	}
+	return days, count
 }
 
 func FirstReading(values map[string]float64, today string) string {
@@ -156,12 +208,18 @@ func MeasuredSummary(s opsync.Entity, days []MeasuredDay, weeks int, today strin
 		return sum
 	}
 	start := habits.AddDays(today, 1-7*weeks)
+	before := habits.AddDays(start, -1)
 	prior := days[0].Level.Level
 	for i, x := range days {
 		level := x.Level.Level
 		if x.Date < start {
-			prior = level
 			continue
+		}
+		if len(sum.Spark) == 0 {
+			prior = level
+			if i > 0 && days[i-1].Date == before {
+				prior = days[i-1].Level.Level
+			}
 		}
 		sum.Level = level
 		sum.Spark = append(sum.Spark, level)

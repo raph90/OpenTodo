@@ -20,6 +20,8 @@ func TestMCPBridgeDecryptsActivities(t *testing.T) {
 	h.enableAgentWrites()
 	dek := seqBytes(0x41, 32)
 	h.encrypted(1, dek)
+	h.putExact("tracker_section", "food0001", map[string]any{"name": h.seal(dek, "tracker_section", "food0001", "name", "Snacks"), "tab": "activities"})
+	h.putExact("stat", "rate0001", map[string]any{"title": h.seal(dek, "stat", "rate0001", "title", "Rate"), "kind": "measured", "activity_id": "act00001", "zero": 0, "hundred": 10})
 	h.putExact("task", "act00001", map[string]any{"title": h.seal(dek, "task", "act00001", "title", "Chocolate"),
 		"habit_unit": h.seal(dek, "task", "act00001", "habit_unit", "grams"), "habit": true, "habit_activity": true, "habit_step": 20,
 		"labels": []string{}, "created_at": 1, "deleted_at": nil})
@@ -36,15 +38,19 @@ func TestMCPBridgeDecryptsActivities(t *testing.T) {
 		toolCall("list_activities", map[string]any{}),
 		toolCall("create_activity", map[string]any{"title": "Biscuits", "unit": "pieces", "serving": 2}),
 		toolCall("log_activity", map[string]any{"id": "act00001", "amount": 5}),
+		toolCall("stat_summary", map[string]any{"id": "rate0001"}),
 	)
-	if code != 0 || len(lines) != 3 {
+	if code != 0 || len(lines) != 4 {
 		t.Fatalf("bridge: %d %d lines %s", code, len(lines), errb)
 	}
-	reads, _ := json.Marshal([]any{lines[0], lines[2]})
+	reads, _ := json.Marshal([]any{lines[0], lines[2], lines[3]})
+	if structured(t, lines[3])["untrusted_text"].(map[string]any)["unit"] != "grams" {
+		t.Fatal("missing activity unit in stat summary")
+	}
 	if bytes.Contains(reads, []byte(e2ee.Placeholder)) || bytes.Contains(reads, []byte("enc:v1:")) {
 		t.Fatalf("placeholder or ciphertext left: %s", reads)
 	}
-	for _, want := range []string{"Chocolate", "grams", "Treat spend"} {
+	for _, want := range []string{"Chocolate", "grams", "Treat spend", "Snacks"} {
 		if !bytes.Contains(reads, []byte(want)) {
 			t.Fatalf("%q not decrypted: %s", want, reads)
 		}

@@ -112,7 +112,7 @@ function lineAt(line: readonly GoalChartPoint[], date: string): number | null {
 export function goalChart(
   goal: Goal,
   entries: readonly GoalMetricEntry[],
-  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history'> & { items?: GoalItemScore[] },
+  ev: Pick<GoalEvaluation, 'progress' | 'windowStart' | 'windowEnd' | 'history' | 'carry'> & { items?: GoalItemScore[] },
   today: string,
   period: GoalPeriod = 'whole',
 ): GoalChart {
@@ -121,7 +121,7 @@ export function goalChart(
   if (settings && result) return averageChart(goal, settings.target, result, today, period === 'whole' ? null : calendarWindow(period, today))
   // The axis covers the calendar period. Progress and pace use only the goal's active dates.
   const axisDates = period === 'whole' ? null : calendarWindow(period, today)
-  const carry = carriesReading(goal)
+  const carry = ev.carry ?? carriesReading(goal)
   const overlaps = !axisDates || (ev.windowStart <= axisDates.end && (carry || !goal.target_date || goal.target_date >= axisDates.start))
   const start = ev.windowStart
   const dated = !!goal.target_date
@@ -331,6 +331,6 @@ export function statChart(levels: readonly GoalChartPoint[], today: string, days
     // A chosen period keeps its own start; on its first day the axis runs a day past it, never into the period before.
     start: start < last ? start : window ? start : addDaysISO(last, -1), end: window && start >= last ? addDaysISO(start, 1) : last, today: last === today ? today : null, percent: false, milestone: false, mean: null, unit: '',
     yMin: 0, yMax, ticks: [...new Set([0, ...bands, yMax])], target: [], level: false, targetValue: null, targetDate: null, actual, bands,
-    status: { now: actual.at(-1)?.value ?? null, pace: null, delta: null, state: 'empty' },
+    status: { now: actual.at(-1)?.date === last ? actual.at(-1)!.value : null, pace: null, delta: null, state: 'empty' },
   }
 }

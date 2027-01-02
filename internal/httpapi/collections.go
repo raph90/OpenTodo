@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/OpenTodoApp/opentodo/internal/agenttools"
+	"github.com/OpenTodoApp/opentodo/internal/auth"
 	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/iconset"
 	"github.com/OpenTodoApp/opentodo/internal/ids"
@@ -22,15 +23,28 @@ import (
 
 var serverDevice = opsync.ServerDevice
 
-func collection(r *http.Request) (string, bool) {
+// peopleData are the collections about the people a user keeps.
+var peopleData = map[string]bool{"person": true, "circle": true}
+
+// collection is the entity a collection route names, or false with the refusal
+// answered. People are other people's data (OpenSpec change people, D4): a read
+// or agent token, which AI tools hold, does not reach them.
+func collection(w http.ResponseWriter, r *http.Request) (string, bool) {
 	e, ok := opsync.Plural[r.PathValue("collection")]
-	return e, ok
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
+		return "", false
+	}
+	if peopleData[e] && !auth.FullAccess(tokenFrom(r.Context()).Scope) && sessionFrom(r.Context()) == nil {
+		writeError(w, http.StatusForbidden, "insufficient_scope", "people need a signed-in session or a full-access API token")
+		return "", false
+	}
+	return e, true
 }
 
 func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
-	entity, ok := collection(r)
+	entity, ok := collection(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
 	if entity == "task" && r.URL.Query().Has("workspace_id") {
@@ -96,9 +110,8 @@ func (s *Server) handleList(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
-	entity, ok := collection(r)
+	entity, ok := collection(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
 	e, err := s.sync.Get(r.Context(), userFrom(r.Context()).ID, entity, r.PathValue("id"))
@@ -118,9 +131,8 @@ func (s *Server) handleGet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
-	entity, ok := collection(r)
+	entity, ok := collection(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
 	withDefault, ok := defaultReminderFlag(w, r, entity)
@@ -149,10 +161,8 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if _, has := body["created_at"]; !has {
 		body["created_at"] = json.RawMessage(fmt.Sprint(now))
 	}
-	if entity == "task" {
-		if _, has := body["priority"]; !has {
-			body["priority"] = json.RawMessage("4")
-		}
+	if _, has := body["priority"]; entity == "task" && !has {
+		body["priority"] = json.RawMessage("4")
 	}
 	applyCreateDefaults(entity, body, now, keyed, id)
 	reachDefaults(r.Context(), entity, body)
@@ -174,7 +184,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if !valuesOK(w, entity, body) || !createdByOK(w, entity, uid, body, nil) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || (entity == "tracker_section" && !trackerSectionWriteOK(w, body)) || !s.deskOK(r.Context(), w, uid, entity, body) {
+	if !valuesOK(w, entity, body) || (peopleData[entity] && !personNamed(w, entity, body)) || !createdByOK(w, entity, uid, body, nil) || (entity == "objective" && !s.objectiveWriteOK(r.Context(), w, uid, id, body, nil)) || (entity == "goal" && !goalWriteOK(w, body, nil)) || (entity == "measure" && !measureWriteOK(w, body, nil)) || (entity == "tracker_section" && !trackerSectionWriteOK(w, body)) || !s.deskOK(r.Context(), w, uid, entity, body) {
 		return
 	}
 	if entity == "task" {
@@ -182,6 +192,9 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		canonicalizeRecurrence(body, nil)
+		if _, ok := s.habitHistoryOps(w, r, body, nil, now); !ok {
+			return
+		}
 		pairDayPart(body)
 		// Custom field values become fields.<id> keys before an idempotent
 		// replay compares the planned ops (custom-fields D3).
@@ -323,6 +336,9 @@ func (s *Server) checkReferences(ctx context.Context, uid, entity string, body m
 	}
 	if entity == "goal" {
 		return s.goalHabitRef(ctx, uid, body)
+	}
+	if entity == "person" {
+		return s.checkPerson(ctx, uid, body)
 	}
 	if entity == "task" {
 		if raw, has := body["labels"]; has {
@@ -468,9 +484,8 @@ func (s *Server) chainReaches(ctx context.Context, uid, entity, startID string, 
 }
 
 func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
-	entity, ok := collection(r)
+	entity, ok := collection(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
 	withDefault, ok := defaultReminderFlag(w, r, entity)
@@ -600,6 +615,11 @@ func (s *Server) handlePatch(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		history, ok := s.habitHistoryOps(w, r, body, existing, ts)
+		if !ok {
+			return
+		}
+		extra = append(extra, history...)
 		rops, err := s.patchReminderOps(r.Context(), userFrom(r.Context()).ID, r.PathValue("id"), existing, body, ts, withDefault)
 		if err != nil {
 			s.internal(w, err)
@@ -654,9 +674,8 @@ func (s *Server) appendLinkedOps(ctx context.Context, uid string, changes agentt
 }
 
 func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
-	entity, ok := collection(r)
+	entity, ok := collection(w, r)
 	if !ok {
-		writeError(w, http.StatusNotFound, "not_found", "unknown collection")
 		return
 	}
 	if entity == "task" {

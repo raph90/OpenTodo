@@ -22,6 +22,7 @@ type ActivityPart struct {
 // target. Deleted effects, and effects of a deleted or trashed activity, count
 // for nothing. Parts are in effect order.
 func ActivityAmounts(targetKind, targetID string, effects, tasks, tallies []opsync.Entity) map[string][]ActivityPart {
+	tallies = habits.EffectiveTallies(tasks, effects, tallies)
 	byID := map[string]opsync.Entity{}
 	for _, t := range tasks {
 		byID[t.String("id")] = t

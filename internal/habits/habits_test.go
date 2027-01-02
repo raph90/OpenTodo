@@ -25,14 +25,15 @@ type split struct {
 
 type vectors struct {
 	Cases []struct {
-		Name    string            `json:"name"`
-		Rule    string            `json:"rule"`
-		Due     string            `json:"due"`
-		Today   string            `json:"today"`
-		Records map[string]string `json:"records"`
-		Split   *split            `json:"split"`
-		Stats   *Stats            `json:"stats"`
-		Grids   []struct {
+		HistoryStart string            `json:"historyStart"`
+		Name         string            `json:"name"`
+		Rule         string            `json:"rule"`
+		Due          string            `json:"due"`
+		Today        string            `json:"today"`
+		Records      map[string]string `json:"records"`
+		Split        *split            `json:"split"`
+		Stats        *Stats            `json:"stats"`
+		Grids        []struct {
 			Month string `json:"month"`
 			Days  string `json:"days"`
 		} `json:"grids"`
@@ -131,8 +132,52 @@ func load(t *testing.T) vectors {
 // forkGrids are the grids where the web app differs from the shared vectors on purpose
 // (fork: habit-overdue-today), the same as FORK_GRIDS in web/src/lib/habits.test.ts.
 var forkGrids = map[string]map[string]string{
+	"history start: overdue without records":                        {"2026-10": "............................MMP"},
 	"daily, the day is over: at risk, still pending and not missed": {"2026-10": "..........DDDMPUUUUUUUUUUUUUUUU"},
 	"a new habit with no records has no history":                    {"2026-10": "...................PUUUUUUUUUUU"},
+}
+
+func TestHistoryBeyondPieceLimit(t *testing.T) {
+	all := rows("every day", "2026-01-01", nil, nil)
+	all[0]["habit_start_date"] = opsync.JSONOf("2025-12-31")
+	for i := 1; i <= opsync.MaxPieces; i++ {
+		date := AddDays("2026-01-01", i)
+		parent := all[i-1].String("id")
+		all = append(all, entity(map[string]any{"id": opsync.PieceID(parent, date), "habit": true, "recurrence": "every day",
+			"due": map[string]string{"date": date}, "split_from": map[string]string{"series": parent, "date": date}}))
+	}
+	last := all[len(all)-1]
+	id := last.String("id")
+	if got := View(id, last, all, dueDate(last), nil, Options{}); got.HistoryStart != "2025-12-31" {
+		t.Fatalf("lost history start: %+v", got)
+	}
+	all[0]["recurrence"] = opsync.JSONOf("every wed")
+	delete(all[0], "habit")
+	days := Days(id, last, all, "2025-12-31", "2026-01-01", dueDate(last))
+	if days[0].State != Missed || days[1].State != Blank || PieceFor(id, last, all, "2025-12-31") != series {
+		t.Fatalf("backfill must use the original Wednesday rule and owner: %+v", days)
+	}
+	all = append(all, recordRows(series, map[string]string{"2025-12-31": "done"})...)
+	all[0]["habit_start_date"] = opsync.JSONOf(nil)
+	if got := Days(id, last, all, "2025-12-31", "2025-12-31", dueDate(last)); got[0].State != Done {
+		t.Fatalf("clearing the date hid a saved check-in: %v", got)
+	}
+}
+
+func TestAmountHistoryStart(t *testing.T) {
+	all := rows("every day", "2026-10-12", nil, nil)
+	h := all[0]
+	h["habit_start_date"] = opsync.JSONOf("2026-10-11")
+	h["habit_amount"] = opsync.JSONOf(8)
+	if _, _, err := PlanAmount(series, h, all, nil, "2026-10-10", 1, nil, "phone", 1, "2026-10-12"); !errors.Is(err, ErrNotADay) {
+		t.Fatalf("before history: %v", err)
+	}
+	if _, total, err := PlanAmount(series, h, all, nil, "2026-10-11", 1, nil, "phone", 1, "2026-10-12"); err != nil || total != 1 {
+		t.Fatalf("first day: %v, %v", total, err)
+	}
+	if writes, err := PlanActivityCheckIn(series, h, all, nil, "2026-10-10", ActivityCheckIn+"entry", 1, "2026-10-12"); err != nil || len(writes) != 0 {
+		t.Fatalf("independent activity should survive without a premature check-in: %v %v", writes, err)
+	}
 }
 
 func TestVectors(t *testing.T) {
@@ -143,6 +188,13 @@ func TestVectors(t *testing.T) {
 	for _, c := range v.Cases {
 		t.Run(c.Name, func(t *testing.T) {
 			all := rows(c.Rule, c.Due, c.Records, c.Split)
+			if c.HistoryStart != "" {
+				for _, row := range all {
+					if c.Split == nil && row.String("id") == series || row.String("id") == root {
+						row["habit_start_date"] = opsync.JSONOf(c.HistoryStart)
+					}
+				}
+			}
 			if c.Target > 0 {
 				all[0]["habit_target"], all[0]["habit_period"] = opsync.JSONOf(c.Target), opsync.JSONOf(c.Period)
 			}
@@ -325,5 +377,53 @@ func TestEarlyAmountAndValue(t *testing.T) {
 	ws, sum, err := PlanAmount(series, row, tasks, nil, today, 3, nil, "phone", 1000, today)
 	if err != nil || sum != 3 || len(ws) != 2 || ws[0].ID != TallyID(series, today, "phone") || opsync.Entity(ws[0].Patch).String("date") != today || ws[1].ID != rid || opsync.Entity(ws[1].Patch).Number("completed_at") != 1000 {
 		t.Errorf("sum = %v, writes = %+v, err = %v", sum, ws, err)
+	}
+}
+
+// Taking today's amount below the goal takes the check-in back: the series is
+// due today again, unless a later day was recorded since (web habitUncheck.test.ts).
+func TestPlanAmountBelowTheGoal(t *testing.T) {
+	const yesterday, today, tomorrow, next = "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"
+	cases := []struct {
+		name, due, date string
+		records         map[string]string
+		wantDue         string
+	}{
+		{"today", tomorrow, today, map[string]string{today: "done"}, today},
+		{"a later day recorded since", next, today, map[string]string{today: "done", tomorrow: "done"}, ""},
+		{"a past day", tomorrow, yesterday, map[string]string{yesterday: "done", today: "done"}, ""},
+		{"not reached", today, today, nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			all := rows("every day", c.due, c.records, nil)
+			all[0]["habit_amount"] = opsync.JSONOf(2)
+			all[0]["due"] = opsync.JSONOf(map[string]string{"date": c.due, "time": "07:00"})
+			all[0]["start"] = opsync.JSONOf(c.due)
+			tallies := []opsync.Entity{entity(map[string]any{"id": TallyID(series, c.date, "d"), "series_id": series, "date": c.date, "device": "d", "count": 2, "deleted_at": nil})}
+			writes, sum, err := PlanAmount(series, all[0], all, tallies, c.date, -1, nil, "d", 200, today)
+			if err != nil || sum != 1 {
+				t.Fatalf("sum = %v, err = %v", sum, err)
+			}
+			cleared, due, start := false, "", ""
+			for _, w := range writes {
+				switch w.ID {
+				case opsync.OccurrenceID(series, c.date):
+					cleared = !opsync.IsNull(w.Patch["deleted_at"])
+				case series:
+					due, start = string(w.Patch["due"]), opsync.StringOf(w.Patch["start"])
+				}
+			}
+			if cleared != (c.records != nil) {
+				t.Errorf("check-in cleared = %v", cleared)
+			}
+			want := ""
+			if c.wantDue != "" {
+				want = `{"date":"` + c.wantDue + `","time":"07:00"}`
+			}
+			if due != want || start != c.wantDue {
+				t.Errorf("series moved to %q (start %q), want %q", due, start, want)
+			}
+		})
 	}
 }

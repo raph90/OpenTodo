@@ -1,6 +1,6 @@
 package app.opentodo.surfaces.list
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import app.opentodo.contract.ShellListStripDay
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -95,18 +96,27 @@ import app.opentodo.kit.Tokens
 import app.opentodo.kit.UndoToast
 import app.opentodo.kit.rememberHaptics
 import app.opentodo.kit.rememberReducedMotion
+import androidx.compose.ui.res.stringResource
+import app.opentodo.R
+import app.opentodo.contract.ShellTab
+import app.opentodo.frame.FrameUi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+/** The lists whose header has Search beside the menu: the three lists of the tab bar (as the web phone's bar). */
+private val HEADER_SEARCH = setOf(ShellTab.INBOX, ShellTab.TODAY, ShellTab.UPCOMING)
 
 /**
  * A native list (native-today-android D3, native-lists-android D6): the page header over the
  * light (the accent, or the list's own colour), Today's tiles or Upcoming's week, the cards, the
  * sections with their events and rows in a lazy list keyed by id, the empty state, the hold menu,
- * the header's menu and the undo toast. [bottom] is the room the frame's tab bar takes.
+ * the header's menu and the undo toast. [bottom] is the room the frame's tab bar takes; [search],
+ * given on a phone only, puts Search beside the menu on the tab bar's lists.
  */
 @Composable
-fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) {
+fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier, search: (() -> Unit)? = null) {
     val kit = Kit.current
     val view = surface.view
     val list = rememberLazyListState()
@@ -126,13 +136,26 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
     }
     // The sections a row is dragged into from another (native-list-move).
     val across = remember(view) { view?.sections.orEmpty().filter { it.across == true && it.reorderable }.map { it.id }.toSet() }
+    // While the list selects (native-list-select): the sections where ticked rows lift together.
+    val together = remember(view) { view?.sections.orEmpty().filter { it.together == true && it.reorderable }.map { it.id }.toSet() }
+    val selecting = surface.selecting
     // A row's drag (android-list-drag): followed by the list, dropped where its line shows.
     val drag = remember(surface) { ListDrag() }
     val dropAt by rememberUpdatedState { key: String ->
         val from = items.indexOfFirst { it.key == key }
         val moved = items.getOrNull(from) as? ListItem.Row
         val aim = if (moved != null) aimOf(list, items, key, drag.finger, across) else null
-        if (moved != null && aim != null) ListModel.dropped(items, from, aim, across)?.let { (section, next) ->
+        if (moved != null && aim != null && surface.selecting) {
+            // Ticked rows carried together: they gather where the row landed.
+            val ids = surface.tickedIds(items)
+            ListModel.gathered(items, from, aim, ids, across)?.let { g ->
+                val own = items.mapNotNull { (it as? ListItem.Row)?.takeIf { r -> r.section == g.section }?.row?.id }
+                if (g.ids != own) {
+                    haptic("tick")
+                    surface.gather(g, ids)
+                }
+            }
+        } else if (moved != null && aim != null) ListModel.dropped(items, from, aim, across)?.let { (section, next) ->
             haptic("tick")
             surface.reorder(section, next, moved.row.id, across = section != moved.section)
         }
@@ -155,7 +178,7 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
     Box(modifier.fillMaxSize().background(kit.color("canvas"))) {
         PageGlow(Modifier.fillMaxWidth(), hue = hueColor(view?.hue))
         PullToSync(surface.syncing, surface::sync, view?.words?.syncing ?: "") {
-            LazyColumn(Modifier.fillMaxSize().followsDrag(drag) { dropAt(it) }, state = list, contentPadding = PaddingValues(top = 48.dp, bottom = bottom + 72.dp)) {
+            LazyColumn(Modifier.fillMaxSize().followsDrag(drag) { dropAt(it) }, state = list, contentPadding = PaddingValues(top = 48.dp, bottom = bottom + 72.dp + if (selecting) 56.dp else 0.dp)) {
                 item(key = "title") { PageTitle(view?.title ?: "", lead = view?.subtitle, mark = hueColor(view?.mark)) }
                 items(items, key = { it.key }, contentType = { it::class }) { item ->
                     val m = Modifier.animateItem().padding(horizontal = Tokens.Space.PAGE_GUTTER.dp)
@@ -176,7 +199,26 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
                             onSectionMenu = item.section.menu?.let { a -> { surface.act(a) } },
                         )
                         is ListItem.Hint -> BasicText(item.text, m.padding(vertical = 4.dp), style = kit.text(Tokens.Type.META, "muted"))
-                        is ListItem.Row -> SwipeRow(
+                        is ListItem.Row -> if (selecting) {
+                            // A row while the list selects (native-list-select): its mark in place of the check, a tap
+                            // ticks it; a ticked row of a section that takes ticked rows lifts and carries the others.
+                            val on = surface.ticked?.contains(item.row.id) == true
+                            val lifts = on && item.section in together
+                            val indent = ((item.row.depth ?: 0L).coerceAtMost(4L).toInt() * 24).dp
+                            Box(m.fillMaxWidth().clip(rowShape(item.first, item.last))
+                                .graphicsLayer { alpha = if (drag.moving && drag.key == item.key) 0.3f else 1f }
+                                .background(if (on || drag.key == item.key) kit.color("selected") else cardColor())
+                                .padding(start = indent)) {
+                                TaskRow(
+                                    remember(item.row) { rowModel(item.row) }, onCheck = {}, onOpen = { surface.tick(item.row.id) },
+                                    onHold = if (lifts) ({
+                                        haptic("selection")
+                                        drag.arm(item.key, topOf(list, item.key), true, menu = {}, size = sizeOf(list, item.key))
+                                    }) else null,
+                                    ticked = on,
+                                )
+                            }
+                        } else SwipeRow(
                             item.row, m, rowShape(item.first, item.last), divider = !item.first,
                             onCheck = { ask ->
                                 haptic(if (ask == Check.Ask.COMPLETE) "success" else "tick")
@@ -185,7 +227,7 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
                             onOpen = { surface.open(item.row.route) },
                             onHold = {
                                 haptic("selection")
-                                drag.arm(item.key, topOf(list, item.key), item.reorderable) { surface.openMenu(ListMenu.Row(item.row, item.section)) }
+                                drag.arm(item.key, topOf(list, item.key), item.reorderable, menu = { surface.openMenu(ListMenu.Row(item.row, item.section)) }, size = sizeOf(list, item.key))
                             },
                             onAction = { id -> item.row.actions.firstOrNull { it.id == id }?.let { surface.act(it, item.section) } },
                             held = drag.key == item.key,
@@ -208,18 +250,33 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
                 picked, view?.words?.nothing, pinned = true, onDay = pickDay,
             )
         }
-        PageHeader(view?.title ?: "", barShown, Modifier.align(Alignment.TopCenter), leading = {
-            view?.words?.drawer?.let { DrawerButton(it, surface::drawer) }
+        val select = view?.select
+        if (selecting && select != null) {
+            // The selection's header (native-list-select): how many are ticked, and Done.
+            PageHeader(surface.selectTitle, true, Modifier.align(Alignment.TopCenter), leading = {
+                Box(Modifier.size(Tokens.Size.HIT_TARGET.dp))
+            }, trailing = {
+                KitTextButton(select.done, { surface.select(false) })
+            })
+        } else PageHeader(view?.title ?: "", barShown, Modifier.align(Alignment.TopCenter), leading = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                view?.words?.drawer?.let { DrawerButton(it, surface::drawer) }
+                // Search beside the menu on the tab bar's lists (app-shell "Phone navigation", #3793); the frame passes it on a phone only.
+                if (search != null && FrameUi.tabOf(surface.route ?: "/today") in HEADER_SEARCH) SearchButton(stringResource(R.string.frame_search), search)
+            }
         }, trailing = {
             // The header's own action before its menu: the Inbox's Process (native-lists-polish D1).
             view?.primary?.let { b -> PrimaryButton(b.label) { surface.open(b.route) } }
             if (!view?.menu.isNullOrEmpty()) MenuButton(view!!.words.menu) { surface.openMenu(ListMenu.Header) }
         })
-        surface.toast?.let { t ->
-            UndoToast(
-                t.message, view?.words?.undo ?: "", onUndo = { surface.undo(t) }, onGone = { surface.toastGone(t) },
-                Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = bottom + 12.dp).widthIn(max = 480.dp),
-            )
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = bottom + 12.dp).widthIn(max = 480.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            surface.toast?.let { t ->
+                UndoToast(t.message, view?.words?.undo ?: "", onUndo = { surface.undo(t) }, onGone = { surface.toastGone(t) })
+            }
+            if (selecting && select != null) SelectBar(select.actions, enabled = !surface.ticked.isNullOrEmpty()) { a -> surface.actOnTicked(a, items) }
         }
         when (val m = surface.menu) {
             is ListMenu.Row -> ActionSheet(m.row.title, m.row.actions, onDismiss = { surface.closeMenu() }) { a ->
@@ -239,6 +296,38 @@ fun ListScreen(surface: ListSurface, bottom: Dp, modifier: Modifier = Modifier) 
     }
 }
 
+/**
+ * The selection's bar (native-list-select): the view's buttons for the ticked rows, each its word, a
+ * destructive one in red, on a floating card over the tab bar. Off while nothing is ticked.
+ */
+@Composable
+private fun SelectBar(actions: List<ShellRowAction>, enabled: Boolean, onPick: (ShellRowAction) -> Unit) {
+    val kit = Kit.current
+    val shape = RoundedCornerShape(Tokens.Radius.CONTROL.dp)
+    Row(
+        Modifier.fillMaxWidth()
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f; shadowElevation = 8.dp.toPx(); this.shape = shape; clip = true }
+            .background(kit.color("surface"))
+            .border(1.dp, kit.color("border"), shape)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (a in actions) {
+            Box(
+                Modifier.weight(1f).heightIn(min = Tokens.Size.HIT_TARGET.dp)
+                    .clickable(remember(a.id) { MutableInteractionSource() }, kit.ripple, enabled = enabled, role = Role.Button) { onPick(a) },
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    a.label,
+                    style = kit.text(Tokens.Type.META, if (a.destructive == true) "danger" else "accent").copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
 /** The keys a focused native row acts on itself, beyond Enter and the arrows (native-tablet-android D4). */
 internal object RowKeys {
     fun action(key: Key): String? = when (key) {
@@ -254,12 +343,14 @@ internal fun rowModel(row: ShellRowView): RowModel = RowModel(
     title = row.title,
     priority = row.priority.toInt(),
     done = row.done,
+    wontDo = row.wontDo == true,
     facts = row.facts.map { f -> RowFact(f.kind, f.text, f.tone?.wire, f.color) },
     accessibleName = row.a11y,
     checkLabel = row.actions.firstOrNull { it.id == "complete" }?.label ?: "",
     actions = row.actions.map { RowAction(it.id, it.label) },
     readOnly = row.contextual == true,
     detailed = row.detailed == true,
+    fullTitle = row.fullTitle == true,
     notes = row.notes,
 )
 
@@ -291,7 +382,10 @@ private fun SwipeRow(
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
     val reveal = with(density) { Gestures.Pull.THRESHOLD.dp.toPx() }
-    val offset = remember(row.id) { Animatable(0f) }
+    // The row follows the finger in step, and one settle brings it home after the release:
+    // a snap queued behind the release used to cancel the settle and leave it half open (#3920).
+    val offset = remember(row.id) { mutableFloatStateOf(0f) }
+    val settle = remember(row.id) { arrayOfNulls<Job>(1) }
     val travel = remember(row.id) { floatArrayOf(0f) }
     val scope = rememberCoroutineScope()
     val right = row.actions.firstOrNull { it.id == "complete" }
@@ -323,11 +417,11 @@ private fun SwipeRow(
                     if ((next > 0 && (right != null || select != null)) || (next < 0 && left != null) || next == 0f) {
                         travel[0] = next
                         // Under reduced motion the row stays put; the release still acts.
-                        if (!reduced) scope.launch { offset.snapTo(next) }
+                        if (!reduced) offset.floatValue = next
                     }
                 },
                 Orientation.Horizontal,
-                onDragStarted = { travel[0] = 0f },
+                onDragStarted = { settle[0]?.cancel(); travel[0] = offset.floatValue },
                 onDragStopped = {
                     val o = travel[0]
                     travel[0] = 0f
@@ -336,11 +430,13 @@ private fun SwipeRow(
                         o >= shortRight && select != null -> onAction(select.id)
                         o <= -(if (select == null) reveal else fullSwipe) && left != null -> onAction(left.id)
                     }
-                    offset.animateTo(0f, tween(Tokens.Duration.UI))
+                    settle[0] = scope.launch {
+                        animate(offset.floatValue, 0f, animationSpec = tween(Tokens.Duration.UI)) { v, _ -> offset.floatValue = v }
+                    }
                 },
             ),
     ) {
-        val o = offset.value
+        val o = offset.floatValue
         if (o != 0f) {
             val doing = if (o < 0) left else if (o >= fullSwipe) right else select ?: right
             Row(
@@ -353,7 +449,7 @@ private fun SwipeRow(
         }
         val card = cardColor()
         val hairline = kit.color("borderSoft")
-        Box(Modifier.graphicsLayer { translationX = offset.value * sign }.background(if (held || selected) kit.color("selected") else card)
+        Box(Modifier.graphicsLayer { translationX = offset.floatValue * sign }.background(if (held || selected) kit.color("selected") else card)
             // The line between rows of a card starts after the circle (FactRow's `inset-s-12`).
             // A subtask is indented inside the card, which stays whole (3.2: a padded card looked notched).
             .drawBehind { if (divider) drawLine(hairline, Offset((48.dp + indent).toPx(), 0f), Offset(size.width, 0f), 1.dp.toPx()) }

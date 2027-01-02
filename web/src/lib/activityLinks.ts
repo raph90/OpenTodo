@@ -6,11 +6,12 @@ import { db, tableOf } from './db'
 import { activityRestore, planAmount, tallyId } from './habitAmounts'
 import { dayInstances, planInstance } from './habitInstances'
 import { movedEntries, planLog, planPastDay } from './habitLog'
-import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isGraduated, isOpenHabit, pieceFor } from './habits'
+import { ACTIVITY_CHECK_IN, amountsOf, habitGoal, isAvoidHabit, isGraduated, isOpenHabit, pieceFor } from './habits'
 import { habitTimesOf, hasInstances } from './habitTimes'
-import { wins } from './hlc'
+import { hlcNow, wins } from './hlc'
 import { nameId, occurrenceId } from './ids'
 import { lineageRows } from './lineageRows'
+import { latestTallies } from './linkedActivities'
 import type { Change } from './ops'
 import { canEditTask, membershipMap } from './sharing'
 import { withTallyLock } from './tallyLock'
@@ -74,7 +75,7 @@ async function hasOtherTaskServing(habit: string, date: string, reversing: Reado
 }
 
 // A slip of an avoidance habit is a recorded day, not a serving of its linked activity (PR 193 review).
-const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped && !row.slipped
+const done = (row?: Task) => !!row?.completed_at && !row.deleted_at && !row.skipped && !row.failed && !row.slipped
 
 export type CheckInDays = Map<string, { date: string; ids: string[] }>
 
@@ -181,7 +182,7 @@ export async function checkLinkedHabits(activity: string, date: string, today: s
     seen.add(id)
     const series = await db.tasks.get(id)
     if (!series || (allowed && !allowed(series)) || isGraduated(series) || !canEditTask(series, await membershipMap())) continue
-    if (!isOpenHabit(series)) continue
+    if (!isOpenHabit(series) || isAvoidHabit(series)) continue
     const lineage = await lineageRows(id)
     const rows = allowed ? lineage.filter(allowed) : lineage
     const piece = pieceFor(series, rows, date)
@@ -221,19 +222,26 @@ export function taskActivityEdit(taskId: string, activityId: string | null, user
   } : { deleted_at: now } }
 }
 
+function retractServings(rows: HabitTally[], now: number): Change[] {
+  // A clear must also beat a move whose replacement has not arrived yet.
+  return latestTallies(rows).map((row) => ({ entity: 'habit_tally', entityId: row.id,
+    patch: { deleted_at: now, log_revision: Math.max(hlcNow(), (row.log_revision ?? 0) + 1) } }))
+}
+
 async function serving(link: Effect, date: string, complete: boolean, now: number, device: string): Promise<Change[]> {
   const entityId = tallyId(link.target_id, date, device)
   const row = await db.habitTallies.get(entityId)
   if (!complete) {
-    const moved = await movedServings(link.target_id, date, device)
-    if (row && !row.deleted_at) moved.push(row)
-    return moved.map((t) => ({ entity: 'habit_tally', entityId: t.id, patch: { deleted_at: now } }))
+    const moved = await db.habitTallies.where('series_id').equals(link.target_id)
+      .filter((t) => t.device === `moved:${date}:${device}`).toArray()
+    if (row) moved.push(row)
+    return retractServings(moved, now)
   }
   if (row && !row.deleted_at) return []
   const activity = await db.tasks.get(link.target_id)
   if (!activity || activity.project_id || !isOpenActivity(activity)) return []
   return [{ entity: 'habit_tally', entityId, patch: { series_id: activity.id, date, device,
-    count: servingOf(activity), created_at: now, deleted_at: null } }]
+    count: servingOf(activity), created_at: now, deleted_at: null, ...(row ? { log_revision: hlcNow() } : {}) } }]
 }
 
 // Reverse check-ins read the current tally. Keep the lock through the write, not
@@ -268,10 +276,8 @@ export async function linkedChanges(changes: ProposedChange[], targets?: Effect[
       const key = `task:${entityId}`
       if (!done(after)) {
         // The link may now point to a different activity than the original completion.
-        const entries = await db.habitTallies.filter((row) => servingSource(row).device === key && !row.deleted_at).toArray()
-        for (const row of entries) {
-          extra.push({ entity: 'habit_tally', entityId: row.id, patch: { deleted_at: now } })
-        }
+        const entries = await db.habitTallies.filter((row) => servingSource(row).device === key).toArray()
+        extra.push(...retractServings(entries, now))
       } else if (!e.deleted_at) {
         const day = logicalDay(after.completed_at!)
         const log = await serving(e, day, true, after.completed_at!, key)
@@ -410,7 +416,7 @@ export async function mergedHabitDays(ops: LinkTouch[], reversal?: { batch: Chan
     let targets = links.filter((e) => e.source_id === id)
     if (!targets.length) continue
     const series = await db.tasks.get(id)
-    if (!series || isGraduated(series)) continue
+    if (!series || isGraduated(series) || isAvoidHabit(series)) continue
     const nextSeries = { ...series, ...pending.get(`task:${id}`) }
     const final = (done(series) || done(nextSeries)) && series.due?.date === date && isOpenHabit({ ...series, completed_at: null })
     if (!final && !isOpenHabit(series)) continue

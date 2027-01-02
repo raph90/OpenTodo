@@ -2,26 +2,30 @@
 // every day of an open week, and the tasks and check-ins planned on each, kept,
 // missed or still to come, with the week's and the plan's score. A day takes a drop
 // from the Add to plan panel and has a + that opens the same choice as a picker.
-import { Fragment, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { isListedActivity } from '../../lib/activities'
-import { formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
+import { currentDateTime, formatDateHeading, formatDateParts, formatDateRange, logicalDay, weekStartOf } from '../../lib/dates'
 import { readString, writeString } from '../../lib/deviceStorage'
-import { goalPlan, onPlanOf, planDay, planGoals, planMonths, planScore, planStatus, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanStatus, type PlanWeek } from '../../lib/goalPlan'
-import { completePlanned, movePlanned, unplan, type PlanSource } from '../../lib/goalPlanActions'
+import { goalPlan, onPlanOf, planMonths, planTasks, type PlanContext, type PlanItem, type PlanMonth, type PlanWeek } from '../../lib/goalPlan'
+import { unplan, type PlanSource } from '../../lib/goalPlanActions'
+import { linkedPlan, planWindow, type LinkedPlan } from '../../lib/goalPlanLinks'
+import { completeItem, dragOpens, itemMove, PeriodCircles, planDragPeriod, planLanded, SectorList, StartRow } from './planLinked'
 import { DayTick, PickedBar, planOnPicked, tickDay, tickDays, usePickedDays, useTicksWithin } from './planSelection'
 import { isOpenHabit } from '../../lib/habits'
 import { t } from '../../lib/i18n'
 import { parseAway } from '../../lib/away'
-import { useGoalLinkRows, useProjectsOfEveryWorkspace, useUserPrefsRow } from '../../lib/localData'
+import { useGoalLinkRows, useGoalRows, useProjectsOfEveryWorkspace, useUserPrefsRow } from '../../lib/localData'
+import { goalRelationships } from '../../lib/goalRelationships'
 import { goalDeadlines, type PlanDeadline } from '../../lib/projectDates'
 import { navigate } from '../router'
+import { openTaskPanel } from '../panel'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
-import type { Goal, Task } from '../../lib/types'
+import type { Goal, GoalLink, Project, Task } from '../../lib/types'
 import { ActionMenu, ComboboxPanel, Icon, IconButton, ListGroupHeader, Popover, ProgressRing } from '../../ui'
 import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { DayNoteHost } from '../habits/DayNoteDialog'
-import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
+import { checkInItems, checkInLabel, CheckInMarkView, checkInNote, CheckInNoteLine, futureAvoid, PlanHabitsProvider, planTickTone, PlanStatusWord, useCheckIn } from './planCheckIn'
 
 export const PLAN_DAY = 'plan-day:'
 export const PLAN_PANEL_DROP = 'plan-panel'
@@ -74,7 +78,7 @@ const foldKey = (goalId: string) => `opentodo.goalPlan.folds:${goalId}`
  * Whether each week is open on this device: the user's own choice for a week they folded
  * or opened, else open only while it is the current week (so next week opens when it comes).
  */
-function useOpenWeeks(goalId: string, current: string): [(start: string) => boolean, (start: string) => void] {
+function useOpenWeeks(goalId: string, current: string): [(start: string) => boolean, (start: string) => void, (start: string) => void] {
   const [chosen, setChosen] = useState<Record<string, boolean>>(() => {
     try { return JSON.parse(readString(foldKey(goalId)) ?? '{}') ?? {} } catch { return {} }
   })
@@ -84,7 +88,13 @@ function useOpenWeeks(goalId: string, current: string): [(start: string) => bool
     writeString(foldKey(goalId), JSON.stringify(next))
     return next
   })
-  return [isOpen, toggle]
+  const reveal = (start: string) => setChosen((was) => {
+    if (was[start] ?? start === current) return was
+    const next = { ...was, [start]: true }
+    writeString(foldKey(goalId), JSON.stringify(next))
+    return next
+  })
+  return [isOpen, toggle, reveal]
 }
 
 /** The plan's score as the header and the goals list say it. */
@@ -98,49 +108,63 @@ export function PlanScore({ score, size = 12 }: { score: number; size?: 12 | 14 
 /** How a plan's items are judged today: the away period and which series are habits. */
 export function usePlanContext(tasks: readonly Task[], today: string): PlanContext {
   const prefs = useUserPrefsRow()
+  const goals = useGoalRows()
+  const links = useGoalLinkRows()
+  const parents = useMemo(() => goalRelationships(goals, links).parents, [goals, links])
   return useMemo(() => ({
+    parents,
     today, dayOf: (ms: number) => logicalDay(ms), away: parseAway(prefs?.away),
     habits: new Set(tasks.filter((x) => x.habit && !x.series_id).map((x) => x.id)),
-  }), [tasks, today, prefs?.away])
+    avoid: new Set(tasks.filter((x) => x.habit && !x.series_id && x.habit_mode === 'avoid').map((x) => x.id)),
+  }), [tasks, today, prefs?.away, parents])
+}
+
+/** What a goal's links put on its plan within its dates (goal-plan-linked-items), or undefined without an end date. */
+export function goalLinks(goal: Goal, links: readonly GoalLink[], tasks: readonly Task[], projects: readonly Project[], ctx: PlanContext): LinkedPlan | undefined {
+  const window = planWindow(goal, ctx.dayOf, (iso) => weekStartOf(iso))
+  return window ? linkedPlan({ goalId: goal.id, window, links, tasks, projects, weekStart: currentDateTime().weekStart }, ctx) : undefined
 }
 
 /** A goal's plan, ready to draw: null for a goal without an end date. */
 export function useGoalPlan(goal: Goal, tasks: readonly Task[], today: string) {
   const ctx = usePlanContext(tasks, today)
-  return useMemo(() => goal.target_date ? goalPlan(goal.target_date, planTasks(goal.id, tasks), ctx, (iso) => weekStartOf(iso)) : null,
-    [goal.id, goal.target_date, tasks, ctx])
+  const links = useGoalLinkRows()
+  // Goals and their links are account-wide: a linked project in another workspace counts here too.
+  const projects = useProjectsOfEveryWorkspace()
+  return useMemo(() => goal.target_date
+    ? goalPlan(goal.target_date, planTasks(goal.id, tasks, ctx.parents), ctx, (iso) => weekStartOf(iso), goalLinks(goal, links, tasks, projects, ctx))
+    : null,
+  [goal, tasks, ctx, links, projects])
 }
 
-/** Each goal's plan score, for the goals list: its dated items scored, no calendar built. */
+/** Each goal's plan score, for the goals list: its planned and linked items scored. */
 export function usePlanScores(goals: readonly Goal[], tasks: readonly Task[], today: string): Map<string, number> {
   const ctx = usePlanContext(tasks, today)
+  const links = useGoalLinkRows()
+  const projects = useProjectsOfEveryWorkspace()
   return useMemo(() => {
-    const ended = new Set(goals.filter((g) => g.target_date).map((g) => g.id))
-    const byGoal = new Map<string, PlanStatus[]>()
-    for (const x of tasks) {
-      if (x.deleted_at || !planDay(x)) continue
-      // Scored on each goal's plan it is on (goal-plan-goals).
-      for (const g of planGoals(x)) {
-        if (!ended.has(g)) continue
-        const list = byGoal.get(g)
-        if (list) list.push(planStatus(x, ctx))
-        else byGoal.set(g, [planStatus(x, ctx)])
-      }
-    }
     const out = new Map<string, number>()
-    for (const [id, statuses] of byGoal) {
-      const score = planScore(statuses)
-      if (score !== null) out.set(id, score)
+    for (const g of goals) {
+      if (!g.target_date) continue
+      const plan = goalPlan(g.target_date, planTasks(g.id, tasks, ctx.parents), ctx, (iso) => weekStartOf(iso), goalLinks(g, links, tasks, projects, ctx))
+      if (plan.score !== null) out.set(g.id, plan.score)
     }
     return out
-  }, [goals, tasks, ctx])
+  }, [goals, tasks, ctx, links, projects])
 }
 
 /** `tasks`: every workspace's, for the plan (goals are the account's); `sourceTasks`: the current workspace's, for the picker. */
 export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Goal; tasks: readonly Task[]; sourceTasks?: readonly Task[]; today: string }) {
   const plan = useGoalPlan(goal, tasks, today)
   const current = weekStartOf(today)
-  const [open, toggle] = useOpenWeeks(goal.id, current)
+  const [open, toggle, reveal] = useOpenWeeks(goal.id, current)
+  const drag = planDragPeriod.use()
+  const landed = planLanded.use()
+  useEffect(() => {
+    if (!landed) return
+    reveal(weekStartOf(landed))
+    planLanded.set(null)
+  }, [landed]) // eslint-disable-line react-hooks/exhaustive-deps
   const sources = useMemo(() => planSources(sourceTasks, goal.id), [sourceTasks, goal.id])
   const links = useGoalLinkRows()
   // Goals and their links are account-wide: a linked project in another workspace keeps its deadlines here (PR 166 review).
@@ -151,9 +175,12 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
   useTicksWithin(goal.id, days)
   if (!plan) return null
   const picking = { goalId: goal.id, ticked, order: days, today }
-  const row = (item: PlanItem) => <PlanItemRow key={item.task.id} item={item} days={days} today={today} goalId={goal.id} />
-  // Month sections once the plan spans more than one month (goal-plan-months).
-  const months = planMonths(plan.weeks)
+  const row = (item: PlanItem) => item.start
+    ? <StartRow key={`start:${item.task.id}`} item={item} />
+    : <PlanItemRow key={item.task.id} item={item} days={days} today={today} goalId={goal.id} />
+  // Month sections once the plan spans more than one month, or holds a monthly habit's circles or a month's sector (goal-plan-months).
+  const months = planMonths(plan.weeks, plan.monthCircles, plan.monthSector)
+  const showMonths = months.length > 1 || months.some((m) => m.circles.length || m.sector.length)
   return (
     <PlanHabitsProvider tasks={tasks}>
     <section className="mb-6" aria-label={t('Plan')} data-goal-plan={goal.id}>
@@ -163,8 +190,8 @@ export function GoalPlan({ goal, tasks, sourceTasks = tasks, today }: { goal: Go
       </h2>
       {plan.weeks.map((w) => (
         <Fragment key={w.start}>
-          {months.length > 1 && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} picking={picking} />}
-          <WeekGroup week={w} level={months.length > 1 ? 4 : 3} open={open(w.start)} onToggle={() => toggle(w.start)} future={w.start > current} picking={picking}>
+          {showMonths && months.find((m) => m.weeks[0] === w) && <MonthHeader month={months.find((m) => m.weeks[0] === w)!} picking={picking} goalId={goal.id} />}
+          <WeekGroup week={w} level={showMonths ? 4 : 3} open={open(w.start) || dragOpens(drag, w.start, w.end)} onToggle={() => toggle(w.start)} picking={picking} goalId={goal.id}>
             {w.days.map((d) => (
               <PlanDay key={d.date} date={d.date} today={today} goalId={goal.id} sources={sources} empty={d.items.length === 0 && !deadlines.has(d.date)} picking={picking}>
                 {deadlines.get(d.date)?.map((x) => <DeadlineRow key={x.id} deadline={x} />)}
@@ -197,16 +224,21 @@ function GroupTick({ picking: p, days, label }: { picking: Picking; days: readon
 }
 
 /** A month's heading over its weeks: its name, and kept of counted with its score once anything counts. */
-function MonthHeader({ month: m, picking }: { month: PlanMonth; picking: Picking }) {
+function MonthHeader({ month: m, picking, goalId }: { month: PlanMonth; picking: Picking; goalId: string }) {
   const name = formatDateParts(`${m.month}-01`, { month: 'long', year: 'numeric' })
   // Every plan day of the month, also those in a week that started the month before.
   const days = picking.order.filter((d) => d.startsWith(m.month))
   return (
+    <>
     <h3 className="mt-4 mb-1 flex items-center gap-2 text-body font-semibold text-strong first:mt-0" data-plan-month={m.month}>
       <GroupTick picking={picking} days={days} label={t('Tick the days of {month}', { month: name })} />
       {name}
       {m.score !== null && <span className="text-meta font-normal tabular-nums text-muted" data-plan-month-score>{t('{kept} of {counted} · ', { kept: m.kept, counted: m.counted })}<PlanScore score={m.score} /></span>}
     </h3>
+    {/* A monthly habit's circles and the month's sector tasks, under its heading (goal-plan-linked-items). */}
+    <PeriodCircles circles={m.circles} goalId={goalId} days={picking.order} today={picking.today} />
+    <SectorList items={m.sector} days={picking.order} today={picking.today} />
+    </>
   )
 }
 
@@ -223,17 +255,17 @@ function DeadlineRow({ deadline }: { deadline: PlanDeadline }) {
   )
 }
 
-function WeekGroup({ week, open, onToggle, future, level, picking, children }: { week: PlanWeek; open: boolean; onToggle: () => void; future: boolean; level: 3 | 4; picking: Picking; children: React.ReactNode }) {
-  const planned = week.days.reduce((n, d) => n + d.items.length, 0)
+function WeekGroup({ week, open, onToggle, level, picking, goalId, children }: { week: PlanWeek; open: boolean; onToggle: () => void; level: 3 | 4; picking: Picking; goalId: string; children: React.ReactNode }) {
   const range = formatDateRange(week.start, week.end, { day: 'numeric', month: 'short' })
-  const detail = future && week.counted === 0
-    ? (planned ? t('{range} · {n} planned', { range, n: planned }) : range)
-    : week.score === null ? range
-      : <>{t('{range} · {kept} of {counted} · ', { range, kept: week.kept, counted: week.counted })}<PlanScore score={week.score} /></>
+  // Anything planned counts from the start (goal-plan-pie-planned): a week planned ahead reads "0 of 3" by an empty pie.
+  const detail = week.score === null ? range
+    : <>{t('{range} · {kept} of {counted} · ', { range, kept: week.kept, counted: week.counted })}<PlanScore score={week.score} /></>
   return (
     <div data-plan-week={week.start}>
       <ListGroupHeader title={t('Week {n}', { n: week.n })} detail={detail} bar level={level} collapsed={!open} onToggle={onToggle} actionsAlwaysVisible
         actions={<GroupTick picking={picking} days={week.days.map((d) => d.date)} label={t('Tick the days of week {n}', { n: week.n })} />} />
+      {open && <PeriodCircles circles={week.circles} goalId={goalId} days={week.days.map((d) => d.date)} today={picking.today} />}
+      {open && <SectorList items={week.sector} days={week.days.map((d) => d.date)} today={picking.today} />}
       {open && <ul className="mb-2">{children}</ul>}
     </div>
   )
@@ -269,15 +301,16 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
   const [menu, setMenu] = useState(false)
   const done = item.status === 'kept' || (!!task.completed_at && !task.skipped)
   // A check-in completes as its own record (completePlanned): its series may stand past its day.
-  const complete = () => act(completePlanned(task.id, { done: !done }).then((r) => showUndoToast(r.label, r.entry?.id ?? null)))
-  const remove = () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
-  const move = (date: string) => act(movePlanned(task.id, date).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) }))
+  const complete = () => completeItem(item, !done, checkIn, today)
+  // A linked item has no Remove from plan: the link decides it (goal-plan-linked-items D7).
+  const remove = !item.linked && onPlanOf(task, goalId) ? () => act(unplan(task.id, Date.now(), goalId).then((r) => { if (r) showUndoToast(r.label, r.entry?.id ?? null) })) : undefined
+  const move = itemMove(item)
   return (
     // Right-click opens the row's menu (goal-plan-check-ins).
     <li className="group flex min-h-10 items-center gap-2 rounded-control hover:bg-hover" data-plan-item={task.id} data-plan-status={item.status} data-drag-id="goal-plan-item"
       onContextMenu={(e) => { e.preventDefault(); setMenu(true) }}
-      onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
-      <button type="button" onClick={complete} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
+      onPointerDown={(e) => { if (move && !(e.target as HTMLElement).closest('button')) dragToPlan(e, task.title, move, remove) }}>
+      <button type="button" onClick={complete} disabled={!task.completed_at && futureAvoid(checkIn, item, today)} aria-pressed={done} aria-label={checkIn ? checkInLabel(checkIn, task.title) : done ? t('{title}: done', { title: task.title }) : t('Complete {title}', { title: task.title })}
         className={checkIn ? 'flex h-6 w-6 shrink-0 items-center justify-center' : `flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${planTickTone(done, item.status === 'missed')} ${done ? '' : 'hover:text-faint'}`} data-plan-check data-plan-tick={checkIn ? undefined : item.status}>
         {checkIn ? <CheckInMarkView checkIn={checkIn} item={item} /> : <Icon name="check" size="xs" />}
       </button>
@@ -289,11 +322,12 @@ function PlanItemRow({ item, days, today, goalId }: { item: PlanItem; days: stri
       <ActionMenu label={t('Menu for {title}', { title: task.title })} title={task.title} trigger={<Icon name="ellipsis" size="sm" />} triggerClassName="ui-reveal" open={menu} onOpenChange={setMenu}
         groups={[...(checkIn ? [{ items: checkInItems(checkIn, item, today) }] : []), {
           items: [
-            { id: 'move', kind: 'picker', label: t('Move to…'), icon: 'calendar-days', picker: {
+            ...(move ? [{ id: 'move', kind: 'picker' as const, label: t('Move to…'), icon: 'calendar-days' as const, picker: {
               title: t('Move to'), source: days.filter((d) => d !== item.day).map((d) => ({ d })), getKey: (x: { d: string }) => x.d,
               getLabel: (x: { d: string }) => formatDateHeading(x.d, today), onPick: (x: { d: string }) => { move(x.d) },
-            } },
-            { id: 'remove', kind: 'action', label: t('Remove from plan'), icon: 'x', onSelect: remove },
+            } }] : []),
+            ...(item.linked ? [{ id: 'open', kind: 'action' as const, label: t('Open'), icon: 'external-link' as const, onSelect: () => openTaskPanel(task.series_id ?? task.id) }] : []),
+            ...(remove ? [{ id: 'remove', kind: 'action' as const, label: t('Remove from plan'), icon: 'x' as const, onSelect: remove }] : []),
           ],
         }]} />
     </li>

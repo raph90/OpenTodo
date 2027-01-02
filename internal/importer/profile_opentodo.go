@@ -72,6 +72,13 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 		TrackerSections []map[string]json.RawMessage `json:"tracker_sections"`
 		// Memory is what the assistant remembers (assistant-memory D1), tombstones included.
 		Memory []map[string]json.RawMessage `json:"memory"`
+		// People and PersonLinks are the people the user keeps and their links to
+		// tasks (people D1), tombstones included.
+		People        []map[string]json.RawMessage `json:"people"`
+		PersonLinks   []map[string]json.RawMessage `json:"person_links"`
+		Circles       []map[string]json.RawMessage `json:"circles"`
+		PersonTies    []map[string]json.RawMessage `json:"person_ties"`
+		PersonTouches []map[string]json.RawMessage `json:"person_touches"`
 		// UserID is the exporting account.
 		UserID string `json:"userId"`
 		// UserPrefs is the exporting account's date and time preferences row
@@ -145,6 +152,11 @@ func (opentodoProfile) Read(r io.Reader, opts Options) (*Parsed, error) {
 	add(KindTaskTemplate, "name", doc.TaskTemplates)
 	add(KindTrackerSection, "name", doc.TrackerSections)
 	add(KindMemory, "text", doc.Memory)
+	add(KindPerson, "name", doc.People)
+	add(KindPersonLink, "", doc.PersonLinks)
+	add(KindCircle, "", doc.Circles)
+	add(KindPersonTie, "", doc.PersonTies)
+	add(KindPersonTouch, "", doc.PersonTouches)
 	add(KindUserPrefs, "", doc.UserPrefs)
 	add(KindReview, "", doc.Review)
 	add(KindProjectPrefs, "", doc.ProjectPrefs)
@@ -288,10 +300,11 @@ func countFileAttachments(list []map[string]json.RawMessage) int {
 }
 
 // unrestored are the preference fields an import never brings back: the apps a
-// person's links may open are chosen by the person who clicks (app-links D1),
-// and a restore never resumes a Focus session from the past
+// person's links may open are chosen by the person who clicks (app-links D1), a
+// file must not place a link in the sidebar (your-apps D8; an app adds itself
+// again), and a restore never resumes a Focus session from the past
 // (sync-focus-sessions D6).
-var unrestored = []string{"app_link_schemes", "focus_run"}
+var unrestored = []string{"app_link_schemes", "apps", "focus_run"}
 
 func dropUnrestored(e map[string]json.RawMessage) {
 	for _, f := range unrestored {

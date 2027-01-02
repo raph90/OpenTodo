@@ -47,6 +47,10 @@ func isPieceRow(t Entity) bool {
 // lineageOf lists the lineage the series id (stored row row) belongs to among
 // tasks: the root first, then the pieces by date, by id on a tie (web lineageOf).
 func lineageOf(id string, row Entity, tasks []Entity) []piece {
+	return collectLineage(id, row, tasks, false)
+}
+
+func collectLineage(id string, row Entity, tasks []Entity, history bool) []piece {
 	var pieces []Entity
 	for _, t := range tasks {
 		if _, ok := splitOf(t); ok && isPieceRow(t) {
@@ -109,7 +113,7 @@ func lineageOf(id string, row Entity, tasks []Entity) []piece {
 		return later[i].id < later[j].id
 	})
 	out = append(out, later...)
-	if len(out) <= MaxPieces {
+	if history || len(out) <= MaxPieces {
 		return out
 	}
 	kept := out[len(out)-MaxPieces:]
@@ -246,7 +250,15 @@ type LineagePiece struct {
 // root first, as web lineageOf does (habit numbers on the server read it,
 // OpenSpec change habits-assistant D1).
 func Lineage(id string, row Entity, tasks []Entity) []LineagePiece {
-	pieces := lineageOf(id, row, tasks)
+	return lineagePieces(lineageOf(id, row, tasks))
+}
+
+// HabitLineage keeps past record owners even after the history start is cleared.
+func HabitLineage(id string, row Entity, tasks []Entity) []LineagePiece {
+	return lineagePieces(collectLineage(id, row, tasks, true))
+}
+
+func lineagePieces(pieces []piece) []LineagePiece {
 	out := make([]LineagePiece, len(pieces))
 	for i, p := range pieces {
 		out[i] = LineagePiece{ID: p.id, Row: p.row, Start: p.start, End: pieceEnd(pieces, i)}

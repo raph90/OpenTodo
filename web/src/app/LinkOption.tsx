@@ -1,13 +1,14 @@
 // One row of the `[[` link picker (OpenSpec change note-links, design D3): the
 // item's icon and title, then a faint second line (its project, or a subtask's
-// parent); a done task or an archived project reads muted. A habit, while Habits is
-// on, shows the habit mark and its kept measure instead (habit-notes D4). Lazy chunk only.
+// parent, a person's nickname); a done task or an archived project reads muted. A habit, while Habits is
+// on, shows the habit mark and its kept measure instead (habit-notes D4); a person, their face. Lazy chunk only.
 import type { TargetKind } from '../lib/noteLinkGrammar'
 import type { LinkCandidate } from '../lib/linkPicker'
 import { t } from '../lib/i18n'
 import { Icon, type IconName } from '../ui'
+import { PersonFace } from './people/PersonFace'
 
-export const LINK_ICON: Record<TargetKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
+export const LINK_ICON: Record<TargetKind, IconName> = { note: 'notebook-pen', task: 'circle-check-big', project: 'folder', person: 'user-round', goal: 'flag', stat: 'chart-column', measure: 'trending-up', activity: 'activity' }
 /** The habit mark (habit-notes D4): a link to a habit while Habits is on, in the picker and in rendered links. */
 export const HABIT_ICON: IconName = 'leaf'
 /** Show connections (notes-graph D3), wherever it is offered. */
@@ -15,7 +16,7 @@ export const CONNECTIONS_ICON: IconName = 'waypoints'
 
 const GROUP_LABEL: Record<TargetKind, () => string> = {
   note: () => t('Notes'), task: () => t('Tasks'), project: () => t('Projects'),
-  goal: () => t('Goals'), stat: () => t('Stats'), measure: () => t('Measures'), activity: () => t('Activities'),
+  person: () => t('People'), goal: () => t('Goals'), stat: () => t('Stats'), measure: () => t('Measures'), activity: () => t('Activities'),
 }
 
 export function linkGroupLabel(kind: TargetKind): string {
@@ -25,7 +26,7 @@ export function linkGroupLabel(kind: TargetKind): string {
 export function LinkOption({ c }: { c: LinkCandidate }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2" data-link-option={c.kind}>
-      <Icon name={c.habit ? HABIT_ICON : c.day ? 'calendar-days' : LINK_ICON[c.kind]} size="sm" className="shrink-0 text-muted" />
+      {c.kind === 'person' ? <PersonFace person={{ id: c.id, name: c.title }} size="xs" className="shrink-0" /> : <Icon name={c.habit ? HABIT_ICON : c.day ? 'calendar-days' : LINK_ICON[c.kind]} size="sm" className="shrink-0 text-muted" />}
       <span className={`user-text min-w-0 truncate ${c.done ? 'text-muted line-through' : ''}`}>{c.title}</span>
       {c.habit?.measure && <span className="ms-auto shrink-0 text-meta tabular-nums text-muted" data-link-measure>{c.habit.measure}</span>}
       {c.secondary && !c.habit?.measure && <span className="user-text ms-auto min-w-0 max-w-[45%] shrink truncate text-meta text-faint">{c.secondary}</span>}

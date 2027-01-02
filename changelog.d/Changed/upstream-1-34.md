@@ -1,0 +1,1 @@
+- **People in the sidebar.** Turn on People to see it alongside Goals and Measures. Drag it to put it where you want.

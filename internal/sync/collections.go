@@ -21,4 +21,6 @@ var Plural = map[string]string{
 	"effects":             "effect",
 	"stats":               "stat",
 	"tracker_sections":    "tracker_section",
+	"people":              "person",
+	"circles":             "circle",
 }

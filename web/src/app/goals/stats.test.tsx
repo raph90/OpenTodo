@@ -86,6 +86,57 @@ it.each(['goal', 'measure', 'disabled list', 'disabled stat'])('skips stat histo
   expect(views).not.toHaveBeenCalled()
 })
 
+it('explains a first weekly activity reading with no point change', async () => {
+  const id = await createActivity({ title: 'Sugar', unit: 'occasions', serving: 1 })
+  await logActivity(id, { add: 2 })
+  await logActivity(id, { add: 5 }, { date: '2026-01-31' })
+  await mutateMany([
+    { entity: 'task', entityId: 'confirm', patch: { title: 'Log', habit: true, recurrence: 'every day', due: { date: '2026-02-02' } } },
+    { entity: 'task', entityId: occurrenceId('confirm', '2026-02-01'), patch: { series_id: 'confirm', due: { date: '2026-02-01' }, completed_at: Date.now() } },
+  ])
+  const stat = await createStat({ title: 'Sugar', kind: 'measured', activity_id: id, confirmation_habit_id: 'confirm', window_days: 14, rate_period: 'week', zero: 6, hundred: 3 })
+  const page = await render(<GoalsScreen tab="stats" stat={stat} />)
+  await waitFor(() => !!q('[data-stat-coverage]'), 'weekly rate')
+  const breakdown = q('[data-stat-period-breakdown]')!
+  expect(breakdown.textContent).toContain('2 occasions')
+  expect(breakdown.textContent).toContain('1 of 14 days counted')
+  expect(breakdown.textContent).toContain('14 occasions per week')
+  expect(breakdown.textContent).toContain('Score: 0')
+  expect(breakdown.querySelector('[data-reading-date="2026-01-31"]')?.textContent).toContain('Not counted')
+  await page.unmount()
+})
+
+it('saves a rolling activity stat and shows its coverage', async () => {
+  const veg = await createActivity({ title: 'Veg', unit: 'servings', serving: 1 })
+  await logActivity(veg)
+  const list = await render(<GoalsScreen tab="stats" />)
+  await waitFor(() => !!q('[data-new-stat]'), 'new stat')
+  await click(q('[data-new-stat]')!)
+  await click(q('[data-segment="measured"]')!)
+  await type(q<HTMLInputElement>('[data-stat-title]')!, 'Veg rate')
+  await choose('[data-stat-measure]', `activity:${veg}`)
+  await type(q<HTMLInputElement>('[data-stat-zero]')!, '0')
+  await type(q<HTMLInputElement>('[data-stat-hundred]')!, '3')
+  await choose('[data-stat-rate]', 'week')
+  await click(q('[data-stat-save]')!)
+  await waitFor(() => !q('[data-stat-form]'), 'saved')
+  const [stat] = await db.stats.toArray()
+  expect(stat).toMatchObject({ activity_id: veg, rate_period: 'week', window_days: 14 })
+  await list.unmount()
+  const page = await render(<GoalsScreen tab="stats" stat={stat.id} />)
+  await waitFor(() => !!q('[data-stat-coverage]'), 'coverage')
+  expect(q('[data-stat-coverage]')!.textContent).toContain('14 of 14')
+  await page.unmount()
+  const sources = { tasks: await db.tasks.toArray(), measures: [], labels: [], projects: [] }
+  const edit = await render(<StatForm stat={stat} sources={sources} onClose={() => {}} />)
+  expect(q<HTMLSelectElement>('[data-stat-rate]')!.value).toBe('week')
+  const days = within(document.body).getByRole('spinbutton', { name: 'Last days' })
+  days.focus()
+  await act(async () => userEvent.keyboard('{Control>}a{/Control}7{Enter}'))
+  await waitFor(async () => (await db.stats.get(stat.id))?.window_days === 7, 'keyboard edit')
+  await edit.unmount()
+})
+
 it('saves focused Points on Escape without adding a draft effect', async () => {
   const stat = await createStat({ title: 'Nutrition' })
   const salad = await createActivity({ title: 'Salad', unit: '', serving: 1 })

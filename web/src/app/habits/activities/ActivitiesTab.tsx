@@ -31,15 +31,12 @@ import { LogDialog, type LogMode } from './LogDialog'
 import type { ActivitiesModel } from './useActivitiesModel'
 import { useLogPress } from './useLogPress'
 
-export function useActivityActions(activity: Task, today: string, ask: () => void) {
+export function useActivityActions(activity: Task, ask: () => void) {
   const open = useLogPress(() => navigate({ view: 'habits', tab: 'activities', activity: activity.id }), ask)
-  const log = useLogPress(() => {
-    act(logActivity(activity.id, undefined, { today }).then((r) => { if (r) showUndoToast(r.label, r.entry.id) }))
-  }, ask)
-  const amount = amountText(servingOf(activity), activity.habit_unit ?? '')
+  const log = useLogPress(ask, ask)
   return {
     open: { ...open, 'aria-label': t('Open {title}', { title: activity.title }) },
-    log: { ...log, 'aria-label': t('Log {amount} {title}', { amount, title: activity.title }) },
+    log: { ...log, 'aria-label': t('Log {title}…', { title: activity.title }) },
   }
 }
 
@@ -60,7 +57,7 @@ export interface ActivitiesBulk {
 }
 
 function ActivityRow({ activity, model, ask, tracking, bulk }: { activity: Task; tracking: boolean | null; model: ActivitiesModel; ask: (a: Task, mode: LogMode) => void; bulk?: ActivitiesBulk }) {
-  const { open, log } = useActivityActions(activity, model.today, () => ask(activity, { kind: 'add' }))
+  const { open, log } = useActivityActions(activity, () => ask(activity, { kind: 'add' }))
   const tk = bulk?.tickOf(activity.id)
   // A click opens the activity; with Ctrl, ⌘ or Shift, or while the boxes show, it ticks the row instead.
   const onOpenClick = (e: MouseEvent) => {

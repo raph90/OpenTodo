@@ -15,6 +15,15 @@ beforeEach(async () => {
 })
 
 describe('stat actions', () => {
+  it('undo restores the previous rolling window without losing the source', async () => {
+    const id = await createStat({ title: 'Rate', kind: 'measured', activity_id: 'veg', window_days: 14, zero: 0, hundred: 3 })
+    const undo = await updateStat(id, { window_days: 7 })
+    expect((await db.stats.get(id))!.window_days).toBe(7)
+    expect(undo).toBeTruthy()
+    await undoBatch(undo!)
+    expect(await db.stats.get(id)).toMatchObject({ activity_id: 'veg', window_days: 14 })
+  })
+
   it('a new stat reads 50 and OK, and lasts weeks', async () => {
     const id = await createStat({ title: ' Nutrition ' })
     const s = (await db.stats.get(id))!

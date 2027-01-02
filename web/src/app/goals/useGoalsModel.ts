@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from 'react'
 import { useAllLabels, useAllProjects, useEffectRows, useEveryProjectRow, useGoalLinkRows, useGoalMetricEntryRows, useGoalRows, useHabitTallies, useMeasureRows, useTasksById } from '../../lib/localData'
 import { activityReadings } from '../../lib/activities'
+import { goalRelationships } from '../../lib/goalRelationships'
 import { goalEntries, withMeasureUnits } from '../../lib/measures'
 import { needsUpgrade, upgradeGoalMeasures } from '../../lib/measureUpgrade'
 import { evaluateGoal, goalTasks, type GoalEvalContext, type GoalEvaluation, type GoalPeriod } from '../../lib/goals'
@@ -55,9 +56,11 @@ export function useGoalsModel(today: string, statsWeeks?: number) {
     return goalEntries(goals, rawEntries, measures, { tasks: allTasks, today, opts: habitOpts, statLevels })
   }, [goals, rawEntries, measures, allTasks, today, habitOpts, statViews])
 
+  const relationships = useMemo(() => goalRelationships(goals, links), [goals, links])
   const ctx = useMemo<GoalEvalContext>(() => ({
+    relationships,
     goals, links, entries, tasks, allTasks, directTasks, projects, labels, habitOpts, effects,
-  }), [goals, links, entries, tasks, allTasks, directTasks, projects, labels, habitOpts, effects])
+  }), [relationships, goals, links, entries, tasks, allTasks, directTasks, projects, labels, habitOpts, effects])
   const live = useMemo(() => goals.filter((g) => !g.deleted_at).sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), [goals])
   const open = useMemo(() => live.filter((g) => !g.done_at), [live])
   const completed = useMemo(() => live.filter((g) => g.done_at > 0), [live])

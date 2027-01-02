@@ -1,6 +1,7 @@
 // Calendar breakdowns of a stat (fork change stat-breakdown-periods).
 import { describe, expect, it } from 'vitest'
 import { addDaysISO } from './dateParts'
+import { activityBreakdown } from './activityBreakdown'
 import { levelOn, periodChange, periodOf, rangeBreakdown, stepPeriod } from './statPeriod'
 import { statChart } from './goalChart'
 import type { StatView } from './statViews'
@@ -22,6 +23,22 @@ describe('periodOf and stepPeriod', () => {
     expect(stepPeriod('month', periodOf('month', '2026-12-20'), 1)).toEqual({ start: '2027-01-01', end: '2027-01-31' })
     expect(stepPeriod('week', periodOf('week', '2027-01-02', monday), -1, monday)).toEqual({ start: '2026-12-21', end: '2026-12-27' })
   })
+})
+
+it('keeps counted zeroes distinct from excluded logs and expires readings by date', () => {
+  const amounts = new Map([['2026-12-10', 2], ['2026-12-12', 9]])
+  const confirmed = new Set(['2026-12-10', '2026-12-11'])
+  const view = { stat: { window_days: 3, zero: 0, hundred: 2 }, activityWindow: { amounts, confirmed, unit: 'cups' } }
+  const read = (end: string) => activityBreakdown(view, end, '2026-12-15')
+  expect(read('2026-12-12')).toMatchObject({ count: 2, sum: 2, rate: 1, score: 50, rows: [
+    { date: '2026-12-12', included: false, amount: 9 },
+    { date: '2026-12-11', included: true, amount: 0 },
+    { date: '2026-12-10', included: true, amount: 2 },
+  ] })
+  amounts.set('2026-12-10', 4)
+  expect(read('2026-12-12')?.score).toBe(100)
+  expect(read('2026-12-13')).toMatchObject({ count: 1, rate: 0, score: 0 })
+  expect(read('2026-12-14')).toMatchObject({ count: 0, rate: null, score: null })
 })
 
 describe('levelOn', () => {
@@ -154,6 +171,11 @@ describe('rangeBreakdown through layers of shared members', () => {
 
 
 describe('the page period (stat-page-periods)', () => {
+  it('keeps historical points without reporting an expired score today', () => {
+    const c = statChart([{ date: '2026-01-01', value: 50 }, { date: '2026-01-03', value: 70 }], '2026-01-04', 7, [])
+    expect(c.status.now).toBeNull()
+    expect(c.actual).toHaveLength(2)
+  })
   const levels = [
     { date: '2026-12-13', level: 50 }, { date: '2026-12-14', level: 52 }, { date: '2026-12-15', level: 49 },
     { date: '2026-12-16', level: 55 }, { date: '2026-12-17', level: 56 },
@@ -161,6 +183,14 @@ describe('the page period (stat-page-periods)', () => {
   const of = (kind: 'effort' | 'measured', ls: typeof levels, baseline = 50) =>
     ({ stat: { id: kind, kind, baseline } as Stat, levels: ls, parts: new Map(), effects: [] } as unknown as StatView)
   const none = new Map<string, StatView>()
+  it('does not carry expired activity scores into a gap or across the start of a period', () => {
+    const rate = of('measured', [{ date: '2026-01-01', level: 50 }, { date: '2026-01-20', level: 100 }])
+    rate.stat.activity_id = 'veg'
+    const range = { start: '2026-01-14', end: '2026-01-20' }
+    expect(periodChange(rate, none, range, '2026-01-19')).toBeNull()
+    expect(periodChange(rate, none, range, range.end)).toBe(0)
+    expect(rangeBreakdown(rate, none, new Map(), range, range.end).parts).toEqual([])
+  })
   it('a member\'s change is its level at the end against where it stood before the period', () => {
     expect(periodChange(of('measured', levels), none, { start: '2026-12-15', end: '2026-12-15' }, '2026-12-17')).toBe(-3)
     expect(periodChange(of('measured', levels), none, { start: '2026-12-14', end: '2026-12-20' }, '2026-12-17')).toBe(6)

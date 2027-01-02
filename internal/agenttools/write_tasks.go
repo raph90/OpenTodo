@@ -42,7 +42,7 @@ func (r *Registry) planCreateTasks(ctx context.Context, c Caller, a args, overla
 		p := fmt.Sprintf("items[%d].", i)
 		if err := it.only(p, "title", "description", "project_id", "section_id", "parent_id", "priority", "due", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin", "id",
 			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "workspace_id", "new", "assignee", "billable", "billing_text",
-			"habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
+			"habit", "habit_start_date", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}
 		title, _, err := it.contentText(c, "title", true, 500)
@@ -163,7 +163,7 @@ func (r *Registry) planCreateTasks(ctx context.Context, c Caller, a args, overla
 	}
 	res := result("create_tasks", out, len(cs))
 	res["ids"] = createdIDs(out)
-	return Plan{Result: res, Changes: cs, Count: len(cs)}, nil
+	return r.locatedPlan(ctx, c, snap, cs, out, res), nil
 }
 
 // createdIDs lists the ids of the created tasks in order, for a caller that
@@ -202,7 +202,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 		p := fmt.Sprintf("updates[%d].", i)
 		if err := it.only(p, "id", "title", "description", "parent_id", "priority", "labels", "estimate_minutes", "recurrence", "fields", "origin_url", "origin",
 			"deadline", "start", "evening", "span", "day_part", "energy", "flow_mode", "sector", "plan_goal_id", "blocked_by", "location", "rotation", "assignee", "billable", "billing_text",
-			"request_status", "habit", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
+			"request_status", "habit", "habit_start_date", "habit_tiny", "habit_anchor", "habit_target", "habit_period", "habit_amount", "habit_unit", "habit_step", "habit_measure", "habit_ask", "reopen_subtasks"); err != nil {
 			return Plan{}, err
 		}
 		id, err := it.str("id")
@@ -261,7 +261,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 		rotation, hasRotation := it["rotation"]
 		_, hasAssignee := it["assignee"]
 		_, hasCo := it["co_assignees"]
-		hasHabit := it.present("habit") || it.present("habit_tiny") || it.present("habit_anchor") || it.present("habit_target") || it.present("habit_period") ||
+		hasHabit := it["habit_start_date"] != nil || it.present("habit") || it.present("habit_tiny") || it.present("habit_anchor") || it.present("habit_target") || it.present("habit_period") ||
 			it.present("habit_amount") || it.present("habit_unit") || it.present("habit_step") || it.present("habit_measure") || it.present("habit_ask")
 		if len(patch) == 0 && !it.present("fields") && !hasRotation && !hasAssignee && !hasCo && !hasHabit {
 			return Plan{}, argErr(p + "nothing to change: give at least one field besides id")
@@ -274,13 +274,11 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 			missing = append(missing, id)
 			continue
 		}
-		// Habit fields (habits-assistant): checked against the task's rule.
 		if err := habitPatch(p, it, c, patch, t, r.userDay(ctx, c.UserID)); err != nil {
 			return Plan{}, err
 		}
 		compatibleRecurrence(patch, t)
-		// The assignee (mcp-assignee) and the other people assigned
-		// (multiple-assignees), resolved among the task's project members.
+		// Resolve assignees among the task's project members.
 		if err := snap.newAssignee(p, c, it, t.String("project_id"), patch); err != nil {
 			return Plan{}, err
 		}
@@ -312,7 +310,10 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 				break
 			}
 		}
-		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: patch, Base: base(t, patch)})
+		cs, err = snap.appendTaskUpdate(cs, t, patch, seen)
+		if err != nil {
+			return Plan{}, err
+		}
 		out = append(out, map[string]any{"id": id, "status": "updated"})
 	}
 	if len(missing) > 0 {
@@ -327,7 +328,7 @@ func (r *Registry) planUpdateTasks(ctx context.Context, c Caller, a args, overla
 	if err := r.checkBlockers(ctx, c, snap, blockers, nil); err != nil {
 		return Plan{}, err
 	}
-	return Plan{Result: result("update_tasks", out, len(cs)), Changes: cs, Count: len(cs)}, nil
+	return r.locatedPlan(ctx, c, snap, cs, out, result("update_tasks", out, len(cs))), nil
 }
 
 // Follow the parent links the whole batch leaves behind. Checking one edit
@@ -387,10 +388,15 @@ func (r *Registry) checkTaskParents(ctx context.Context, snap *snapshot, cs Chan
 // ---- complete_tasks / reopen_tasks ----
 
 func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, overlay ChangeSet) (Plan, error) {
-	if err := a.only("", "ids", "timezone"); err != nil {
+	if err := a.only("", "ids", "timezone", "wont_do"); err != nil {
 		return Plan{}, err
 	}
 	list, err := a.idList("ids")
+	if err != nil {
+		return Plan{}, err
+	}
+	// Won't do is completed and skipped (OpenSpec change wont-do, D1).
+	wontDo, err := a.boolean("wont_do")
 	if err != nil {
 		return Plan{}, err
 	}
@@ -420,6 +426,11 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 	if err != nil {
 		return Plan{}, err
 	}
+	auto, err := r.sync.CompletesParentWithLast(ctx, c.UserID)
+	if err != nil {
+		return Plan{}, err
+	}
+	var completed []string // the tasks this batch completes, not rolled series
 	var cs ChangeSet
 	var out []map[string]any
 	n := 0
@@ -431,6 +442,9 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 			continue
 		}
 		body := map[string]json.RawMessage{"completed_at": raw(now)}
+		if wontDo {
+			body["skipped"] = json.RawMessage("true")
+		}
 		// A recurring task records the occurrence and moves the series, through
 		// the same rule as REST and CalDAV (recurring-tasks D5).
 		recordID, record, ok, err := r.sync.RecurringCompletion(ctx, c.UserID, id, body, t, today)
@@ -439,6 +453,9 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 		}
 		cs = append(cs, Change{Entity: "task", EntityID: id, Patch: body, Base: base(t, body)})
 		done[id] = true
+		if !ok {
+			completed = append(completed, id)
+		}
 		if !ok && !keep {
 			// Its open subtasks complete with it, as on the web app, unless the user
 			// keeps them (keep-open-subtasks D4).
@@ -448,11 +465,18 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 					continue
 				}
 				done[did] = true
+				completed = append(completed, did)
 				patch := map[string]json.RawMessage{"completed_at": raw(now)}
+				if wontDo {
+					patch["skipped"] = json.RawMessage("true")
+				}
 				cs = append(cs, Change{Entity: "task", EntityID: did, Patch: patch, Base: base(d, patch)})
 			}
 		}
 		item := map[string]any{"id": id, "status": "completed"}
+		if wontDo {
+			item["status"] = "wont_do"
+		}
 		if ok {
 			cs = append(cs, Change{Entity: "task", EntityID: recordID, Create: true, Patch: record})
 			// A recurring checklist starts again (recurring-checklists D1).
@@ -467,6 +491,9 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 				}
 			}
 			item["status"] = "occurrence_completed"
+			if wontDo {
+				item["status"] = "occurrence_skipped"
+			}
 			item["occurrence_id"] = recordID
 			var d struct {
 				Date string `json:"date"`
@@ -476,6 +503,16 @@ func (r *Registry) planCompleteTasks(ctx context.Context, c Caller, a args, over
 		}
 		out = append(out, item)
 		n++
+	}
+	if auto {
+		// A parent whose last open subtasks these were completes with them, in the
+		// same batch, when the user chose so (user_prefs.complete_parent, #3731).
+		for _, p := range snap.parentsFinished(completed) {
+			pid := str(p, "id")
+			patch := map[string]json.RawMessage{"completed_at": raw(now)}
+			cs = append(cs, Change{Entity: "task", EntityID: pid, Patch: patch, Base: base(p, patch)})
+			out = append(out, map[string]any{"id": pid, "status": "completed_with_last_subtask"})
+		}
 	}
 	extra, err := r.linkedCompletions(ctx, c, cs, a, overlay)
 	if err != nil {

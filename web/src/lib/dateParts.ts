@@ -3,6 +3,27 @@
 
 export const pad = (n: number) => String(n).padStart(2, '0')
 
+/** Convert wall time to the earliest matching instant, or the end of a
+ * daylight-saving gap. Shared with the worker without importing the UI. */
+export function resolveWallTime(wall: number, offsetAt: (ms: number) => number): number {
+  const before = offsetAt(wall - 86_400_000)
+  const after = offsetAt(wall + 86_400_000)
+  let best: number | null = null
+  for (const offset of [before, after]) {
+    const candidate = wall - offset
+    if (offsetAt(candidate) === offset && (best === null || candidate < best)) best = candidate
+  }
+  if (best !== null) return best
+  let lo = wall - after
+  let hi = wall - before
+  while (hi - lo > 1000) {
+    const mid = lo + Math.floor((hi - lo) / 2000) * 1000
+    if (offsetAt(mid) === before) lo = mid
+    else hi = mid
+  }
+  return hi
+}
+
 /** Local calendar date as YYYY-MM-DD. */
 export function todayISO(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`

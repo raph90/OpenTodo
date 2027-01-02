@@ -144,8 +144,6 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
   const amount = habitGoal(task) > 0
   const estimate = !bind?.hideEstimate && task.estimate_minutes ? formatMinutes(task.estimate_minutes) : null
   const workspace = bind?.workspace
-  // The list's slot widths, less the slots this habit fills: its project and estimate never collapse to 0 (fork: habit-row-column).
-  const off = slotsOff.split(' ').filter((x) => x && !(x === 'project' && project) && !(x === 'estimate' && estimate))
   // An instance's row checks in that instance, by its set time (habit-times D6); only pending ones are rows.
   // A project list's row is the whole series and checks in as the Habits board does (bind.onCheck).
   const check = () => bind?.readOnly ? undefined : act(bind?.onCheck ? bind.onCheck() : instanceTime ? checkInInstanceWithUndo(task.id, instanceTime) : kept && !amount ? uncheckWithUndo(task.id) : checkInWithUndo(task.id, false))
@@ -218,9 +216,12 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         <span className="flex min-w-0 items-baseline gap-2" data-row-head>
           <span className={`min-w-0 truncate text-body ${kept ? 'text-muted' : 'text-default'}`}>{title}</span>
         </span>
-        {(project || estimate || workspace || streakChip || planned) && (
+        {(project || estimate || workspace || streakChip || planned || time) && (
           <span className="mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5" data-row-meta="row">
-            <span className="contents" data-row-props="project" data-slots-off={off.join(' ') || undefined}>
+            <span className="contents" data-row-props="project" data-slots-off={slotsOff || undefined}>
+              {time && <span data-row-cell="date" data-when-only="" className="inline-flex min-w-0 items-center">
+                <ToneText data-when-time="" aria-hidden="true">{formatWallTime(time)}</ToneText>
+              </span>}
               {project && (
                 <span data-row-cell="project" data-row-item="" data-project-mark={project.color ? '' : undefined} className="inline-flex min-w-0 items-center gap-1 text-meta text-muted">
                   {project.color && <ProjectMark project={project} size="xs" />}
@@ -236,7 +237,7 @@ export function HabitEntryRow({ entryKey, task, kept, skipped = false, share, ti
         )}
       </button>
       {/* The trailing slot a task row keeps, so the column ends where theirs does (TaskRow's RowTrailing, list-alignment D4). */}
-      {!off.includes('origin') && <span data-row-trailing="" className="ms-auto flex h-5 min-w-0 items-center justify-end gap-2" />}
+      {!slotsOff.split(' ').includes('origin') && <span data-row-trailing="" className="ms-auto flex h-5 min-w-0 items-center justify-end gap-2" />}
       {menu}
     </li>
   )

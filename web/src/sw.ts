@@ -10,6 +10,8 @@ import { checkForUpdate, cachedFile, fetchLazy, pruneCaches, type CheckOutcome, 
 import { loadTrust, rememberedMode, trustReader, updateTrust, trustsOwnKey, type TrustRecord, type TrustState } from './lib/appTrust'
 import { taskPageId, withAppBanner } from './lib/appBanner'
 import { pagePolicy, sandboxed } from './lib/pagePolicy'
+import { reminderOccurrences } from './lib/habitReminders'
+import { resolveWallTime } from './lib/dateParts'
 import { entryFromForm, entrySize, putInboxEntry, SHARE_MAX_BYTES, shareRequestVerdict } from './lib/shareInbox'
 // Reminder push, notification actions and the shown set (OpenSpec `reminders`).
 import './push-sw.js'
@@ -18,6 +20,8 @@ declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url:
 /** The keys built into this worker (vite.config.ts): the official keys, or an own-key build's key. */
 declare const __APP_KEYS__: string[]
 
+// The push handlers also run as a standalone script in the catalog tools.
+Object.assign(self, { __opentodoReminderOccurrences: reminderOccurrences, __opentodoResolveWallTime: resolveWallTime })
 
 // The file list in Workbox's format, kept as data only: the Android app
 // versions already installed read it from sw.js for their offline copy
@@ -155,6 +159,10 @@ const SERVER_PAGES = [/^\/app\/sign-in$/]
 const TASK_PAGES = [/^\/t\//, /^\/n\//, /^\/routine-emails\//, /^\/f\//]
 // A form framed by a site (/f/<token>?embed=1) needs the server's own frame-ancestors.
 const FRAMED_FORM = (url: URL) => url.pathname.startsWith('/f/') && url.searchParams.get('embed') === '1'
+// The Outlook add-in's few pages, scripts and icons (outlook-add-in D3, D5), by name, are the server's own,
+// with the policy that lets Outlook frame them and load office.js: the browser asks
+// the server for them, never the app shell or the signed list.
+const OUTLOOK_PAGES = /^\/outlook\/(command|done|open)\.(html|js)$|^\/outlook\/icon-\d+\.png$/
 // A public list page (public-links D7) is the app, with the server's headers.
 const PUBLIC_LIST = /^\/public\//
 // A login wall's own addresses on the app's host (Cloudflare Access's
@@ -279,6 +287,7 @@ self.addEventListener('fetch', (event) => {
     return
   }
   const path = url.pathname
+  if (request.method === 'GET' && OUTLOOK_PAGES.test(path)) return
   const navigate = request.mode === 'navigate'
   // A form's POST navigation (a cross-site one, or one from a sandboxed server page):
   // once refusal is on, its answer is the server's document, sandboxed like any other

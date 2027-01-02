@@ -143,12 +143,12 @@ function halfWidth(s: string): string {
 
 /**
  * Split every token that holds Chinese into its phrases and plain runs (design D1). Tokens
- * without Chinese, quoted ones and attribute tokens (#project, @label, &person, ~energy) are kept as they are.
+ * without Chinese, quoted ones and attribute tokens (#project, @label, &person, ~energy, /section) are kept as they are.
  */
 export function segmentChinese(tokens: readonly Token[], ctx: SegmentContext): Token[] {
   const out: Token[] = []
   for (const token of tokens) {
-    if (token.quoted || /^[#@&~]/.test(token.text) || !CJK.test(token.text)) {
+    if (token.quoted || /^[#@&~/]/.test(token.text) || !CJK.test(token.text)) {
       out.push(token)
       continue
     }

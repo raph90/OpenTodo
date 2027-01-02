@@ -9,6 +9,7 @@ import { useAllTaskRows, useMembershipMap, useProjects, useProjectsLoaded } from
 import { createProject } from '../lib/ops'
 import { compareProjects, firstDirection, summarizeProjects, type ProjectSortKey } from '../lib/projectHealth'
 import { buildProjectTree, siblingEdges, visibleProjects, type ProjectNode } from '../lib/projects'
+import type { Project } from '../lib/types'
 import { canEditProject, roleOf } from '../lib/sharing'
 import { byArchivedOrder } from '../lib/archive'
 import { canTrashTogether } from '../lib/projectsTrash'
@@ -61,6 +62,8 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ProjectsSort | null>(null)
   const [creating, setCreating] = useState(false)
+  // The parent a sub-project is being added to from its row (projects-add-subproject).
+  const [subOf, setSubOf] = useState<Project | null>(null)
   const [tab, setTab] = useState<'active' | 'archived'>(() => (wantsArchived(archived) ? 'archived' : 'active'))
   useEffect(() => {
     // A link to #archived while the page is open changes only the fragment.
@@ -96,6 +99,13 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
   const bulk = tab === 'active' ? activeBulk : archivedBulk
 
   const fold = (id: string, on: boolean) => setFolded((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n })
+  // A project and every ancestor unfolded, so the project's children show.
+  const unfoldTo = (id: string) => setFolded((s) => {
+    const n = new Set(s)
+    const parent = new Map(everyRow.map((r) => [r.id, r.parent]))
+    for (let cur: string | null | undefined = id, left = parent.size + 1; cur && left > 0; cur = parent.get(cur), left--) n.delete(cur)
+    return n
+  })
   // First click sorts in the column's natural direction, the second reverses it, the third returns to your own order.
   const onSort = (key: ProjectSortKey) => setSort((s) => (s?.key !== key ? { key, dir: firstDirection(key) }
     : s.dir === firstDirection(key) ? { key, dir: s.dir === 1 ? -1 : 1 } : null))
@@ -149,7 +159,8 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
           {loaded && projects.length > 0 && shape === 'table' && <ProjectsTable rows={rows} summaries={summaries} memberships={memberMap} dimmed={dimmed}
             folded={folded} foldable={!found} onFold={fold} sort={sort} onSort={onSort} today={today} now={now}
             canMove={(n) => !sort && canEditProject(roleOf(n.id, memberMap))} edges={(n) => siblingEdges(tree, n)}
-            tick={activeBulk.tickOf} onSelectKey={activeBulk.onKey} />}
+            tick={activeBulk.tickOf} onSelectKey={activeBulk.onKey}
+            onAddSub={setSubOf} canAdd={(n) => canEditProject(roleOf(n.id, memberMap))} />}
           {loaded && projects.length === 0 && (
             <EmptyState icon="folder" title={t('No projects yet')}
               body={t('Projects hold tasks; labels describe them. Create a project to group work in the sidebar.')}
@@ -158,6 +169,17 @@ export function ProjectsView({ archived }: { archived?: boolean }) {
         </> : <div data-archived-tab><ArchivedProjectsSection bare tick={archivedBulk.tickOf} onSelectKey={archivedBulk.onKey} /></div>}
       </ProjectTabs>
       {(tab === 'archived' || shape === 'table') && bulk.bar}
+      {subOf && (
+        <NamePrompt title={t('New sub-project of {name}', { name: subOf.name })} label={t('Project name')} confirm={t('Create')} onCancel={() => setSubOf(null)}
+          onSubmit={async (name) => {
+            // The page stays, with the parent unfolded to show it, so several can be added in a row.
+            await createProject({ name, parent_id: subOf.id })
+            // A search would hide the new row, and a folded ancestor would once the search clears.
+            setQuery('')
+            unfoldTo(subOf.id)
+            setSubOf(null)
+          }} />
+      )}
       {creating && (
         <NamePrompt title={t('New project')} label={t('Project name')} confirm={t('Create')} onCancel={() => setCreating(false)}
           onSubmit={async (name) => {

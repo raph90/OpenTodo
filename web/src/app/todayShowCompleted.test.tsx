@@ -65,6 +65,8 @@ async function choose(select: HTMLSelectElement, value: string) {
 }
 async function openDone() {
   await waitFor(() => !!group('done'), 'Done today')
+  expect(group('done')!.querySelector('[data-group-completed] [data-completion-mark]')).not.toBeNull()
+  expect(group('done')!.querySelector('[data-group-count] .sr-only')?.textContent).toMatch(/completed task/)
   await click(group('done')!.querySelector('button[aria-expanded]')!)
   await waitFor(() => titlesIn('done').length > 0, 'Done today open')
 }

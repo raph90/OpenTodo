@@ -19,7 +19,7 @@ import { QuickAdd, type QuickAddInput } from './QuickAdd'
 import { QUICK_ADD_DRAFT_KEYS } from './quickadd/draft'
 import type { Route } from './router'
 import { t } from '../lib/i18n'
-import { handleShellUrl, takeQuickAddDraft } from '../lib/shellActions'
+import { handleShellUrl, takeQuickAddDraft, type AddList } from '../lib/shellActions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addManyToList, addToList } from './reuseAdd'
 import { openedByLaunch } from './startView'
@@ -38,10 +38,10 @@ export interface QuickAddSheetRequest {
   trigger?: HTMLElement
 }
 
-let opener: ((request?: QuickAddSheetRequest, outside?: boolean) => void) | null = null
+let opener: ((request?: QuickAddSheetRequest, outside?: boolean | Route) => void) | null = null
 
 /** The Shell's way to open the sheet; returns the unregister function. */
-export function onQuickAddSheetRequest(fn: (request?: QuickAddSheetRequest, outside?: boolean) => void): () => void {
+export function onQuickAddSheetRequest(fn: (request?: QuickAddSheetRequest, outside?: boolean | Route) => void): () => void {
   opener = fn
   return () => { if (opener === fn) opener = null }
 }
@@ -49,9 +49,10 @@ export function onQuickAddSheetRequest(fn: (request?: QuickAddSheetRequest, outs
 /**
  * Opens the quick-add sheet; false when no Shell is mounted to open it. `outside`:
  * opened from outside the app (a widget, the app icon's Add task), so a task lands
- * in the Inbox with no date rather than in the page the app opened on (#2636).
+ * in the Inbox with no date rather than in the page the app opened on (#2636); a route:
+ * opened from a widget's +, so a task takes that widget's list's defaults (widget-list-choice D4).
  */
-export function requestQuickAddSheet(request?: QuickAddSheetRequest, outside = false): boolean {
+export function requestQuickAddSheet(request?: QuickAddSheetRequest, outside: boolean | Route = false): boolean {
   if (!opener) return false
   opener(request, outside)
   return true
@@ -59,11 +60,18 @@ export function requestQuickAddSheet(request?: QuickAddSheetRequest, outside = f
 
 const INBOX: Route = { view: 'inbox' }
 
+/** The route whose defaults a widget's + gives a new task (widget-list-choice D4). */
+export function addListRoute(list: AddList): Route {
+  if (list === 'today' || list === 'upcoming' || list === 'inbox') return { view: list }
+  return { view: 'project', id: list.slice('project:'.length) }
+}
+
 /** One capture session in the shell; context belongs to an opening, never to a later page. */
 export function useQuickAddSheet(route: Route) {
   const [open, setOpen] = useState(false)
   const [context, setContext] = useState<QuickAddSheetRequest>()
-  const [outside, setOutside] = useState(false)
+  // Opened from outside the app: the route whose defaults a new task takes, else null.
+  const [outside, setOutside] = useState<Route | null>(null)
   const openedAt = useRef('')
   const fromOutside = useRef(false)
   const close = () => { setOpen(false); setContext(undefined) }
@@ -77,12 +85,13 @@ export function useQuickAddSheet(route: Route) {
     setOpen(false); setContext(undefined)
   }, [route])
   useEffect(() => {
-    const off = onQuickAddSheetRequest((request, from) => { openedAt.current = location.href; fromOutside.current = from === true; setContext(request); setOutside(from === true); setOpen(true) })
-    void handleShellUrl(() => requestQuickAddSheet(undefined, true))
+    const off = onQuickAddSheetRequest((request, from) => { openedAt.current = location.href; fromOutside.current = !!from; setContext(request); setOutside(from === true ? INBOX : from || null); setOpen(true) })
+    void handleShellUrl((list) => requestQuickAddSheet(undefined, list ? addListRoute(list) : true))
     return off
   }, [])
-  // The route whose defaults a new task takes: the Inbox's for an opening from outside the app.
-  return { open, context, close, defaultsRoute: outside ? INBOX : route }
+  // The route whose defaults a new task takes: the Inbox's for an opening from outside the app,
+  // the widget's list for its + (widget-list-choice D4).
+  return { open, context, close, defaultsRoute: outside ?? route }
 }
 
 /**
@@ -99,7 +108,8 @@ export function withListDefaults({ labels: typed, ...rest }: QuickAddInput, rout
   if (rest.start && rest.start !== 'someday' && !rest.due) defaults.due = null
   const project_id = rest.project_id ?? context?.projectId ?? defaults.project_id
   return { ...defaults, ...rest, project_id,
-    ...(context?.projectId ? { section_id: project_id === context.projectId ? context.sectionId ?? null : null } : {}),
+    // A `/section` typed in the line wins over the one the sheet was opened from (quick-add-section).
+    ...(context?.projectId && !rest.section_id ? { section_id: project_id === context.projectId ? context.sectionId ?? null : null } : {}),
     labels: [...new Set([...viewLabels, ...(typed ?? [])])] }
 }
 

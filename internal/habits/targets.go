@@ -109,7 +109,7 @@ func targetStats(m *measure, due, today string, target int, period string, ws in
 	// A past period with a skipped day (Away, GitHub issue 3603) whose target was
 	// not met is left out: it neither breaks nor extends the streak, nor moves strength.
 	var past []string
-	for p := PeriodStart(firstDay(from, m.records), period, ws); p < now; p = AddDays(PeriodEnd(p, period, ws), 1) {
+	for p := PeriodStart(m.firstDay(from, m.records), period, ws); p < now; p = AddDays(PeriodEnd(p, period, ws), 1) {
 		if met(p) || !skips[p] {
 			past = append(past, p)
 		}
@@ -220,7 +220,7 @@ func PlanClearTallies(id string, row opsync.Entity, tasks, tallies []opsync.Enti
 		return nil
 	}
 	lineage := map[string]bool{}
-	for _, p := range opsync.Lineage(id, row, tasks) {
+	for _, p := range opsync.HabitLineage(id, row, tasks) {
 		lineage[p.ID] = true
 	}
 	var out []Write
@@ -235,7 +235,8 @@ func PlanClearTallies(id string, row opsync.Entity, tasks, tallies []opsync.Enti
 // PlanAmount plans adding add to (or, with exact set, setting) the amount of
 // date from device, as the app does: the device's own tally (never below
 // zero), and the check-in once the sum reaches the goal, or clearing it when
-// the sum falls below. It answers the writes and the day's new sum.
+// the sum falls below; clearing today's makes the series due today again
+// (planBackToToday). It answers the writes and the day's new sum.
 func PlanAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, date string, add float64, exact *float64, device string, now int64, today string) ([]Write, float64, error) {
 	return planAmount(id, row, tasks, tallies, date, add, exact, device, now, today, false)
 }
@@ -260,8 +261,18 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 	if date > today {
 		return nil, 0, ErrFuture
 	}
+	pieces := opsync.HabitLineage(id, row, tasks)
+	if date < today && historyStart(row, tasks) != "" {
+		days := DaysWith(id, row, tasks, date, date, today, Options{Tallies: tallies})
+		if len(days) != 1 || days[0].State == Blank {
+			if linked {
+				return nil, 0, nil
+			}
+			return nil, 0, ErrNotADay
+		}
+	}
 	lineage := map[string]bool{}
-	for _, p := range opsync.Lineage(id, row, tasks) {
+	for _, p := range pieces {
 		lineage[p.ID] = true
 	}
 	piece := PieceFor(id, row, tasks, date)
@@ -356,6 +367,9 @@ func planAmount(id string, row opsync.Entity, tasks, tallies []opsync.Entity, da
 			}
 		}
 		out = append(out, more...)
+		if state == LogClear && date == today && len(more) > 0 {
+			out = append(out, planBackToToday(id, row, tasks, lineage, today)...)
+		}
 	}
 	return out, sum, nil
 }
@@ -367,4 +381,20 @@ func activityRestore(row, record opsync.Entity, advanced bool) json.RawMessage {
 			"tiny": record.Bool("tiny"), "failed": record.Bool("failed")}
 	}
 	return opsync.JSONOf(map[string]any{"advanced": advanced, "due": row["due"], "start": row["start"], "deadline": row["deadline"], "record": state})
+}
+
+// planBackToToday moves the series id back to today once today's check-in is
+// gone (web planBackToToday): nothing when it does not stand past today, or
+// when a later day of the lineage has been recorded since.
+func planBackToToday(id string, row opsync.Entity, tasks []opsync.Entity, lineage map[string]bool, today string) []Write {
+	due := dueDate(row)
+	if due <= today || PieceFor(id, row, tasks, today) != id {
+		return nil
+	}
+	for _, t := range tasks {
+		if !t.Deleted() && lineage[t.String("series_id")] && opsync.RecordDate(t) > today {
+			return nil
+		}
+	}
+	return []Write{{ID: id, Patch: opsync.MovedDates(row, due, today)}}
 }

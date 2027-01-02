@@ -70,11 +70,12 @@ Things for the flat. The task lines sync with OpenTodo; this paragraph stays her
 | `[estimate:: 45m]` `[evening:: true]` | estimate, This Evening |
 | `[span:: true]` | a multi-day task, drawn from its `🛫` date to its `📅` date; written after `[evening:: true]`, read anywhere on the line. `[span:: false]` or removing it clears it. Another value is reported and changes nothing |
 | `[daypart:: morning]` `[daypart:: afternoon]` | the part of the day; never beside `[evening:: true]`, which wins when both are there. Another value is reported and changes nothing |
-| `[energy:: deep]` `[energy:: medium]` `[energy:: low]` | the energy the task asks for, read in any letter case and written in lower case; removing it clears the energy. Another value is reported and changes nothing |
+| `[energy:: deep]` `[energy:: medium]` `[energy:: low]` `[energy:: minimal]` | the energy the task asks for, read in any letter case and written in lower case; removing it clears the energy. Another value is reported and changes nothing |
 | `[sector:: 2026-W44]` `[sector:: 2026-11]` `[sector:: 2026-Q4]` | the [time sector](time-sectors.md): the week, month or quarter the task is planned for without a date; written after `[evening:: true]`, read anywhere on the line, letters in any case. Removing it clears the sector. A value that is not a period is reported for the file and line and changes nothing |
 | `🔺` `⏫` `🔼` | priority 1–3 (`🔽` `⏬` read as 4) |
 | `🔁` | repeat rule (`when done`: after completion) |
 | `#tag` `⛔` `✅` `🆔` | label, blocked by, done date, id |
+| `- [-]` `❌` | Won't do: a task closed without being done, with the date it was closed. On a repeating line, `- [-]` skips the current occurrence and moves the line to the next date |
 | `[origin:: ]` `[location:: ]` `[tracked:: ]` `[field:Name:: ]` | read-only; a task from an Obsidian note carries its `obsidian://open?…` link as `[origin:: ]`, which Obsidian shows as a link back to that note |
 
 A line without `🆔` creates a task. Indented lines are subtasks, other indented text the note. A `##` heading over task lines is a section. Unknown text (`⏳`, `[[links]]`) and prose stay.
@@ -111,11 +112,39 @@ Lines use SilverBullet attributes, so you can query them, and the id is the last
 ```
 
 - **Fields** are the ones in the table above, as attributes: `due`, `time`, `tz`, `start`, `someday`, `deadline`, `estimate`, `evening`, `daypart`, `span`, `energy`, `sector`, `priority` (1 to 3), `repeat`, `blocked`, `created`, `completed` (the done date: `done` is SilverBullet's own) and the read-only `origin`, `location`, `tracked`, `field:Name`. Type them with one colon or two, with or without quotes; the vault writes dates and text in quotes.
-- **States:** `-` and `*` lines are tasks and keep their bullet. `[x]` is done; another state such as `[DOING]` is an open task and stays while it is open. Completed in the app, the line becomes `[x]`.
+- **States:** `-` and `*` lines are tasks and keep their bullet. `[x]` is done (a task closed as Won't do is written `[x]` too); another state such as `[DOING]` is an open task and stays while it is open. Completed in the app, the line becomes `[x]`.
 - **Pages:** a project with sub-projects stays `Work.md`, its sub-projects in `Work/`, so links to it keep working. A new page in `Work/` is a sub-project of Work. `Library/` is never read.
 - **While you type:** `* [ ]` with nothing after it is not a task yet, and `watch` reads a page only once it has not been saved for 10 seconds.
 
-Other attributes, `[[links]]` and `[priority: high]` stay on the line as you wrote them. The format is chosen when the vault is made. A SilverBullet vault can't be a whole vault or link a TaskNotes folder, and the Obsidian plugin and older versions of `ot` refuse it.
+Other attributes, `[[links]]` and `[priority: high]` stay on the line as you wrote them. The format is chosen when the vault is made. A SilverBullet vault can't link a TaskNotes folder, and the Obsidian plugin and older versions of `ot` refuse it.
+
+### Tagged lines on any page
+
+To catch tasks you write anywhere in your space, in a journal page or the notes of a meeting, make the whole space a vault too. Only lines tagged `#ot` become tasks:
+
+```bash
+ot vault init ~/space --whole --format silverbullet    # --tag todo for another tag
+ot vault watch ~/space
+```
+
+```markdown
+# 2026-12-29
+
+Talked to Anna about the launch.
+
+- [ ] Buy milk
+- [ ] Call Anna back #ot [due: "2026-12-30"] [ot: "t-call1"]
+- [ ] Send the offer #ot [project: "Work"] [ot: "t-offer"]
+```
+
+- **Only tagged lines:** `Buy milk` stays yours: untagged checkboxes, prose, headings, code and quotes are never read or changed. A tagged line gets its `[ot: "…"]` and syncs both ways, dates and completion included.
+- **Project:** a new tagged line's task goes to the Inbox, or to the project its `[project: "Work"]` names; a line that names none leaves its task where it is. Folders are not projects. Moving the task in the app adds `[project: "…"]` to its line.
+- **Templates** (pages tagged `meta/template`) are never read, so pages made from them don't copy a task.
+- **Origin:** the task shows the page it came from, "Imported from SilverBullet".
+- **Tasks made in the app** don't go into your pages: they appear in your vault folder (`~/space/Tasks` above), which the space leaves to its own sync. A captured task appears there too.
+- **Taking a line out:** deleting a tagged line, or its tag, moves the task to the Trash; a task deleted in the app loses its line, and nothing else of the page. Each page is copied to `.opentodo/backup/` before its first change, and a sync that would trash more than 20 tasks stops until `ot vault sync --allow-trash`.
+
+Older versions of `ot` refuse the space.
 
 ## A whole Obsidian vault
 

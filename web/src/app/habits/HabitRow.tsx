@@ -31,13 +31,16 @@ import { habitTrends } from '../../lib/trends'
 import { TrendChange } from '../TrendChange'
 import { HabitTile, tileTitle } from './HabitTile'
 import { openHabitForm } from './habitFormStore'
+import { moveItems } from '../menus/objectMenu'
+import type { HabitMove } from './useHabitsModel'
 
 /** Where the current occurrence stands today: kept today, due (today or earlier), or later. */
-export type CheckState = 'kept' | 'due' | 'later'
+export type CheckState = 'kept' | 'due' | 'later' | 'slipped' | 'skipped'
 
 export function checkStateOf(series: Task, rows: readonly Task[], today: string, opts?: HabitOptions): CheckState {
   const state = dayStateOf(series, rows, today, today, opts)
   if (state === 'done' || state === 'tiny') return 'kept'
+  if (isAvoidHabit(series)) return state === 'slipped' || state === 'skipped' ? state : 'later'
   // A habit without a due date (made before habits-polish) checks in today, as completing it does;
   // an amount habit's button always adds to today (habit-targets D2).
   return !series.due || habitViewDate(series, series.due.date, opts) <= today || habitGoal(series) > 0 || habitTarget(series) || openRecordOn(series, rows, today) ? 'due' : 'later'
@@ -58,14 +61,12 @@ export function openHabit(id: string): void {
  */
 export function checkInItems(series: Task, state: CheckState, today: string, o: { instances?: boolean } = {}): ActionItem[] {
   if (isAvoidHabit(series)) {
-    return state === 'kept'
-      ? [
-          { kind: 'action', id: 'slipped', label: t('Log slip'), icon: 'x', shortcut: 'Space', onSelect: () => pickDay(series.id, today, 'slipped') },
-          { kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => skipWithUndo(series.id) },
-        ]
-      : [
-          { kind: 'action', id: 'clear', label: t('Clear slip'), icon: 'rotate-ccw', shortcut: 'Space', onSelect: () => pickDay(series.id, today, 'clear') },
-        ]
+    if (state === 'later') return []
+    const items: ActionItem[] = []
+    if (state !== 'slipped') items.push({ kind: 'action', id: 'slipped', label: t('Log slip'), icon: 'x', shortcut: state === 'kept' ? 'Space' : undefined, onSelect: () => skipToday(series, today, true) })
+    if (state !== 'skipped') items.push({ kind: 'action', id: 'skip', label: t('Skip this day'), icon: 'arrow-right', onSelect: () => skipToday(series, today) })
+    if (state !== 'kept') items.push({ kind: 'action', id: 'clear', label: state === 'slipped' ? t('Clear slip') : t('Clear'), icon: 'rotate-ccw', shortcut: 'Space', onSelect: () => onCheck(series, state, today) })
+    return items
   }
   const step = habitStep(series)
   if (habitGoal(series) > 0) {
@@ -90,9 +91,9 @@ export function checkInItems(series: Task, state: CheckState, today: string, o: 
 
 /** Skips today: the current occurrence, or for a target habit the day's record alone (habit-skip-fixes); `failed` marks it failed. */
 export async function skipToday(series: Task, today: string, failed = false): Promise<unknown> {
-  if (!habitTarget(series)) return skipWithUndo(series.id, failed)
+  if (!habitTarget(series) && !isAvoidHabit(series)) return skipWithUndo(series.id, failed)
   const date = habitCheckDay(series, today, await lineageRows(series.id))
-  if (date) return pickDay(series.id, date, failed ? 'failed' : 'skipped')
+  if (date) return pickDay(series.id, date, failed ? (isAvoidHabit(series) ? 'slipped' : 'failed') : 'skipped')
 }
 
 /** A habit made of instances (habit-times D6): the same three ways, each on the day's next pending instance. */
@@ -103,6 +104,29 @@ function instanceItems(series: Task, state: CheckState): ActionItem[] {
     // Skip as the plain branch offers it: due today or earlier.
     ...(state === 'due' ? [{ kind: 'action' as const, id: 'skip', label: t('Skip next'), icon: 'arrow-right' as const, onSelect: () => skipInstanceWithUndo(series.id, null) }] : []),
   ]
+}
+
+/** Where a habit stands in its part of the day as shown, and how to move it (habit-own-order D3). */
+export interface HabitPlace { part: readonly string[]; move: HabitMove }
+
+/** Move up and Move down within the part, left out at its ends; `keys` names Alt+↑ and Alt+↓. */
+export function habitMoveItems(id: string, place: HabitPlace | undefined, keys = true): ActionItem[] {
+  if (!place) return []
+  const i = place.part.indexOf(id)
+  if (i < 0) return []
+  return moveItems((d) => place.move(place.part, id, i + d), { first: i === 0, last: i === place.part.length - 1 }, { keys })
+}
+
+/** Alt+Up and Alt+Down on a focused habit row: one place within its part, the focus kept. True when the key was taken. */
+export function habitMoveKey(e: KeyboardEvent<HTMLElement>, id: string, place: HabitPlace | undefined): boolean {
+  if (!place || !e.altKey || e.shiftKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false
+  e.preventDefault()
+  const to = place.part.indexOf(id) + (e.key === 'ArrowUp' ? -1 : 1)
+  if (to < 0 || to >= place.part.length) return true
+  void place.move(place.part, id, to).then(() => requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(`li[data-habit-row="${CSS.escape(id)}"]`)?.focus()
+  }))
+  return true
 }
 
 /** The habit's full actions, shared by the board and Today's cards. */
@@ -118,10 +142,12 @@ export function habitActionItems(series: Task, state: CheckState, today: string,
  * Check in, or take it back (habits-complete D4): a toggle that is pressed while the habit
  * is kept today and keeps its name. An amount habit's button always adds its step.
  */
-export function onCheck(series: Task, state: CheckState, today?: string): Promise<void> {
+export async function onCheck(series: Task, state: CheckState, today?: string): Promise<void> {
   if (isAvoidHabit(series)) {
-    const d = today ?? logicalToday()
-    return pickDay(series.id, d, state === 'kept' ? 'slipped' : 'clear')
+    if (state === 'later') return
+    const d = habitCheckDay(series, today ?? logicalToday(), await lineageRows(series.id))
+    if (d) return pickDay(series.id, d, state === 'kept' ? 'slipped' : 'clear')
+    return
   }
   if (state === 'kept' && habitGoal(series) === 0) return uncheckWithUndo(series.id)
   return checkInWithUndo(series.id, false)
@@ -138,7 +164,7 @@ export function checkInName(series: Task, state: CheckState, today: string): str
 }
 
 /** The check button; a habit made of instances (`instances`), due today, checks in the day's next one, the tiny version on a long press (habit-times D6). */
-export function CheckButton({ series, state, today, compact = false, instances = false }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean }) {
+export function CheckButton({ series, state, today, compact = false, instances = false, moves = [] }: { series: Task; state: CheckState; today: string; compact?: boolean; instances?: boolean; moves?: ActionItem[] }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const long = useRef(false)
   const title = series.title || t('Untitled')
@@ -147,7 +173,7 @@ export function CheckButton({ series, state, today, compact = false, instances =
   const amount = habitGoal(series) > 0
   // A kept habit's button is pressed and takes the check-in back (habits-complete D4).
   // An avoidance habit toggles today between clean (kept) and slipped (habit-avoidance D4).
-  const name = avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : checkInName(series, state, today)
+  const name = avoid ? (kept ? t('Log slip for {title}', { title }) : state === 'slipped' ? t('Clear slip for {title}', { title }) : `${t('Clear')}: ${title}`) : checkInName(series, state, today)
   const down = (e: PointerEvent) => {
     if (avoid || kept || e.button !== 0) return
     long.current = false
@@ -158,18 +184,18 @@ export function CheckButton({ series, state, today, compact = false, instances =
   return (
     <span className="flex shrink-0 items-center">
       <button type="button" data-check-in={series.id} data-kept={kept || undefined}
-        aria-label={name} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
+        aria-label={name} disabled={avoid && state === 'later'} aria-pressed={amount ? undefined : kept} data-later={state === 'later' || undefined}
         onPointerDown={down} onPointerUp={up} onPointerLeave={up}
         onClick={() => { if (long.current) { long.current = false; return } act(instances && state === 'due' ? checkInInstanceWithUndo(series.id, null) : onCheck(series, state, today)) }}
         className={`touch-target flex ${compact ? 'h-6 w-6' : 'h-8 w-8'} items-center justify-center rounded-full border-2 transition-colors duration-(--duration-moment)
           ${avoid && !kept ? 'border-strong bg-sunken text-muted' : kept ? 'border-hue-solid bg-hue-solid text-surface' : state === 'later' ? 'border-hue-solid border-dashed text-hue hover:bg-hue-soft' : 'border-hue-solid text-hue hover:bg-hue-soft'} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}>
-        <Icon name={avoid && !kept ? 'x' : 'check'} size="sm" className={kept || avoid ? '' : 'opacity-0'} />
+        <Icon name={state === 'skipped' ? 'minus' : avoid && !kept ? 'x' : 'check'} size="sm" className={kept || avoid ? '' : 'opacity-0'} />
       </button>
       {/* The menu's slot keeps its width on a kept row, so buttons and measures line up (habits-polish D2). */}
-      {!compact && <span className="flex w-7 justify-center">{items.length > 0 && (
+      {!compact && <span className="flex w-7 justify-center">{items.length + moves.length > 0 && (
         <ActionMenu label={t('More ways to check in {title}', { title })} align="end" width="sm:w-56"
           trigger={<Icon name="chevron-down" size="xs" />} triggerClassName="ui-btn ui-btn--ghost ui-btn--sm touch-target px-1 text-faint opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100"
-          groups={[{ items }]} />
+          groups={[{ items }, { items: moves }].filter((g) => g.items.length > 0)} />
       )}</span>}
     </span>
   )
@@ -181,7 +207,7 @@ export function threadDaysOf(series: Task, rows: readonly Task[], today: string,
   return instances ? withShares(days, series, instances.timesOf(series), instances.records) : days
 }
 
-export function HabitRow({ series, rows, stats, hue, today, opts, instances }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView }) {
+export function HabitRow({ series, rows, stats, hue, today, opts, instances, place }: { series: Task; rows: readonly Task[]; stats: HabitStats | null; hue: HueName; today: string; opts?: HabitOptions; instances?: InstancesView; place?: HabitPlace }) {
   const state = checkStateOf(series, rows, today, opts)
   const measure = measureText(stats, series.habit_unit)
   const title = series.title || t('Untitled')
@@ -194,6 +220,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
     onPick={(date, c) => act(pickDay(series.id, date, c))} onNote={(day) => openDayNote(series.id, day)} />
   const onKey = (e: KeyboardEvent<HTMLLIElement>) => {
     if (e.target !== e.currentTarget) return
+    if (habitMoveKey(e, series.id, place)) return
     if (e.key === 'Enter') { e.preventDefault(); openHabit(series.id); return }
     if (e.key !== ' ') return
     e.preventDefault()
@@ -214,7 +241,7 @@ export function HabitRow({ series, rows, stats, hue, today, opts, instances }: {
         <span className={`text-end text-meta tabular-nums ${stats?.backOnTrack ? 'text-hue' : 'text-muted'}`} data-habit-measure>{measure}</span>
         <TrendChange trend={habitTrends(series, rows, today, opts).week} span="week" />
       </span>
-      <CheckButton series={series} state={state} today={today} instances={multi} />
+      <CheckButton series={series} state={state} today={today} instances={multi} moves={habitMoveItems(series.id, place)} />
       <span className="col-start-2 col-end-[-1] sm:hidden">{thread}</span>
       <CheckInNote seriesId={series.id} title={title} measure={measureUnit(series)} className="col-start-2 col-end-[-1] pb-1" />
     </li>

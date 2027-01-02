@@ -2,6 +2,7 @@
 // with no schedule, streak or reminders, and what logging one moves.
 import { tallyId, type AmountChange } from './habitAmounts'
 import { amountsOf } from './habits'
+import { effectiveTallies } from './linkedActivities'
 import { formatMeasure } from './measures'
 import type { Change } from './ops'
 import type { Effect, GoalMetricEntry, HabitTally, Measure, Task } from './types'
@@ -35,7 +36,7 @@ export function isListedActivity(task: ActivityLike & Pick<Task, 'completed_at' 
  */
 export function liveEffects(effects: readonly Effect[], tasks: ReadonlyMap<string, Task>): Effect[] {
   return effects
-    .filter((e) => !e.deleted_at && e.source_kind === 'activity' && e.amount !== 0)
+    .filter((e) => !e.deleted_at && e.source_kind === 'activity' && e.target_kind !== 'activity' && e.amount !== 0)
     .filter((e) => {
       const source = tasks.get(e.source_id)
       return !!source && isOpenActivity(source)
@@ -91,7 +92,8 @@ export function planActivityLog(activity: Task, tallies: readonly HabitTally[], 
   let total = others
   for (const row of mine) {
     const count = Math.min(row.count, Math.max(0, how.exact - total))
-    if (count !== row.count) changes.push({ entity: 'habit_tally', entityId: row.id, patch: { count } })
+    if (count !== row.count) changes.push({ entity: 'habit_tally', entityId: row.id,
+      patch: { count, log_revision: Math.max(now, (row.log_revision ?? 0) + 1) } })
     total += count
   }
   return changes.length ? { changes, total, added: total - sum } : null
@@ -151,6 +153,7 @@ export interface ActivityPart {
  * or trashed activity, and deleted effects, count for nothing.
  */
 export function activityAmounts(targetKind: string, targetId: string, effects: readonly Effect[], tasks: readonly Task[], tallies: readonly HabitTally[]): Map<string, ActivityPart[]> {
+  tallies = effectiveTallies(tasks, effects, tallies)
   const byId = new Map(tasks.map((x) => [x.id, x]))
   const out = new Map<string, ActivityPart[]>()
   for (const e of liveEffects(effects, byId)) {

@@ -17,7 +17,7 @@ A habit is a repeating task you want to keep. [Numbers forgive a bad day](habit-
 
 **Settings → Features → Habits** applies across devices. Until you choose, **Track as a habit** under a task’s repeat rule also enables Habits.
 
-**Off means off**: no Habits screen, Today cards or habit controls; habits show as plain repeating tasks. Nothing is deleted, and completing a habit still records the day.
+Turning Habits off hides its screen, Today cards and controls without deleting anything. Habits remain repeating tasks; completion still records the day.
 
 ## Open Habits
 
@@ -25,11 +25,11 @@ Choose **Habits** in the sidebar, press `g` then `Shift+H` or use the command pa
 
 ## The Habits screen
 
-The week board has a column per day and a row per habit by part of the day: its anchor, how many of the last seven you kept, a mark per day (an earlier one toggles done) and its streak. Things logged whenever they happen are [activities](activities.md). A habit can also move a [stat](stats.md).
+Above the week board: **Today**, **Last 7 days** and your longest **Streak**. Each day has a column. Habit rows show anchors, seven-day counts, daily marks and streaks, grouped by time of day. Select earlier marks to toggle completion. Graduated habits come last. Log [activities](activities.md) whenever they happen. Habits can affect [stats](stats.md).
 
-- **Check in**: press the mark here or in [filter lists](filters.md#open-completed-and-deleted-tasks), or press `Space` here. Early check-ins record today without moving the next date. Undo removes the extra log.
-- **Take it back**: press a kept mark again.
+- **Check in**: press the mark here or in [filter lists](filters.md#open-completed-and-deleted-tasks), or `Space` here. Press again to undo. Early check-ins record today without rescheduling; Undo removes that entry.
 - **The tiny version**: the row's menu or `Shift+Space`.
+- **Your own order**: **Move up** or **Move down** in the row's menu, `Alt+↑`/`Alt+↓`, or drag within a part of the day.
 - **Skip this day** (excused) or **Mark as failed** (counts against it): the row's menu; not for targets or amounts.
 - **Open the habit**: its title, or `Enter` on a focused row.
 
@@ -37,13 +37,13 @@ Kept habits fold under **Done today**; skipped or failed ones under **Skipped / 
 
 ## Habits in Today
 
-While Habits is on, Today starts with a card per habit due today: its ring, title and, when wide, a measure such as **5 of last 7**. The ring checks in, the card opens the habit. **+N** opens the rest. None takes a [Today limit](today-limit.md) slot. Habits with a time or part of day are rows.
+Today starts with cards for due habits. Each shows a title, ring and, when wide, **5 of last 7** or similar. Press the ring to check in, the card to open it, **+N** for more. Cards don't count toward the [Today limit](today-limit.md). Timed habits and those assigned a part of day appear as rows.
 
-On a phone the cards are a deck: swipe the top one aside for the next.
+On phones, swipe the top card aside for the next.
 
-To plan the day, drag a card (press and hold on a phone) into Today's list and choose **When?**. Today's next time moves there, for today only; **Every day at…** keeps it.
+Drag a card into Today's list (hold first on phones). **When?** moves today's next occurrence only; **Every day at…** keeps that time.
 
-A habit can have several times a day; the day counts when all are done. In the Day or Week calendar, drag a block, or an untimed habit from the top row, to a time for today; its reminder follows.
+For multiple daily times, complete all to count the day. In Day or Week, drag a block or untimed habit from the top row to today's desired time. Its reminder follows.
 
 ## A habit's page
 
@@ -54,12 +54,15 @@ The menu includes **Edit**, **Graduate**, **Open as a task**, **Stop tracking as
 ## Notes
 
 - **The habit's note** is its task note: why you keep it.
-- **How did it go?** After a check-in, one line opens under it; `Enter` keeps it as the day's note. On a touch screen it is **Add a note** first.
-- **A past day**: choose it in the month history, then **Note**. **Check-ins** lists noted days, newest first.
+- **How did it go?** After checking in, type below (tap **Add a note** first on touch screens). `Enter` saves that day's note; `Escape` cancels.
+- **Past days**: select a day in month history, then **Note**.
+- A mark announces "with a note". **Check-ins with a note** lists these days newest first.
 
-Day notes are ordinary task notes: [linked](note-links.md), searchable, offline. Habits can also [log a number](habit-targets.md#log-a-number) or [record measures](measures.md) with optional presets.
+A day's note is an ordinary task note: [linked](note-links.md), searchable, offline. Habits can also [log a number](habit-targets.md#log-a-number) or [record measures](measures.md) with optional presets.
 
 ## Start a habit
+
+Set **Start date** to [fill in earlier days](habit-days.md#fix-a-past-day) without moving the next occurrence.
 
 **New habit**, **Make it a habit** (a task's menu) and **Edit** open one panel: title, **Habit type** (**Build** or **Avoid**), how often (any **Repeat** rule), tiny version, trigger, part of the day, **Times** (up to six), **Remind**, colour and **Icon**. A task without a rule gets `every day`. **Avoid** habits count unlogged days as clean and log only slips, never going overdue.
 

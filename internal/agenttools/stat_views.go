@@ -3,9 +3,11 @@ package agenttools
 import (
 	"cmp"
 	"github.com/OpenTodoApp/opentodo/internal/e2ee"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/measures"
 	"github.com/OpenTodoApp/opentodo/internal/stats"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
+	"github.com/OpenTodoApp/opentodo/internal/zoned"
 	"slices"
 	"strings"
 )
@@ -51,6 +53,10 @@ func (d *statData) evaluate(s opsync.Entity, weeks int) *statResult {
 }
 
 func (d *statData) measured(s opsync.Entity, weeks int, v *statResult) {
+	if id := s.String("activity_id"); id != "" {
+		d.activityRate(s, id, weeks, v)
+		return
+	}
 	id := s.String("measure_id")
 	md := d.md
 	kind, unit, read := "", "", "latest"
@@ -97,6 +103,92 @@ func (d *statData) measured(s opsync.Entity, weeks int, v *statResult) {
 	v.attribution = stats.Breakdown(v.sum.Change, []stats.Contribution{{Kind: "measure", Source: id, Stat: s.String("id"), Count: 1, Points: v.sum.Change}}, 0)
 }
 
+func (d *statData) activityRate(s opsync.Entity, id string, weeks int, v *statResult) {
+	span := 14
+	if !opsync.IsNull(s["window_days"]) {
+		span = int(s.Number("window_days"))
+	}
+	hid := s.String("confirmation_habit_id")
+	v.extra = map[string]any{"read": "activity", "window_days": span, "rate_period": cmp.Or(s.String("rate_period"), "day"), "zero": s.Number("zero"), "hundred": s.Number("hundred"), "included_days": 0, "value": nil}
+	snap := d.md.snap
+	a := snap.task(id)
+	if a == nil || !snap.visible(a, true) || !habits.IsOpenActivity(a) || s.String("measure_id") != "" || span < 1 {
+		return
+	}
+	v.extra["activity_id"], v.extra["unit"] = id, habitText(a, "habit_unit")
+	start := habits.AddDays(d.today, -84)
+	if ms := s.Number("created_at"); ms > 0 {
+		start = min(start, d.data.DayOf(ms))
+	}
+	from := habits.AddDays(start, 1-min(span, 3640))
+	var confirmed map[string]bool
+	if hid != "" {
+		h := snap.task(hid)
+		if h == nil || !snap.visible(h, true) || !habits.IsHabit(h) || habits.IsAvoid(h) || !opsync.IsNull(h["completed_at"]) {
+			return
+		}
+		v.extra["confirmation_habit_id"] = hid
+		confirmed = d.confirmedDays(hid, h, from)
+	}
+	tallies := habits.EffectiveTallies(d.data.Tasks, d.effects, d.data.Tallies)
+	days, count := stats.RollingLevels(s, habits.ActivityTotals(id, tallies), confirmed, from, d.today)
+	for len(days) > 0 && days[0].Date < start {
+		days = days[1:]
+	}
+	for _, day := range days {
+		v.levels = append(v.levels, day.Level)
+	}
+	if count == 0 {
+		return
+	}
+	v.sum = stats.MeasuredSummary(s, days, weeks, d.today)
+	v.extra["included_days"], v.extra["value"] = count, days[len(days)-1].Value
+	v.attribution = stats.Breakdown(v.sum.Change, []stats.Contribution{{Kind: "activity", Source: id, Stat: s.String("id"), Count: float64(count), Points: v.sum.Change}}, 0)
+}
+
+func (d *statData) confirmedDays(id string, h opsync.Entity, from string) map[string]bool {
+	confirmed := map[string]bool{}
+	// A zoned occurrence can cross midnight and the viewer's day boundary.
+	dues := map[string]*zoned.Due{}
+	for _, piece := range opsync.HabitLineage(id, h, d.data.Tasks) {
+		if habits.Goal(piece.Row) > 0 {
+			continue
+		}
+		// A completed piece can supply its final check-in without an occurrence row.
+		if piece.ID != id && !opsync.IsNull(piece.Row["completed_at"]) {
+			if due := zoned.DecodeDue(piece.Row["due"]); due != nil && (piece.End == "" || due.Date <= piece.End) {
+				if _, recorded := dues[due.Date]; !recorded {
+					dues[due.Date] = due
+				}
+			}
+		}
+		for _, t := range d.data.Tasks {
+			if t.Deleted() || !opsync.IsRecordOf(piece.ID, t) {
+				continue
+			}
+			due := zoned.DecodeDue(t["due"])
+			if due == nil {
+				due = zoned.DecodeDue(piece.Row["due"])
+			}
+			dues[opsync.RecordDate(t)] = due
+		}
+	}
+	for _, c := range habits.DaysWith(id, h, d.data.Tasks, habits.AddDays(from, -2), habits.AddDays(d.today, 2), d.today, d.md.opts) {
+		if c.State != habits.Done {
+			continue
+		}
+		date := c.Date
+		if due := dues[date]; due != nil && due.TZ != nil && due.Time != nil {
+			due.Date = date
+			if ms, ok := zoned.DueInstantMs(due, d.loc); ok {
+				date = d.data.DayOf(float64(ms))
+			}
+		}
+		confirmed[date] = true
+	}
+	return confirmed
+}
+
 func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 	var links []opsync.Entity
 	var total float64
@@ -120,21 +212,30 @@ func (d *statData) composite(s opsync.Entity, weeks int, v *statResult) {
 		if c := d.evaluate(child, weeks); c != nil && len(c.levels) > 0 {
 			members = append(members, stats.Member{Weight: w, Levels: c.levels})
 			children = append(children, c)
-			available += w
+			if c.levels[len(c.levels)-1].Date == d.today {
+				available += w
+			}
 		}
 	}
 	v.extra["members"] = rows
 	v.levels = stats.CompositeLevels(members)
-	if len(v.levels) == 0 {
+	if len(v.levels) == 0 || v.levels[len(v.levels)-1].Date != d.today {
 		return
 	}
 	v.sum = stats.Summarize(s, v.levels, nil, weeks, d.today)
-	if len(v.sum.Spark) == len(v.levels) {
-		v.sum.Change = v.sum.Level - v.levels[0].Level
+	before := habits.AddDays(d.today, -7*weeks)
+	for _, l := range v.levels {
+		if l.Date >= before {
+			v.sum.Change = v.sum.Level - l.Level
+			break
+		}
 	}
 	var parts []stats.Contribution
 	var drift float64
 	for i, c := range children {
+		if c.levels[len(c.levels)-1].Date != d.today {
+			continue
+		}
 		scale := members[i].Weight / available
 		if c.sum.Change != 0 {
 			scale *= (min(100, c.sum.Level) - min(100, c.sum.Level-c.sum.Change)) / c.sum.Change

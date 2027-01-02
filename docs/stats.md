@@ -27,15 +27,19 @@ In **Effects**, **Undo** restores the last effect you removed.
 | A label or project | a task in it is done, or late | per task; late counts each whole day it stays late; sub-projects count |
 | A [measure](measures.md) | it reads over or under a number | per day |
 
-An effort score stays between 0 and 100. Half the points fade in about five days. The rest fade over days, weeks or months, depending on **Effort lasts**. As the points fade, your score returns towards its resting level. Know a score? **Set level…** in the stat's menu sets it on a day; it fades back from there.
+Effort scores stay between 0 and 100. Each change fades in two halves: one loses half its value in about five days, and **Effort lasts** sets how long the other half takes. **Set level…** sets a day's score. It still fades towards the resting level.
 
 ## Measured stats
 
-Pick a measure or a habit number. Enter the readings worth zero and 100 points, or copy a goal’s start and target. Later edits to the goal leave the range alone. If lower is better, enter the higher number first. Measured scores can exceed 100. Until you log a reading, the score stays blank.
+Pick a measure, habit number or activity. Enter values for zero and 100, higher first if lower is better. Scores can exceed 100 and stay blank without a reading.
 
-For Strength, set zero to 60 kg and 100 to 90 kg. An **Estimate** starts at your latest test. After seven days without a test or a holding action, it fades towards the floor, initially 60 kg. Choose **Held by** to add Gym. A workout recovers a fifth of the gap to your test and restarts the seven days.
+An **Estimate** starts at your latest test. After seven days without a test or holding action, it fades towards the floor. Add Gym under **Held by**: a workout recovers a fifth of the gap and restarts the seven days.
 
 **7-day average** smooths readings; a week without any carries the last average forward. Automatic measures and habit numbers use the latest value.
+
+For activities, choose how many days to average. Weekly rates multiply the daily average by seven. **Confirm days with** counts only full habit check-ins, including zeroes. Otherwise finished days count, plus today once logged.
+
+**Breakdown** shows the amounts behind a rate even when the score hasn't changed. Two occasions on one confirmed day read as 14 a week. Logs marked **Not counted** are excluded.
 
 ## Composite stats and what changed
 
@@ -45,8 +49,8 @@ Core stats sit at the top. The arrow in a composite's icon place folds its membe
 
 **Made of** shows each member's score beside its name. Weights of 3 and 2 give Nutrition and Fitness 60% and 40% of Health. Scores above 100 count as 100; members marked **No reading** sit out.
 
-A radar shows every core stat's score, green at 100 to red at 33; a composite's page shows its parts. Point at it with a mouse for a stat's band and change. Tick stats to compare their lines **Over time**. The menu switches between 1, 4 and 12 weeks. Open a row’s sparkline to see which actions moved it. A stat's **Day**, **Week** or **Month** sets its chart and **Breakdown**; a composite shows members' changes instead.
+The radar shows core scores or a composite's parts. Hover for band and change. Tick stats to compare them **Over time** across 1, 4 or 12 weeks. Open a sparkline for details. **Day**, **Week** and **Month** control the chart and **Breakdown**. In **Breakdown**, choose a row to open what moved the stat; an activity's row opens that day's logs, each editable. Composites show members' changes.
 
 ## Assistants, the API and the command line
 
-Read scores with [MCP](mcp.md) tools `list_stats` and `stat_summary`, the [REST API](api.md#stats) or [`ot stats`](cli.md#stats). On an encrypted account, use the stat ID. Make changes in the app.
+Read scores with [MCP](mcp.md) (`list_stats`, `stat_summary`), [REST](api.md#stats) or [`ot stats`](cli.md#stats). Use IDs on encrypted accounts. MCP also sets up every kind of stat and what moves it (`add_effect`).

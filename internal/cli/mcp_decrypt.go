@@ -62,7 +62,16 @@ var contentArgs = map[string]struct {
 	// Activities (activities D7): a task whose unit is habit_unit. log_activity
 	// takes an id on an encrypted account, from list_activities.
 	"create_activity": {entity: "task", fields: []string{"title", "unit"}, create: true, as: map[string]string{"unit": "habit_unit"}},
-	"update_note":     {entity: "note", fields: []string{"title", "description"}},
+	"update_activity": {entity: "task", fields: []string{"title", "unit"}, as: map[string]string{"unit": "habit_unit"}},
+	"create_stat":     {entity: "stat", fields: []string{"title"}, create: true},
+	// Tracking writes (mcp-tracking-writes): a measure's names, a reading's note
+	// and an activity log's note, under their ids; log_activity's note is sealed
+	// by encryptActivityLog for the log id it chooses.
+	"update_measure":         {entity: "measure", fields: []string{"title", "unit", "auto_match"}},
+	"update_measure_reading": {entity: "goal_metric_entry", fields: []string{"note"}},
+	"update_activity_log":    {entity: "habit_tally", fields: []string{"note"}},
+	"update_stat":            {entity: "stat", fields: []string{"title"}},
+	"update_note":            {entity: "note", fields: []string{"title", "description"}},
 }
 
 // displayTools are the MCP Apps display tools (mcp-blocks), whose text content
@@ -74,7 +83,10 @@ type decrypter struct {
 	key []byte
 	// version is the key version the stored key belongs to.
 	version int
-	rows    map[string]map[string]map[string]json.RawMessage // entity → id → row
+	// stamp seals the write calls' content values (stamp.go); a call refused
+	// with stale_ciphertext is sealed again and sent once more (cmd_mcp.go).
+	stamp *stamper
+	rows  map[string]map[string]map[string]json.RawMessage // entity → id → row
 }
 
 // before prepares one client message: a tools/call or resources/read first
@@ -188,6 +200,9 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 	if name == "record_measure" {
 		return d.encryptReading(args)
 	}
+	if name == "log_activity" {
+		return d.encryptActivityLog(args)
+	}
 	spec, ok := contentArgs[name]
 	if !ok {
 		return nil
@@ -204,6 +219,10 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 	}
 	for _, it := range items {
 		id, _ := it["id"].(string)
+		// The tools trim an id (args.str): seal under, and send, the same spelling.
+		if t := strings.TrimSpace(id); t != id {
+			id, it["id"] = t, t
+		}
 		if spec.create && id == "" {
 			// A plaintext-free create needs the id before the server sees the call.
 			has := false
@@ -239,7 +258,7 @@ func (d *decrypter) encryptCall(params map[string]any) error {
 			if as, ok := spec.as[f]; ok {
 				field = as
 			}
-			v, err := crypt.Seal(d.key, spec.entity, id, field, s)
+			v, err := d.stamp.seal(spec.entity, id, field, s)
 			if err != nil {
 				return err
 			}
@@ -280,11 +299,38 @@ func (d *decrypter) encryptReading(args map[string]any) error {
 		return nil
 	}
 	id, _ := args["reading_id"].(string)
+	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
 		id = ids.New()
-		args["reading_id"] = id
 	}
-	v, err := crypt.Seal(d.key, "goal_metric_entry", id, "note", note)
+	args["reading_id"] = id
+	v, err := d.stamp.seal("goal_metric_entry", id, "note", note)
+	if err != nil {
+		return err
+	}
+	args["note"] = v
+	return nil
+}
+
+// encryptActivityLog seals log_activity's note for the new log, under a
+// log_id chosen here when the call has none.
+func (d *decrypter) encryptActivityLog(args map[string]any) error {
+	note, ok := args["note"].(string)
+	if ok && note == "" {
+		// No note: an empty one would reach the server as plain text and be refused.
+		delete(args, "note")
+	}
+	if !ok || note == "" {
+		return nil
+	}
+	// The server stores the id trimmed and lowercased; the note is sealed for that spelling.
+	id, _ := args["log_id"].(string)
+	id = strings.ToLower(strings.TrimSpace(id))
+	if id == "" {
+		id = ids.New()
+	}
+	args["log_id"] = id
+	v, err := d.stamp.seal("habit_tally", id, "note", note)
 	if err != nil {
 		return err
 	}
@@ -307,7 +353,7 @@ func (d *decrypter) row(ctx context.Context, entity, id string) map[string]json.
 		d.rows[entity] = m
 		var list []map[string]json.RawMessage
 		switch entity {
-		case "task", "project", "label", "section", "field", "note", "goal":
+		case "task", "project", "label", "section", "tracker_section", "field", "note", "goal":
 			var out map[string][]map[string]json.RawMessage
 			if d.c.getJSON(ctx, "/"+entity+"s", &out) == nil {
 				list = out[entity+"s"]
@@ -456,12 +502,20 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		return
 	}
 	id, _ := obj["id"].(string)
+	if ok, handled := d.fixTracking(ctx, obj, u, id); handled {
+		if _, has := obj["encrypted"]; has && ok {
+			obj["encrypted"] = false
+		}
+		return
+	}
 	all := true
 	switch {
 	case (obj["sparkline"] != nil || obj["share"] != nil && obj["weight"] != nil) && u["title"] != nil: // a stat (list_stats, stat_summary)
 		all = d.replace(ctx, u, "title", "stat", id, "title") && all
 		if mid, ok := obj["measure_id"].(string); ok {
 			all = d.replace(ctx, u, "unit", "measure", mid, "unit") && all
+		} else if aid, ok := obj["activity_id"].(string); ok {
+			all = d.replace(ctx, u, "unit", "task", aid, "habit_unit") && all
 		}
 	case obj["source_kind"] != nil && u["source"] != nil: // a stat's effect: its source's name
 		if sid, ok := obj["stat_id"].(string); ok {
@@ -504,6 +558,8 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 		all = d.replace(ctx, u, "title", "measure", id, "title") && all
 	case u["note"] != nil && obj["value"] != nil && obj["task_id"] == nil: // a measure's reading
 		all = d.replace(ctx, u, "note", "goal_metric_entry", id, "note") && all
+	case key == "sections" && obj["kind"] == "tracker_section":
+		all = d.replace(ctx, u, "name", "tracker_section", id, "name") && all
 	case key == "sections": // a project resource's sections
 		all = d.replace(ctx, u, "name", "section", id, "name") && all
 	case u["title"] != nil || obj["label_ids"] != nil: // a task
@@ -588,6 +644,78 @@ func (d *decrypter) fix(ctx context.Context, obj, u map[string]any, key string) 
 	}
 }
 
+// fixTracking answers the tracking reads (mcp-tracking-writes): list_effects'
+// ends, list_activity_logs' activity and its logs' notes, which travel sealed
+// in the row. handled is false for any other object.
+func (d *decrypter) fixTracking(ctx context.Context, obj, u map[string]any, id string) (all, handled bool) {
+	all = true
+	switch {
+	case isEndpoint(obj["source"]) && isEndpoint(obj["target"]) && u["source"] != nil: // list_effects: both ends' names
+		for _, end := range []string{"source", "target"} {
+			e, _ := obj[end].(map[string]any)
+			kind, _ := e["kind"].(string)
+			eid, _ := e["id"].(string)
+			entity, field := kind, "title"
+			switch kind {
+			case "label", "project":
+				field = "name"
+			case "activity", "habit", "task":
+				entity = "task"
+			}
+			all = d.replace(ctx, u, end, entity, eid, field) && all
+		}
+	case obj["logs"] != nil && obj["from"] != nil && u["title"] != nil: // list_activity_logs: the activity
+		all = d.replace(ctx, u, "title", "task", id, "title") && all
+		all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
+	case obj["encrypted_title"] != nil && obj["status"] == "trashed": // trash_stat, trash_measure, trash_activity: the title sealed in the reply
+		entity, _ := obj["kind"].(string)
+		if entity == "activity" {
+			entity = "task"
+		}
+		sealed, _ := obj["encrypted_title"].(string)
+		if pt, err := crypt.Open(d.key, entity, id, "title", sealed); err == nil {
+			u["title"] = pt
+			delete(obj, "encrypted_title")
+		} else {
+			all = false
+		}
+	case obj["log_id"] != nil && obj["amount"] != nil && obj["date"] == nil: // get_habit: an activity inside a day's check-in (PR 218 review)
+		logID, _ := obj["log_id"].(string)
+		if _, ok := u["title"]; ok {
+			all = d.replace(ctx, u, "title", "task", id, "title") && all
+		}
+		if _, ok := u["unit"]; ok {
+			all = d.replace(ctx, u, "unit", "task", id, "habit_unit") && all
+		}
+		if sealed, ok := obj["encrypted_note"].(string); ok {
+			if pt, err := crypt.Open(d.key, "habit_tally", logID, "note", sealed); err == nil {
+				u["note"] = pt
+				delete(obj, "encrypted_note")
+			} else {
+				all = false
+			}
+		}
+	case obj["amount"] != nil && obj["date"] != nil && u["note"] != nil && obj["task_id"] == nil: // an activity log, its note sealed in the row
+		if sealed, ok := obj["encrypted_note"].(string); ok {
+			if pt, err := crypt.Open(d.key, "habit_tally", id, "note", sealed); err == nil {
+				u["note"] = pt
+				delete(obj, "encrypted_note")
+			} else {
+				all = false
+			}
+		}
+	default:
+		return true, false
+	}
+	return all, true
+}
+
+// isEndpoint: an effect's end in list_effects, {kind, id}.
+func isEndpoint(v any) bool {
+	m, ok := v.(map[string]any)
+	return ok && m["kind"] != nil && m["id"] != nil
+}
+
 // openLocation puts an encrypted task's location back: coordinates and the
 // saved location id on the task, name and address in untrusted_text
 // (agent-planning-fields D8). Nothing changes when there is none.
@@ -617,4 +745,27 @@ func (d *decrypter) openLocation(ctx context.Context, obj, u map[string]any, id 
 	if l.Name != "" || l.Address != "" {
 		u["location"] = map[string]any{"name": l.Name, "address": l.Address}
 	}
+}
+
+// retryStale sends a tools/call once more when the server refused it because
+// a value's stamp would not win (stale_ciphertext, e2ee-rollback D3), with
+// every value this call sealed sealed again after currentTs. What the stamper
+// remembers of the call is dropped afterwards, whatever the answer.
+func (d *decrypter) retryStale(ctx context.Context, c *client, message, response []byte, status int, err error) ([]byte, int, error) {
+	defer d.stamp.forget()
+	if err != nil {
+		return response, status, err
+	}
+	cur, ok := mcpStaleCurrentTs(response)
+	if !ok {
+		return response, status, err
+	}
+	again, found, serr := d.stamp.reseal(message, cur)
+	if serr != nil {
+		return nil, 0, serr
+	}
+	if !found {
+		return response, status, err
+	}
+	return c.mcp(ctx, again)
 }

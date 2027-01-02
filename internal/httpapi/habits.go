@@ -6,9 +6,65 @@ import (
 	"net/http"
 
 	"github.com/OpenTodoApp/opentodo/internal/agenttools"
+	"github.com/OpenTodoApp/opentodo/internal/habits"
 	"github.com/OpenTodoApp/opentodo/internal/httpapi/httpx"
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
+
+// A split keeps its history on the original series. ApplyStrict checks the
+// root write together with any changes to the selected piece.
+func (s *Server) habitHistoryOps(w http.ResponseWriter, r *http.Request, body, existing opsync.Entity, ts int64) ([]opsync.Op, bool) {
+	start, set := body["habit_start_date"]
+	if !set {
+		return nil, true
+	}
+	ctx, uid := r.Context(), userFrom(r.Context()).ID
+	today, err := s.userToday(ctx, uid)
+	if err != nil {
+		s.internal(w, err)
+		return nil, false
+	}
+	row := opsync.Entity{}
+	maps.Copy(row, existing)
+	maps.Copy(row, body)
+	if !habits.ValidHistoryStart(start, today) || !habits.IsHabit(row) {
+		writeError(w, http.StatusBadRequest, "invalid_input", "habit_start_date requires a habit and a date through today or null")
+		return nil, false
+	}
+	if opsync.IsNull(row["split_from"]) {
+		return nil, true
+	}
+	if existing == nil || body["split_from"] != nil {
+		writeError(w, http.StatusBadRequest, "invalid_input", "set habit_start_date separately from a split")
+		return nil, false
+	}
+	if pid := existing.String("project_id"); pid != "" {
+		_, _, role, err := s.sync.ProjectStatus(ctx, uid, pid)
+		if err != nil {
+			s.internal(w, err)
+			return nil, false
+		}
+		if !opsync.CanWrite(role, "task", "habit_start_date") {
+			writeError(w, http.StatusForbidden, "forbidden", "cannot edit this habit")
+			return nil, false
+		}
+	}
+	root := habits.HistoryRoot(existing, func(id string) opsync.Entity {
+		var parent opsync.Entity
+		parent, err = s.sync.Get(ctx, uid, "task", id)
+		return parent
+	})
+	if err != nil {
+		s.internal(w, err)
+		return nil, false
+	}
+	if root == nil {
+		writeError(w, http.StatusNotFound, "not_found", "original habit unavailable")
+		return nil, false
+	}
+	delete(body, "habit_start_date")
+	return fieldOps("task", root.String("id"), opsync.Entity{"habit_start_date": start}, ts), true
+}
 
 // The habits route (OpenSpec change habits-assistant, design D3): a habit's
 // numbers and days with the shapes of list_habits and get_habit, and logging a
@@ -93,7 +149,7 @@ func (s *Server) handleLogHabit(w http.ResponseWriter, r *http.Request) {
 	_, hasSet := body["set_amount"]
 	_, hasValue := body["value"]
 	if _, ok := body["state"]; !ok && !hasAmount && !hasSet && !hasValue {
-		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped, failed or clear), or amount or set_amount for an amount habit, or value for a measured habit")
+		writeError(w, http.StatusBadRequest, "invalid_input", "state: is required (done, tiny, skipped, failed, slipped or clear), or amount or set_amount for an amount habit, or value for a measured habit")
 		return
 	}
 	encrypted, err := s.keys().Enabled(ctx, uid)

@@ -11,7 +11,7 @@ order: 23
 
 <picture><source srcset="images/filter-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/filter-light.webp" alt="The New view page with the query (@call | @errand) & due <= 7 days and the matching tasks below."></picture>
 
-When the built-in views aren't enough, describe the tasks you want with a filter query and save the result as a view of your own. A view's menu can [make a routine](automations.md#turn-a-filter-into-a-rule) from it.
+Save a filter, [activity and habit cards](view-cards.md), or both. A filter can also [become a routine](automations.md#turn-a-filter-into-a-rule).
 
 ## Save your own views
 
@@ -25,7 +25,7 @@ Under a view's header (**Views › name**), the toolbar shows its conditions in 
 
 The **All** link next to **Views** (or <kbd>g</kbd> <kbd>v</kbd>) opens the list of all your saved views and boards, each with its count and **⋯** menu.
 
-Every saved view has the same menu, wherever you open it: the **⋯** button on its row in the sidebar or the views list, its header, or a dashboard. With a row focused, <kbd>.</kbd> (or <kbd>Shift</kbd>+<kbd>F10</kbd>) opens it too.
+Choose **⋯** beside a view in the sidebar, views list or header. On a focused row, press <kbd>.</kbd> or <kbd>Shift</kbd>+<kbd>F10</kbd>.
 
 - **Rename**, **Appearance…** (its icon) and **Pin to sidebar** (**Unpin from sidebar** once pinned), which adds it to **Favourites**; it stays in **Views** either way.
 - **Move up** and **Move down**, where the view can go; from **Favourites**, among your favourites.
@@ -36,7 +36,7 @@ Every saved view has the same menu, wherever you open it: the **⋯** button on 
 
 ## Build a dashboard
 
-A dashboard puts up to six panels side by side. A saved view shows its count and first ten tasks. An item card opens a stat, goal, measure, project or activity and shows its current value or progress.
+A dashboard holds six panels plus [activity and habit cards](view-cards.md). A saved view shows its count and first ten tasks. An item panel opens a stat, goal, measure, project or activity and shows its current value or progress.
 
 <picture><source srcset="images/dashboard-dark.webp" media="(prefers-color-scheme: dark)"><img src="images/dashboard-light.webp" alt="The Weekly review dashboard with three panels: Due this week, Deep work and Waiting on others."></picture>
 

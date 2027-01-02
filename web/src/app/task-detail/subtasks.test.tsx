@@ -231,7 +231,25 @@ describe('the quiet checklist', () => {
     const done = [...section(container).querySelectorAll('li')].filter((li) => li.querySelector('button[aria-pressed="true"]'))
     expect(done).toHaveLength(2)
     for (const li of done) expect(li.querySelectorAll('button')[1].className).toMatch(/text-faint line-through/)
+    const toggle = section(container).querySelector<HTMLButtonElement>('[data-subtasks-completed-toggle]')!
+    expect(toggle.textContent).toBe('Hide completed 2')
+    await click(toggle)
+    await waitFor(() => section(container).querySelectorAll('li').length === 3, 'only open subtasks')
+    expect(toggle.textContent).toBe('Show completed 2')
+    await click(toggle)
+    await waitFor(() => section(container).querySelectorAll('li').length === 5, 'the done ones shown')
     expect(section(container).querySelector<HTMLTextAreaElement>('textarea[aria-label="Add subtask"]')!.placeholder).toBe('Add a subtask')
+    await unmount()
+  })
+
+  it('a subtask ticked here stays in view when completed subtasks are shown', async () => {
+    const { container, unmount } = await open(await five())
+    await waitFor(() => section(container).textContent!.includes('2 of 5'))
+    await click(section(container).querySelector<HTMLButtonElement>('button[aria-label="Complete Prime"]')!)
+    await waitFor(() => section(container).textContent!.includes('3 of 5'))
+    const prime = section(container).querySelector<HTMLElement>('li:has(button[aria-label="Reopen Prime"])')!
+    expect(prime.hidden).toBe(false)
+    expect(section(container).querySelector('[data-subtasks-completed-toggle]')!.textContent).toBe('Hide completed 3')
     await unmount()
   })
 

@@ -24,7 +24,8 @@ import { describeDue, localDueOf, logicalToday } from '../../lib/dates'
 import { useLabels } from '../../lib/localData'
 import { useDateTimeFormat } from '../DateTimePrefsProvider'
 import { ladderTone } from '../rowTone'
-import { progressMap } from '../../lib/subtasks'
+import { progressMap, subtaskEstimate } from '../../lib/subtasks'
+import { formatMinutes } from '../../lib/duration'
 import { taskFlowOf } from '../../lib/flow'
 import { useFlowView } from '../../lib/useFlow'
 import { useLiveTasks } from '../../lib/liveTasks'
@@ -91,6 +92,8 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
   const flowView = useFlowView(all, useToday())
   // A subtask with subtasks of its own shows their progress, as a row in a list does (#2940).
   const nested = useMemo(() => progressMap(all ?? []), [all])
+  // What the subtasks at every depth are estimated at, and what is left (GitHub issue 3787).
+  const estimate = useMemo(() => subtaskEstimate(task.id, all ?? []), [all, task.id])
   const labels = useLabels()
   const labelMap = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels])
   const dt = useDateTimeFormat()
@@ -217,6 +220,13 @@ export function Subtasks({ task, items, progress, readOnly, boxed = false, add =
             {t('Subtasks')}
             {items.length > 0 && <span className="font-normal tabular-nums text-faint" data-subtask-count>{t('{done} of {total}', progress)}</span>}
           </h3>
+          {items.length > 0 && estimate && (
+            <span className="min-w-0 truncate tabular-nums text-faint" data-subtask-estimate>
+              {estimate.left > 0 && estimate.left < estimate.total
+                ? t('{left} left of {total}', { left: formatMinutes(estimate.left), total: formatMinutes(estimate.total) })
+                : t('{total} estimated', { total: formatMinutes(estimate.total) })}
+            </span>
+          )}
           {enabled && open.length > 0 && !selecting && <button type="button" className="touch-target text-accent" onClick={() => setManual(true)}>{t('Select')}</button>}
           {flow && (
             <span className="ms-auto" data-subtask-flow>

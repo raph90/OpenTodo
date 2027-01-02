@@ -10,7 +10,7 @@ import { describeDue, formatDate, logicalToday } from './dates'
 import { isOccurrenceRecord, planSkip, seriesRule } from './recurring'
 import { duePatch, refusedSeries, seriesDateRefusal, withNotMoved } from './seriesDates'
 import { lineageRows } from './lineageRows'
-import { editRedirected, editScopesHeld, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
+import { editRedirected, editScopesHeld, getDeviceId, keepsSubtasksNow, liveSubtree, parkTask, planParentsCompleted, pastScopeActive, planProject, planRecurrence, planReminders, planTask, planTaskEdit, planTaskParent, setRecurrence, trackingStops, updateTask, withStartTime, type Change } from './ops'
 import type { ReminderPhrase } from './nlp'
 import { assignableIn, currentUserId, memberName, membershipMap } from './sharing'
 import type { FilterContext } from './filter'
@@ -38,7 +38,7 @@ import { keepWorkspaceFor, Partition, readWorkspaceState, workspaceIdFor } from 
 import { resettable } from './moduleState'
 import type { NextChoice } from './method/rules'
 import { shortAddresses } from './shortAddress'
-import { taskPeople } from './people'
+import { taskPeople, waitingOn, WAITING_NAME_MAX } from './people'
 
 export interface UndoableResult {
   /** The undo entry (null when nothing changed). */
@@ -140,7 +140,7 @@ export async function completeUndoable(id: string, completed: boolean, opts: { n
   // What the caller's day also changes, in the same step (a habit day's instances, PR 192 review).
   if (opts.extra) changes.push(...opts.extra)
   // Completing ends the person's running entry on the task in the same step (time-tracking "Complete stops tracking").
-  if (completed && !task.completed_at) changes.push(...await trackingStops(id, now))
+  if (completed && !task.completed_at) changes.push(...await planParentsCompleted(changes, now), ...await trackingStops(id, now))
   // A caller that holds the tally lock (a planned day, PR 192 review) commits under it.
   const result = await apply(changes, tickLabel(task, completed), { tallyLocked: opts.tallyLocked })
   const done = completed && !task.completed_at && !!result.entry
@@ -174,18 +174,18 @@ async function reachesPast(task: Task, patch: Record<string, unknown>, held: boo
  * splits the series and has no Undo) and an Also past ones edit that writes past records (which
  * records its own step) go through updateTask as before.
  */
-async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string, held: boolean): Promise<UndoableResult> {
+async function seriesEditUndoable(id: string, patch: Partial<Task>, label: string, held: boolean, also: Change[] = []): Promise<UndoableResult> {
   const none = { entry: null, label: '' }
   const task = await db.tasks.get(id)
   const planned = task && !editRedirected(id, held) ? await planTaskEdit(id, patch) : null
   if (!task || !planned || await reachesPast(task, planned[0].patch, held)) {
     await updateTask(id, patch, { heldScopes: held })
-    return none
+    return also.length ? apply(also, label) : none
   }
   const changed = changedFields(task, patch)
-  if (!Object.keys(changed).length) return none
+  if (!Object.keys(changed).length) return also.length ? apply(also, label) : none
   const changes = await planTaskEdit(id, changed)
-  return changes ? apply(changes, label) : none
+  return changes ? apply([...changes, ...also], label) : none
 }
 
 /**
@@ -209,22 +209,23 @@ export async function recurrenceUndoable(id: string, input: string | null, opts:
  * One task's fields that updateTask writes as they are (no date, start or project rules), as
  * one step of undo history (OpenSpec change undo-estimate). Planned from the one row; a field
  * already at that value is left out and nothing at all records nothing. A repeating task's edit
- * carries to its series as one step (seriesEditUndoable).
+ * carries to its series as one step (seriesEditUndoable). `also` holds other entities' changes of
+ * the same step (a person's link, people D2).
  */
 /**
  * `held`: whether the panel's edit scopes were held as the edit began (fork: slot-dialog), read by
  * each entry point before its first await, so closing the slot dialog while it saves changes nothing.
  */
-async function plainEditUndoable(id: string, patch: Partial<Task>, label: string, held = editScopesHeld()): Promise<UndoableResult> {
+export async function plainEditUndoable(id: string, patch: Partial<Task>, label: string, also: Change[] = [], held = editScopesHeld()): Promise<UndoableResult> {
   const task = await db.tasks.get(id)
   if (!task) {
     await updateTask(id, patch, { heldScopes: held })
     return { entry: null, label: '' }
   }
-  if (task.recurrence) return seriesEditUndoable(id, patch, label, held)
+  if (task.recurrence) return seriesEditUndoable(id, patch, label, held, also)
   const changed = changedFields(task, patch)
-  if (!Object.keys(changed).length) return { entry: null, label: '' }
-  return apply([{ entity: 'task', entityId: id, patch: changed }], label)
+  const own: Change[] = Object.keys(changed).length ? [{ entity: 'task', entityId: id, patch: changed }] : []
+  return own.length || also.length ? apply([...own, ...also], label) : { entry: null, label: '' }
 }
 
 /** Set or with null clear one task's location, as one step of undo history (OpenSpec change undo-panel-extras). */
@@ -280,7 +281,7 @@ export async function titleUndoable(id: string, title: string): Promise<Undoable
   const clip = (s: string) => (s.length > 50 ? s.slice(0, 49) + '…' : s)
   const held = editScopesHeld()
   const from = (await db.tasks.get(id))?.title ?? ''
-  return plainEditUndoable(id, { title }, t('Renamed “{from}” → “{to}”', { from: clip(from), to: clip(title) }), held)
+  return plainEditUndoable(id, { title }, t('Renamed “{from}” → “{to}”', { from: clip(from), to: clip(title) }), [], held)
 }
 
 /**
@@ -388,7 +389,24 @@ export async function assigneeUndoable(id: string, assignee: string | null): Pro
   // The scope is captured before the first await; the label is awaited here, so a failed lookup rejects this promise.
   const held = editScopesHeld()
   const label = await assigneeLabel(assignee, await membershipMap())
-  return plainEditUndoable(id, { assignee_id: assignee }, label, held)
+  return plainEditUndoable(id, { assignee_id: assignee, ...NOT_WAITING }, label, [], held)
+}
+
+/** Writing a task's people ends waiting on someone outside the app (people-outside-the-app D2); unchanged fields are dropped. */
+export const NOT_WAITING = { waiting_on: '', waiting_since: null } as const
+
+/**
+ * Wait on someone outside the app (OpenSpec change people-outside-the-app, design D2):
+ * the name, today as the day it started, and no members, in one step of undo history;
+ * null stops waiting. The name is trimmed and cut to WAITING_NAME_MAX characters. A saved
+ * person picked for it brings their link, in the same step (`also`, people D2).
+ */
+export async function waitingOnUndoable(id: string, name: string | null, today = logicalToday(), also: Change[] = []): Promise<UndoableResult> {
+  const shown = (name ?? '').trim().slice(0, WAITING_NAME_MAX)
+  if (!shown) return plainEditUndoable(id, NOT_WAITING, t('Not waiting on anyone'))
+  const task = await db.tasks.get(id)
+  const same = task && waitingOn(task)?.toLocaleLowerCase() === shown.toLocaleLowerCase()
+  return plainEditUndoable(id, { assignee_id: null, co_assignees: [], waiting_on: shown, waiting_since: same ? task.waiting_since ?? today : today }, t('Waiting on {name}', { name: shown }), also)
 }
 
 /**
@@ -401,7 +419,7 @@ export async function peopleUndoable(id: string, people: readonly string[]): Pro
   const me = await currentUserId()
   const label = people.length < 2 ? await assigneeLabel(people[0] ?? null, memberships)
     : t('Assigned to {name}', { name: people.map((p) => (p === me ? t('You') : memberName(p, memberships) ?? t('Former member'))).join(', ') })
-  return plainEditUndoable(id, { assignee_id: people[0] ?? null, co_assignees: people.slice(1) }, label)
+  return plainEditUndoable(id, { assignee_id: people[0] ?? null, co_assignees: people.slice(1), ...NOT_WAITING }, label)
 }
 
 /**

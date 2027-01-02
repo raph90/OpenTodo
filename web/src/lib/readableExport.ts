@@ -26,10 +26,14 @@ export const COLLECTIONS: Readonly<Record<string, Entity>> = {
   places: 'place', themes: 'theme', user_prefs: 'user_prefs', review: 'review', project_prefs: 'project_prefs', memory: 'memory', forms: 'form',
   goals: 'goal', goal_links: 'goal_link', goal_metric_entries: 'goal_metric_entry', measures: 'measure', effects: 'effect', stats: 'stat',
   task_templates: 'task_template', tracker_sections: 'tracker_section',
+  people: 'person', person_links: 'person_link', circles: 'circle', person_ties: 'person_tie', person_touches: 'person_touch',
 }
 
 /** The kinds whose rows wait to upload and are not in the server's export yet are counted: sync first (design D2). */
-const UNSYNCED_KINDS: readonly Entity[] = ['project', 'section', 'label', 'view', 'field', 'task', 'note', 'goal', 'measure', 'stat', 'tracker_section', 'task_template']
+const UNSYNCED_KINDS: readonly Entity[] = [
+  'project', 'section', 'label', 'view', 'field', 'task', 'note', 'goal', 'measure', 'stat', 'tracker_section', 'task_template',
+  'person', 'circle', 'person_link', 'person_tie', 'person_touch',
+]
 
 export type ExportDoc = Record<string, unknown>
 type Row = Record<string, unknown>

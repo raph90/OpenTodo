@@ -3,14 +3,16 @@
 // popover with the summary, time, location and calendar name; for an event of a connected
 // calendar the popover holds the editor or says why it cannot be changed (loaded on open,
 // outside the first load). The grid's event blocks are calendar/EventBlock.tsx.
-import { hueFor, Icon, Popover } from '../ui'
-import { Suspense, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Dialog, hueFor, Icon, Popover } from '../ui'
+import { Suspense, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { lazy } from '../lib/lazy'
 import { formatTime as toHHMM } from '../lib/calendar'
-import { formatShort, formatTime as formatWallTime, localDueOf } from '../lib/dates'
+import { formatShort, formatTime as formatWallTime, localDueOf, logicalToday } from '../lib/dates'
+import { useRoute } from './router'
 import type { CalendarEvent, CalendarSubscription, CalendarWhen } from '../lib/types'
 import { t } from '../lib/i18n'
 import { formatMinutes } from '../lib/duration'
+import { claimsReveal, revealedEvent } from '../lib/eventSearch'
 
 /** Wall time of a timed point in the viewer's zone ("10:00"), or the date for all-day points. */
 function whenText(p: CalendarWhen, zone?: string): string {
@@ -32,7 +34,7 @@ export function eventLabel(ev: CalendarEvent, sub: CalendarSubscription | undefi
 function EventDetails({ ev, sub, zone, onDone, actions }: { actions?: ReactNode; ev: CalendarEvent; sub?: CalendarSubscription; zone?: string; onDone?: () => void }) {
   return (
     <div className="space-y-1 text-body" data-event-details>
-      <p className="font-medium text-strong">{ev.summary || t('Busy')}</p>
+      <p className="font-medium text-strong max-sm:hidden">{ev.summary || t('Busy')}</p>
       <p className="flex items-center gap-1.5 text-meta text-muted"><Icon name="clock" size="xs" />{eventTimeText(ev, zone)}</p>
       {ev.location && <p className="truncate ps-[18px] text-meta text-muted">{ev.location}</p>}
       {sub && (
@@ -44,6 +46,7 @@ function EventDetails({ ev, sub, zone, onDone, actions }: { actions?: ReactNode;
       {ev.access
         ? <Suspense fallback={null}><EventEditor ev={ev} zone={zone} onDone={onDone} /></Suspense>
         : <p className="text-meta text-faint">{t('From a subscribed calendar. Edit it in its own app.')}</p>}
+      <Suspense fallback={null}><EventPeople ev={ev} onDone={onDone} /></Suspense>
       {ev.link && <Suspense fallback={null}><EventTasks ev={ev} onDone={onDone} /></Suspense>}
       <Suspense fallback={null}><HideEventActions ev={ev} onDone={onDone} />{actions}</Suspense>
     </div>
@@ -58,16 +61,32 @@ const HideEventActions = lazy(() => import('./calendar/HideEvent').then((m) => (
 /** How long a touch holds an event before its popover opens (fork: hide-events), as a habit's long press. */
 const LONG_PRESS_MS = 500
 
+/** The saved people in the event and what is open with them (people-in-meetings D4), loaded when a popover opens. */
+const EventPeople = lazy(() => import('./calendar/EventPeople'))
+
 /** The tasks that follow the event and Add task (event-linked-tasks D4), loaded when a popover opens. */
 const EventTasks = lazy(() => import('./calendar/EventTasks'))
 
 /** An event's details popover, anchored to the button that toggles it. */
-export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, zone?: string, actions?: (close: () => void) => ReactNode) {
+export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, zone?: string, actions?: (close: () => void) => ReactNode, day?: string) {
   const ref = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const reveal = revealedEvent.use()
+  const route = useRoute()
+  useEffect(() => {
+    if (!reveal) return
+    // A block that cannot take the request closes its details (another event, or this one on
+    // another day), so dismissing the ones that open does not uncover them.
+    if (!claimsReveal(reveal, ev.id, route, logicalToday(), day)) { setOpen(false); return }
+    // Claimed once, on the chosen day: every mounted block of a multi-day event sees the request, the first there takes it.
+    if (revealedEvent.get() !== reveal) return
+    revealedEvent.set(null)
+    ref.current?.scrollIntoView?.({ block: 'center' })
+    setOpen(true)
+  }, [reveal, ev.id, route, day])
   const popover = (
-    <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-72" className="p-3" align="start">
+    <Popover open={open} onClose={close} anchor={ref} label={ev.summary || t('Event')} width="sm:w-80" className="p-3 max-sm:px-4" align="start">
       <EventDetails ev={ev} sub={sub} zone={zone} onDone={close} actions={open && actions?.(close)} />
     </Popover>
   )
@@ -97,17 +116,16 @@ export function useEventDetails(ev: CalendarEvent, sub?: CalendarSubscription, z
 }
 
 /** One all-day or multi-day event in a day's all-day strip. */
-export function EventChip({ ev, sub, zone }: { ev: CalendarEvent; sub?: CalendarSubscription; zone?: string }) {
-  const details = useEventDetails(ev, sub, zone)
+export function EventChip({ ev, sub, zone, day }: { ev: CalendarEvent; sub?: CalendarSubscription; zone?: string; day?: string }) {
+  const details = useEventDetails(ev, sub, zone, undefined, day)
   return (
     <>
       <button
         {...details.trigger}
         data-event-chip={ev.id}
         aria-label={eventLabel(ev, sub, zone)}
-        className={`flex w-full min-w-0 items-center gap-1 px-1.5 py-0.5 text-start text-hint ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block ui-block--row ui-block--event'} focus-visible:outline-2 focus-visible:outline-focus`}
+        className={`flex w-full min-w-0 items-center gap-1 px-1.5 py-0.5 text-start text-hint ${ev.free ? 'rounded-chip border border-dashed border-hue-solid text-hue' : 'ui-block--outline'} focus-visible:outline-2 focus-visible:outline-focus`}
       >
-        {!ev.free && <span aria-hidden className="ui-block-dot" />}
         <span className="truncate">{ev.summary || t('Busy')}</span>
       </button>
       {details.popover}
@@ -154,5 +172,39 @@ export function EventRow({ ev, start, end, sub, zone, variant = 'plan' }: { ev: 
       </button>
       {details.popover}
     </>
+  )
+}
+
+/**
+ * The details of the event Search opened when none of its blocks is drawn (an all-day strip past
+ * its cap, a folded strip, an overflowed day): claimed after the blocks, whose effects run first.
+ */
+export function RevealedEventFallback({ events, subMap, zone }: { events: readonly CalendarEvent[]; subMap: Map<string, CalendarSubscription>; zone?: string }) {
+  const reveal = revealedEvent.use()
+  const route = useRoute()
+  const [open, setShown] = useState<{ ev: CalendarEvent; at: string } | null>(null)
+  // Shown only on the view it opened on: going elsewhere (Go to Calendar (Week)) closes it.
+  const at = `${route.view}:${(route as { date?: string }).date ?? ''}`
+  const shown = open && open.at === at ? open.ev : null
+  // Cleared, not only hidden: coming back to the same day must not reopen it without a new reveal.
+  useEffect(() => { setShown((s) => (s && s.at !== at ? null : s)) }, [at])
+  // Another event revealed closes this one, whichever block or dialog then opens it.
+  useEffect(() => { if (reveal) setShown((s) => (s && s.ev.id !== reveal.id ? null : s)) }, [reveal])
+  const ev = reveal && claimsReveal(reveal, reveal.id, route, logicalToday()) ? events.find((e) => e.id === reveal.id) : undefined
+  useEffect(() => {
+    if (!ev) return
+    const frame = requestAnimationFrame(() => {
+      if (revealedEvent.get() !== reveal) return
+      revealedEvent.set(null)
+      setShown({ ev, at })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [ev, reveal, at])
+  if (!shown) return null
+  return (
+    <Dialog title={shown.summary || t('Event')} onClose={() => setShown(null)} data-revealed-event>
+      {/* Keyed by the event: choosing another one remounts the editor, whose fields start from the event. */}
+      <EventDetails key={shown.id} ev={shown} sub={subMap.get(shown.subscriptionId)} zone={zone} onDone={() => setShown(null)} />
+    </Dialog>
   )
 }

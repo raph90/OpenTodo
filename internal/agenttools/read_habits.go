@@ -73,7 +73,7 @@ func (r *Registry) habitToday(ctx context.Context, userID string, a args) (strin
 // habitOptions are what the habit numbers read besides the tasks
 // (habit-targets): the tallies the caller can read and their week start.
 func (r *Registry) habitOptions(ctx context.Context, userID string) (habits.Options, error) {
-	tallies, err := r.list(ctx, userID, "habit_tally", false)
+	tallies, err := r.liveTallies(ctx, userID)
 	if err != nil {
 		return habits.Options{}, err
 	}
@@ -191,11 +191,8 @@ func (r *Registry) habitAnswer(ctx context.Context, userID string, a args, writt
 	if err != nil {
 		return nil, err
 	}
-	lookup := snap.habitOf
-	if written {
-		lookup = snap.writtenHabitOf
-	}
-	t, err := lookup(id)
+	// An ended habit answers too, with its last days and the activities inside their check-ins (PR 218 review).
+	t, err := snap.writtenHabitOf(id)
 	if err != nil {
 		return nil, err
 	}

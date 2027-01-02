@@ -8,6 +8,7 @@
 // towards keeping a slot: a hole is better than a value cut away.
 import { useMemo } from 'react'
 import { useAnyTracked } from './timeEntries'
+import type { ListGroup } from './listGroups'
 import { originOf, rowOrigin } from './taskOrigin'
 import type { RowProperty, Task } from './types'
 
@@ -41,6 +42,22 @@ function filled(task: SlotFields, omitLabel: string | undefined, dateShown?: (ta
 }
 
 const ALL: readonly RowSlot[] = ['project', 'labels', 'estimate', 'date', 'assignee', 'origin']
+
+/** Inline habits join the list after task slots are computed. Their displayed
+ * times can be moved instances, not the series due time. */
+export function withHabitSlots(off: string, groups: readonly ListGroup[]): string {
+  const slots = new Set(off.split(' '))
+  for (const group of groups) {
+    if (!group.entries) continue
+    for (const { entry } of group.entries) {
+      if (entry.kind !== 'habit') continue
+      if (entry.time) slots.delete('date')
+      if (entry.task.project_id) slots.delete('project')
+      if (entry.task.estimate_minutes) slots.delete('estimate')
+    }
+  }
+  return [...slots].join(' ')
+}
 
 /**
  * The list's unused slots as the row's `slotsOff` value, space separated ("" when every

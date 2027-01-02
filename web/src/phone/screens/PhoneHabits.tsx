@@ -17,7 +17,7 @@ import { t } from '../../lib/i18n'
 import type { Task } from '../../lib/types'
 import { Button, EmptyState, Icon, IconButton, ListGroupHeader, PageBody, PageHeader, type HueName } from '../../ui'
 import { act } from '../../app/actionError'
-import { ActionMenu, AmountHost, cardMeasureText, CheeringSection, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, InvitationsSection, PartnerPage, STARTERS, TargetBar, TogetherSection, checkInInstanceWithUndo, checkInItems, checkStateOf, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, togetherIds, useHabitsModel, usePartners, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
+import { ActionMenu, AmountHost, cardMeasureText, CheeringSection, DayMark, DoneToday, Thread, HabitTile, tileTitle, TrendChange, useDoneSplit, CheckInNote, DayNoteHost, DayStrip, GraduatedGroup, GROUP_TITLE, HabitPage, HabitsOff, InvitationsSection, PartnerPage, STARTERS, TargetBar, TogetherSection, checkInInstanceWithUndo, checkInItems, checkStateOf, habitMoveItems, type HabitPlace, onCheck, openDayNote, openHabit, openHabitForm, openSetAmount, pickDay, progressText, threadDaysOf, togetherIds, useHabitsModel, usePartners, useInstancesView, type ActionItem, type CheckState, type InstancesView } from '../../app/habits/shared'
 import { holdForRow } from '../../app/task-list/rowHold'
 import { useToday } from '../../app/useViews'
 import { habitTrends } from '../../lib/trends'
@@ -46,7 +46,7 @@ function pastItems(series: Task, day: DayCell | undefined): ActionItem[] {
   ]
 }
 
-function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { series: Task; rows: readonly Task[]; day: string; today: string; opts: HabitOptions; hue: HueName; instances: InstancesView }) {
+function PhoneHabitRow({ series, rows, day, today, opts, hue, place, instances }: { series: Task; rows: readonly Task[]; day: string; today: string; opts: HabitOptions; hue: HueName; place?: HabitPlace; instances: InstancesView }) {
   const [menu, setMenu] = useState(false)
   const row = useRef<HTMLLIElement>(null)
   const title = series.title || t('Untitled')
@@ -73,7 +73,7 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
     if (goal > 0) return openSetAmount(series.id, day)
     const key = selected && dayKey(selected)
     if (!key) return
-    if (avoid) return act(pickDay(series.id, key, state === 'slipped' ? 'clear' : 'slipped'))
+    if (avoid) return act(pickDay(series.id, key, kept ? 'slipped' : 'clear'))
     act(pickDay(series.id, key, kept ? 'clear' : 'done'))
   }
   const items: ActionItem[] = [
@@ -81,6 +81,8 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
     { kind: 'action', id: 'open', label: t('Open'), icon: 'panel-right', onSelect: () => openHabit(series.id) },
     { kind: 'action', id: 'edit', label: t('Edit…'), icon: 'pencil', onSelect: () => openHabitForm({ taskId: series.id }) },
   ]
+  // Move up and Move down within the part, on today's list (habit-own-order D3).
+  const moves = past ? [] : habitMoveItems(series.id, place, false)
   const measure = cardMeasureText(stats, series.habit_unit)
   const facts = [series.habit_anchor, measure].filter(Boolean).join(' · ')
   const notes = useMemo(() => noteDatesOf(series, rows), [series, rows])
@@ -109,12 +111,12 @@ function PhoneHabitRow({ series, rows, day, today, opts, hue, instances }: { ser
         {!past && bar && <span className="mt-1 min-w-0 max-w-full overflow-hidden" data-phone-week><TargetBar thread={bar} /></span>}
       </button>
       <button type="button" onClick={tap} data-check-in={series.id} data-kept={kept || undefined} data-later={!past && check === 'later' || undefined}
-        aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : t('Clear slip for {title}', { title })) : t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
+        disabled={avoid && (!selected || !editableDay(selected, today))} aria-label={avoid ? (kept ? t('Log slip for {title}', { title }) : state === 'slipped' ? t('Clear slip for {title}', { title }) : `${t('Clear')}: ${title}`) : t('Check in {title}', { title })} aria-pressed={goal > 0 ? undefined : kept}
         className="press-selected flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-clip-content p-2 focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-focus">
         <DayMark state={state} later={!past && check === 'later'} share={share} size="xl" />
       </button>
       {/* The hold's menu, also a button for a keyboard or a screen reader (the hold is touch only). */}
-      <ActionMenu label={t('More ways to check in {title}', { title })} title={title} open={menu} onOpenChange={setMenu} anchor={row} groups={[{ items }]}
+      <ActionMenu label={t('More ways to check in {title}', { title })} title={title} open={menu} onOpenChange={setMenu} anchor={row} groups={[{ items }, { items: moves }].filter((g) => g.items.length > 0)}
         trigger={<span className="sr-only">{t('More ways to check in {title}', { title })}</span>} triggerClassName="sr-only" />
       </div>
       {/* "How did it go?" under the card after a check-in (habit-notes D2). */}
@@ -171,7 +173,8 @@ export function PhoneHabits({ id, partner }: { id?: string; partner?: string }) 
           <ListGroupHeader title={GROUP_TITLE[g]()} />
           <ul className="space-y-2">
             {items.map((x) => (
-              <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances} />
+              <PhoneHabitRow key={x.id} series={x} rows={model.rowsOf(x)} day={day} today={today} opts={model.opts} hue={model.hue(x)} instances={instances}
+                place={{ part: items.map((y) => y.id), move: model.move }} />
             ))}
           </ul>
         </section>

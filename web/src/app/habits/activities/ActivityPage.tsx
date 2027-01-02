@@ -4,8 +4,10 @@
 import { useState } from 'react'
 import { amountText } from '../../../lib/activities'
 import { deleteActivity } from '../../../lib/activityActions'
+import { linkedSource } from '../../../lib/linkedActivities'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { useFeature } from '../../../lib/features'
+import { useCheckInSeries } from '../../../lib/liveData'
 import { TimeTab } from '../../task-detail/TimeTab'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
@@ -16,6 +18,7 @@ import { showUndoToast } from '../../bulk/toastStore'
 import { navigate } from '../../router'
 import { habitHue } from '../habitText'
 import { ActivityForm } from './ActivityForm'
+import { ActivityLinks } from './ActivityLinks'
 import { ActivityMaps } from './ActivityMaps'
 import { EffectsEditor } from './EffectsEditor'
 import { LogDialog, type LogMode } from './LogDialog'
@@ -38,6 +41,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState<LogMode | null>(null)
   const activity: Task | undefined = model.activities.find((a) => a.id === id)
+  const checkInSeries = useCheckInSeries(model.tallies.flatMap((r) => r.series_id === id && r.checkin_id ? [r.checkin_id] : []))
   const back = { label: t('Activities'), onClick: () => navigate({ view: 'habits', tab: 'activities' }) }
   if (!activity) {
     return (
@@ -48,6 +52,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
     )
   }
   const unit = activity.habit_unit ?? ''
+  const editingLog = asking?.kind === 'entry' ? model.activities.find((a) => a.id === asking.entry.series_id) : activity
   const totals = model.totals(activity.id)
   const days = Array.from({ length: DAYS }, (_, i) => addDaysISO(model.today, i - DAYS + 1))
   const values = days.map((d) => totals.get(d) ?? 0)
@@ -60,6 +65,18 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
     entries.set(row.date, day)
   }
   for (const day of entries.values()) day.sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
+  // A log inside a habit's check-in names the habit (checkin-activities).
+  const habitOf = (row: HabitTally) => {
+    if (!row.checkin_id) return null
+    // The record may be taken back; the habit it names must still be visible.
+    const seriesId = checkInSeries.get(row.checkin_id)
+    const series = seriesId ? model.tasks.find((x) => x.id === seriesId) : undefined
+    return series?.title || null
+  }
+  const fromHabit = (row: HabitTally) => {
+    const habit = habitOf(row)
+    return habit && <span className="text-muted" data-entry-from-habit> · {t('from {habit}', { habit })}</span>
+  }
   const history = [...totals].filter(([d, v]) => v > 0 && d <= model.today).sort((a, b) => b[0].localeCompare(a[0]))
   return (
     <PageBody width="form" data-activity-page={id}>
@@ -90,38 +107,67 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
         <ListGroupHeader title={t('Moves')} />
         <EffectsEditor source={activity} effects={model.effectsOf(activity.id)} measures={model.measures} goals={model.goals} stats={model.stats} />
       </section>
+      <ActivityLinks activity={activity} model={model} />
       <ActivityMaps today={model.today} totals={totals} unit={unit} hue={habitHue(activity)} />
       {history.length > 0 && (
         <section aria-label={t('History')}>
           <ListGroupHeader title={t('History')} />
           <ul className="space-y-1" data-activity-history>
-            {history.map(([date, total]) => (
+            {history.map(([date, total]) => {
+              const logs = entries.get(date) ?? []
+              const only = logs.length === 1 && !linkedSource(logs[0]) && logs[0].count === total ? logs[0] : null
+              // A day with one log is that log: one row, which edits it.
+              if (only) return (
+                <li key={date}>
+                  <button type="button" data-activity-entry={only.id} data-activity-history-day={date} onClick={() => setAsking({ kind: 'entry', entry: only })}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
+                    <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="tabular-nums text-strong">{amountText(total, unit)}</span>{fromHabit(only)}
+                      {only.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{only.note}</span>}
+                    </span>
+                    {only.device.includes(':log:') && only.created_at ? <span className="shrink-0 tabular-nums text-muted">{formatInstant(only.created_at, 'time')}</span> : null}
+                    <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
+                  </button>
+                </li>
+              )
+              return (
               <li key={date}>
                 <button type="button" onClick={() => setAsking({ kind: 'total', date, total })} data-activity-history-day={date}
                   className="flex min-h-8 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
                   <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
                   <span className="flex-1 tabular-nums text-strong">{amountText(total, unit)}</span>
                 </button>
-                {entries.get(date)?.map((row) => (
+                {entries.get(date)?.map((row) => {
+                  const source = linkedSource(row)
+                  const from = source && model.activities.find((a) => a.id === source.series_id)
+                  if (source && from) return (
+                    <Button key={row.id} variant="ghost" size="sm" data-linked-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: source })}>
+                      {t('{amount} from {activity}', { amount: amountText(row.count, unit), activity: from.title })}
+                    </Button>
+                  )
+                  return (
                   <button type="button" key={row.id} data-activity-entry={row.id} onClick={() => setAsking({ kind: 'entry', entry: row })}
                     className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
                     <span className="w-24 shrink-0 tabular-nums text-muted">
                       {row.device.includes(':log:') && row.created_at ? formatInstant(row.created_at, 'time') : t('Earlier log')}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>
+                      <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>{fromHabit(row)}
                       {row.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{row.note}</span>}
                     </span>
                     <Icon name="pencil" size="sm" className="shrink-0 text-muted" />
                   </button>
-                ))}
+                  )
+                })}
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
       )}
       {editing && <ActivityForm activity={activity} opensPage={false} onClose={() => setEditing(false)} />}
-      {asking && <LogDialog activity={activity} mode={asking} today={model.today} onClose={() => setAsking(null)} />}
+      {asking && editingLog && <LogDialog activity={editingLog} mode={asking} today={model.today} onClose={() => setAsking(null)} />}
     </PageBody>
   )
 }

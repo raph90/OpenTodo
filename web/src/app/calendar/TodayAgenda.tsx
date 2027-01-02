@@ -4,7 +4,7 @@
 // calendar's details popover (D6). The per-device "Calendars" toggle of the grid does
 // not apply here; disabled subscriptions and calendars hidden in the workspace never show
 // (D4, calendars-per-workspace).
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { Suspense, useEffect, useMemo, type ReactNode } from 'react'
 import { allDayEvents, eventBlocks, formatTime as toHHMM, type EventBlock } from '../../lib/calendar'
 import { cachedWindow, covers, eventsStatus, refreshEvents, STALE_MS, type DayRange } from '../../lib/calendarFeeds'
 import { formatTime as formatWallTime } from '../../lib/dates'
@@ -14,10 +14,12 @@ import { lazy } from '../../lib/lazy'
 import { useCachedEventsWindow, useVisibleCalendarEvents } from '../../lib/liveData'
 import { useUserPrefsRow } from '../../lib/localData'
 import { useOnline } from '../../lib/online'
+import { usePeopleEnabled } from '../../lib/peoplePrefs'
 import type { CalendarEvent, CalendarSubscription } from '../../lib/types'
 import { todayEventsShown } from '../../lib/userPrefs'
-import { hueFor } from '../../ui'
+import { hueFor, ListGroupHeader } from '../../ui'
 import { useEventDetails } from '../CalendarEvents'
+import { groupKey, setGroupCollapsed, useCollapsedGroups } from '../collapsedGroups'
 import { CalendarStatus } from './CalendarStatus'
 import { useNowMinutes } from './useNowMinutes'
 import { resettable } from '../../lib/moduleState'
@@ -52,6 +54,9 @@ export interface TodayCalendar {
   status: ReturnType<typeof eventsStatus> | null
   fetchedAt?: number
 }
+
+/** The faces of the saved people in an event (people-briefing D2), loaded while People is on. */
+const EventFaces = lazy(() => import('../people/EventFaces'))
 
 /**
  * Today's events of enabled subscriptions. While `active` (Today is open) it asks for a fresh
@@ -122,6 +127,7 @@ export function AgendaEvent({ ev, sub, zone, className, data, children, extra, t
  */
 export function TimedEvent({ b, sub, zone, past, today }: { today?: string; b: EventBlock; sub?: CalendarSubscription; zone?: string; past: boolean }) {
   const ev = b.event
+  const faces = usePeopleEnabled() && !!today
   return (
     <AgendaEvent ev={ev} sub={sub} zone={zone} today={today} data={{ 'data-agenda-event': ev.id, 'data-free': ev.free || undefined, 'data-past': past || undefined }}
       className={`flex w-full items-center gap-2 px-2 py-1 text-meta ${shape(ev.free, past)}`}
@@ -130,6 +136,7 @@ export function TimedEvent({ b, sub, zone, past, today }: { today?: string; b: E
       <span className="shrink-0 whitespace-nowrap tabular-nums">{formatWallTime(toHHMM(b.start))}–{formatWallTime(toHHMM(b.end))}</span>
       <span className="min-w-0 truncate font-medium">{ev.summary || t('Busy')}</span>
       {ev.location && <span className="min-w-0 flex-1 truncate text-hint">{ev.location}</span>}
+      {faces && <Suspense fallback={null}><EventFaces ev={ev} /></Suspense>}
     </AgendaEvent>
   )
 }
@@ -141,17 +148,23 @@ function shape(free: boolean, past: boolean): string {
 }
 
 /** All-day chips, then timed rows in start order (today-agenda). Shared by Today and Upcoming. */
-export function AgendaEvents({ allDay, timed, subMap, zone, today }: {
+export function AgendaEvents({ allDay, timed, subMap, zone, today, upcomingDate }: {
   today?: string
+  upcomingDate?: string
   allDay: CalendarEvent[]
   timed: EventBlock[]
   subMap: Map<string, CalendarSubscription>
   zone?: string
 }) {
   const now = useNowMinutes()
+  const view = upcomingDate ? 'upcoming' : 'today'
+  const key = upcomingDate ? `calendar:${upcomingDate}` : 'calendar'
+  const collapsed = useCollapsedGroups().has(groupKey(view, key))
   return (
     <>
-      {allDay.length > 0 && (
+      <ListGroupHeader title={t('Calendar')} level={upcomingDate ? 3 : 2} collapsed={collapsed}
+        onToggle={() => setGroupCollapsed(view, key, !collapsed)} />
+      {!collapsed && allDay.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" data-agenda-all-day>
           {allDay.map((ev) => {
             const sub = subMap.get(ev.subscriptionId)
@@ -168,7 +181,7 @@ export function AgendaEvents({ allDay, timed, subMap, zone, today }: {
           })}
         </ul>
       )}
-      {timed.length > 0 && (
+      {!collapsed && timed.length > 0 && (
         <ul className="space-y-1" data-agenda-timed>
           {timed.map((b) => <li key={b.id}><TimedEvent b={b} sub={subMap.get(b.event.subscriptionId)} zone={zone} past={b.end <= now} today={today} /></li>)}
         </ul>

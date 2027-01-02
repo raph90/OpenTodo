@@ -3,7 +3,9 @@
 import { addDaysISO, weekStartOf } from './dates'
 import { formatMinutes } from './duration'
 import { averageOf, averageScore, averageSettings, averageSource, isAverageGoal, type AverageResult } from './goalAverage'
+import { projectSubtree } from './projectSubtree'
 import { plainTask } from './recurring'
+import { goalRelationships } from './goalRelationships'
 import { dayStateOf } from './habitDay'
 import { habitRowsOf, habitTarget, periodStart, type HabitOptions } from './habits'
 import type { Goal, GoalLink, GoalMetricEntry, Label, Project, Task, Effect } from './types'
@@ -14,6 +16,7 @@ export const DURATION_UNIT = 'h:mm'
 export type GoalPeriod = 'week' | 'month' | 'quarter' | 'year' | 'whole'
 
 export interface GoalEvalContext {
+  relationships?: ReturnType<typeof goalRelationships>
   goals: readonly Goal[]
   links: readonly GoalLink[]
   entries: readonly GoalMetricEntry[]
@@ -30,8 +33,11 @@ export interface GoalEvalContext {
 }
 
 export interface GoalItemScore {
+  childProgress?: number
   id: string
   kind: 'task' | 'habit' | 'project' | 'label' | 'metric' | 'subgoal'
+  /** What a linked item points at: the habit, task, project or label (its link is `id`). */
+  target?: string
   label: string
   score: number // 0..1
   weight: number
@@ -41,6 +47,7 @@ export interface GoalItemScore {
 }
 
 export interface GoalEvaluation {
+  carry?: boolean
   progress: number // 0..1
   expectedPace: number // 0..1
   onPace: boolean
@@ -167,7 +174,7 @@ export function scoreHabitForGoal(
     if (st === 'done' || st === 'tiny') {
       kept++
       total++
-    } else if (st === 'failed' || (date < today && (st === 'missed' || st === 'partial' || st === 'pending'))) {
+    } else if (st === 'failed' || st === 'slipped' || (date < today && (st === 'missed' || st === 'partial' || st === 'pending'))) {
       total++
     } else continue
     record?.(addDaysISO(date, 1), kept / total)
@@ -291,7 +298,12 @@ export function evaluateGoal(
   today: string = new Date().toISOString().slice(0, 10),
   visited: Set<string> = new Set(),
   within?: { start: string; end: string },
+  relationships = ctx.relationships ?? goalRelationships(ctx.goals, ctx.links),
+  cache = new Map<string, GoalEvaluation>(),
 ): GoalEvaluation {
+  const key = JSON.stringify([goal.id, period, within?.start, within?.end])
+  const cached = cache.get(key)
+  if (cached) return cached
   const dates = goal.metric_kind && !goal.start_date ? { ...goal, start_date: metricStartDate(goal, ctx.entries, today) } : goal
   let { start, end } = periodWindow(dates, period, today)
   // A window on a goal measured by linked items: the last 7×N days up to today, within its dates (goal-live-progress D3).
@@ -331,54 +343,58 @@ export function evaluateGoal(
   const myLinks = ctx.links.filter((l) => !l.deleted_at && l.goal_id === goal.id)
 
   let direct = ctx.directTasks
-  const childWeights = new Map<string, number>()
   for (const link of myLinks) {
     const weight = link.weight > 0 ? link.weight : 1
-    if (link.target_kind === 'subgoal') {
-      // The parent relationship determines membership. A link supplies only its weight.
-      childWeights.set(link.target_id, weight)
-    } else if (link.target_kind === 'habit') {
+    if (link.target_kind === 'habit') {
       const series = ctx.tasks.find((t) => t.id === link.target_id && !t.deleted_at)
       if (!series) continue
       const r = scoreHabitForGoal(series, rowsOf(series), start, end, today, ctx.habitOpts, ctx.record?.bind(null, link.id))
-      items.push({ id: link.id, kind: 'habit', label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
+      items.push({ id: link.id, kind: 'habit', target: link.target_id, label: series.title, score: r.score, weight, detail: `${r.kept}/${r.total}` })
     } else if (link.target_kind === 'task') {
       direct ??= goalTasks(ctx.allTasks ?? ctx.tasks)
       const task = direct.get(link.target_id)
       if (!task) continue
       const score = task.completed_at ? 1 : 0
-      items.push({ id: link.id, kind: 'task', label: task.title, score, weight, detail: `${score}/1` })
+      items.push({ id: link.id, kind: 'task', target: link.target_id, label: task.title, score, weight, detail: `${score}/1` })
     } else if (link.target_kind === 'project') {
       const proj = ctx.projects.find((p) => p.id === link.target_id && !p.deleted_at)
       if (!proj) continue
-      const r = scoreTasksForGoal(ctx.tasks, (t) => t.project_id === proj.id)
-      items.push({ id: link.id, kind: 'project', label: proj.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
+      // With its sub-projects, at every depth (goal-plan-linked-items).
+      const tree = projectSubtree(proj.id, ctx.projects)
+      tree.add(proj.id)
+      const r = scoreTasksForGoal(ctx.tasks, (t) => !!t.project_id && tree.has(t.project_id))
+      items.push({ id: link.id, kind: 'project', target: link.target_id, label: proj.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
     } else if (link.target_kind === 'label') {
       const lbl = ctx.labels.find((l) => l.id === link.target_id && !l.deleted_at)
       if (!lbl) continue
       const r = scoreTasksForGoal(ctx.tasks, (t) => t.labels.includes(lbl.id))
-      items.push({ id: link.id, kind: 'label', label: lbl.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
+      items.push({ id: link.id, kind: 'label', target: link.target_id, label: lbl.name, score: r.score, weight, detail: `${r.done}/${r.total}` })
     }
   }
 
+  const carry = carriesReading(goal) || (goal.metric_kind === 'latest' && relationships.contributing.has(goal.id))
   if (averaging) {
     // The calendar period itself: averageOf clamps it to the goal's dates and a parent's window.
     const r = scoreAverageForGoal(goal, ctx, today, period === 'whole' ? undefined : calendarWindow(period, today), within)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   } else if (goal.metric_kind) {
     // A parent's window bounds every kind, carried readings too (D3); deadline pace keeps the goal's own dates.
-    const r = carriesReading(goal)
+    const r = carry
       ? scoreMetricForGoal(goal, ctx.entries, within && within.start > (goal.start_date ?? '') ? within.start : goal.start_date ?? '', within && within.end < today ? within.end : today, ctx.record)
       : scoreMetricForGoal(goal, ctx.entries, within && within.start > pace.start ? within.start : pace.start, end < pace.end ? end : pace.end, ctx.record)
     items.push({ id: `${goal.id}:metric`, kind: 'metric', label: goal.metric_unit || 'Metric', ...r, weight: 1 })
   }
 
-  const children = ctx.goals.filter((g) => !g.deleted_at && g.parent_id === goal.id && g.counts_towards_parent)
-  for (const child of children) {
-    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited, windowed || within ? { start, end } : undefined)
+  const children = relationships.children.get(goal.id)
+  for (const child of children ? ctx.goals : []) {
+    const edge = children?.get(child.id)
+    if (!edge?.contributes) continue
+    const shared = (relationships.parents.get(child.id)?.length ?? 0) > 1
+    const scope = windowed || within || ((!edge.legacy || shared) && goal.target_date) ? { start, end } : undefined
+    const ev = evaluateGoal(child, ctx, subgoalPeriod(goal, child, period), today, nextVisited, scope, relationships, cache)
     const target = successPercent(child) ?? 100
     const score = clamp01(ev.progress * 100 / target)
-    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, average: ev.items.length === 1 && ev.items[0].kind === 'metric' ? ev.items[0].average : undefined, weight: childWeights.get(child.id) ?? 1, detail: `${Math.round(ev.progress * 100)}%` })
+    items.push({ id: child.id, kind: 'subgoal', label: child.title, score, childProgress: ev.progress, average: ev.items.length === 1 && ev.items[0].kind === 'metric' ? ev.items[0].average : undefined, weight: edge.weight, detail: `${Math.round(ev.progress * 100)}%` })
   }
 
   let progress = 0
@@ -393,5 +409,7 @@ export function evaluateGoal(
   const alone = averaging && items.length === 1 ? items[0].average?.result : undefined
   const onPace = goal.done_at > 0 || (alone ? alone.achieving : progress >= expectedPace - (threshold === null ? 0.001 : Number.EPSILON))
 
-  return { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items }
+  const result = { progress, expectedPace, onPace, windowStart: start, windowEnd: end, items, carry }
+  cache.set(key, result)
+  return result
 }
