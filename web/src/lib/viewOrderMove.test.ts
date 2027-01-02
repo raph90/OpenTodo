@@ -6,7 +6,8 @@ import { createProject, createTask, mutate, resetDeviceId, setTaskCompleted, upd
 import { createLabel } from './labels'
 import { createView } from './views'
 import { undoBatch } from './undo'
-import { dropInViewGroup, moveInViewOrder, stepInViewOrder } from './viewOrderMove'
+import { labelColumnKey } from './labelBoard'
+import { dropInLabelColumn, dropInViewGroup, moveInViewOrder, stepInViewOrder } from './viewOrderMove'
 import type { Task } from './types'
 import { addDaysISO, logicalToday } from './dates'
 
@@ -87,6 +88,37 @@ beforeEach(() => {
 async function tasksOf(ids: string[]): Promise<Task[]> {
   return (await db.tasks.bulkGet(ids)).filter((x): x is Task => !!x)
 }
+
+describe('label board drops', () => {
+  it('allows a viewer to reorder but refuses a label change even with a placement', async () => {
+    const parent = await createLabel({ name: 'Work' })
+    const child = await createLabel({ name: 'Calls' })
+    await db.labels.update(child, { parent_id: parent })
+    const a = await createTask({ title: 'A', labels: [parent] })
+    const b = await createTask({ title: 'B', labels: [parent], project_id: 'launch' })
+    const tasks = await tasksOf([a, b])
+    await db.memberships.put({ projectId: 'launch', role: 'viewer', ownerId: 'ana', members: [] })
+    await db.outbox.clear()
+    expect(await dropInLabelColumn(parent, tasks, b, labelColumnKey(child), { before: a })).toBeNull()
+    expect(await db.outbox.count()).toBe(0)
+    expect((await dropInLabelColumn(parent, tasks, b, labelColumnKey(null), { before: a }))?.entry).toBeTruthy()
+    expect((await db.outbox.toArray()).map((o) => o.field)).toEqual(['manual_order'])
+  })
+
+  it('rejects a stale column from another workspace', async () => {
+    const parent = await createLabel({ name: 'Work' })
+    const child = await createLabel({ name: 'Calls' })
+    const other = await createLabel({ name: 'Other' })
+    const id = await createTask({ title: 'A', labels: [parent] })
+    await db.labels.update(child, { parent_id: parent })
+    await db.workspaces.put({ id: 'side', name: 'Side', default: false, role: 'owner', ownerId: 'me', icon: '', color: '' })
+    await db.labels.update(other, { parent_id: parent, workspace_id: 'side' })
+    await db.outbox.clear()
+    expect(await dropInLabelColumn(parent, await tasksOf([id]), id, labelColumnKey(other))).toBeNull()
+    expect(await db.outbox.count()).toBe(0)
+    expect((await dropInLabelColumn(parent, await tasksOf([id]), id, labelColumnKey(child)))?.entry).toBeTruthy()
+  })
+})
 
 describe('moveInViewOrder', () => {
   it('writes the label page order in one op, switches nothing else and leaves task positions alone', async () => {

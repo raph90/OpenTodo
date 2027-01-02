@@ -11,7 +11,8 @@ import { CALENDAR_COMPLETED_META_KEY, DEFAULT_GRID_PREFS, GRID_PREFS_META_KEY, n
 import { hiddenIn, readCalendarsHidden } from './calendarVisibility'
 import { logicalToday } from './dates'
 import { isEventHidden, readEventsHidden } from './eventVisibility'
-import { useAllLabels, useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
+import { labelBoardShape } from './labelBoard'
+import { useAllLabels, useLabelWorkspaceOf, useUserPrefsRow, useWorkspaceStateLoaded } from './localData'
 import { compareByPosition } from './ordering'
 import { loadCollapsedSections, loadLabelLayout, loadListColumns, loadProjectCompleted, loadViewMode, type LabelLayout, type ProjectCompleted, type ProjectViewMode } from './sections'
 import type { CalendarEvent, CalendarSubscription, ProjectPrefs, Section, Task } from './types'
@@ -71,7 +72,8 @@ export function useLabelLayout(labelId: string | null): LabelLayout {
 export function useLabelBoardShown(labelId: string | null): boolean {
   const layout = useLabelLayout(labelId)
   const labels = useAllLabels()
-  return useMemo(() => !!labelId && layout === 'board' && labels.some((l) => l.parent_id === labelId && !l.deleted_at), [labelId, layout, labels])
+  const wsOf = useLabelWorkspaceOf()
+  return useMemo(() => !!labelId && layout === 'board' && !!labelBoardShape(labelId, labels, wsOf), [labelId, layout, labels, wsOf])
 }
 
 /** The project's layout once read, with the project it is for (undefined while reading): a caller can wait for it (native-lists-android D5). */

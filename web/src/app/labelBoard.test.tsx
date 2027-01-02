@@ -181,6 +181,20 @@ describe('the label board', () => {
     await r.unmount()
   })
 
+  it('keeps a viewer card in its column on Shift+→', async () => {
+    const f = await work()
+    await db.tasks.update(f.plan, { project_id: 'shared' })
+    await db.memberships.put({ projectId: 'shared', role: 'viewer', ownerId: 'ana', members: [] })
+    await saveLabelLayout(f.w, 'board')
+    const r = await open(f.w, `[data-task-id="${f.plan}"]`)
+    await click(card(r.container, f.plan).querySelector('[data-row-open]')!)
+    await waitFor(() => card(r.container, f.plan).getAttribute('aria-current') === 'true', 'selected')
+    await key(document.activeElement ?? document.body, 'ArrowRight', { shiftKey: true })
+    await flush()
+    expect(await labelsOf(f.plan)).toEqual([f.w])
+    await r.unmount()
+  })
+
   it('Shift+→ moves the selected card to the next column', async () => {
     const f = await work()
     await saveLabelLayout(f.w, 'board')

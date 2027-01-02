@@ -1,7 +1,7 @@
 // A label's board (OpenSpec change nested-labels, design D7): "No sublabel", then one
 // column per direct sublabel in sidebar order. A task sits in the first column whose
 // subtree holds one of its labels; a drop swaps the old column's labels for the new one's.
-import { labelTree } from './labels'
+import { labelTree, type WorkspaceOf } from './labels'
 import type { ListColumn } from './listGroups'
 import { flattenTree } from './tree'
 import type { Label, Task } from './types'
@@ -19,8 +19,8 @@ export interface LabelBoardShape {
 }
 
 /** The board's shape, or null for a label without sublabels. */
-export function labelBoardShape(labelId: string, labels: readonly Label[]): LabelBoardShape | null {
-  const node = labelTree(labels).nodes.get(labelId)
+export function labelBoardShape(labelId: string, labels: readonly Label[], wsOf?: WorkspaceOf): LabelBoardShape | null {
+  const node = labelTree(labels, wsOf).nodes.get(labelId)
   if (!node?.children.length) return null
   return { labelId, children: node.children.map((c) => ({ label: c.item, subtree: new Set(flattenTree([c]).map((n) => n.id)) })) }
 }

@@ -9,7 +9,7 @@ import { lazy } from '../../lib/lazy'
 import { setCompletedDisplay } from '../../lib/completedDisplay'
 import { takeRowMenuRequest, takeRowPickerRequest, takeSelectRequest, reportSelecting, useRowMenuRequest, useRowPickerRequest, useSelectRequest } from '../../lib/surfaceRequests'
 import { withoutLate } from '../../lib/briefing'
-import { DONE_OPEN_KEY, subLabelTrail, subProjectLead } from '../../lib/listGroups'
+import { DONE_OPEN_KEY, hasSubLabelTasks, subLabelTrail, subProjectLead } from '../../lib/listGroups'
 import { LOGBOOK_PAGE } from '../../lib/logbook'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import type { AccountRole } from '../../lib/types'
@@ -190,7 +190,7 @@ export function PhoneList({ route, userId, userRole, onMenu }: { route: ListRout
           {rowMenu.element}{s.queryHost}
 
           {route.view === 'project' && currentProject && <><ProjectNote project={currentProject} /><LinkedRefs kind="project" id={currentProject.id} folded /></>}
-          {own.length === 0 && !upcomingCal.hasEvents && !taskGroups.find((g) => g.key === 'all')?.folded && m.liveSections.length === 0 && (m.duration || m.queryFilter?.query || completedNarrowed
+          {own.length === 0 && !hasSubLabelTasks(taskGroups) && !upcomingCal.hasEvents && !taskGroups.find((g) => g.key === 'all')?.folded && m.liveSections.length === 0 && (m.duration || m.queryFilter?.query || completedNarrowed
             ? <FilteredEmpty onClear={() => { m.chooseDuration(null); m.queryFilter?.setQuery(''); m.setCompletedQuery(''); if (completedNarrowed) setCompletedDisplay({ projects: [] }) }} />
             // A briefing that says the day is done or clear already speaks for an empty Today (phone-ease D2).
             : isToday && (s.briefing?.mode === 'done' || s.briefing?.mode === 'clear') ? null

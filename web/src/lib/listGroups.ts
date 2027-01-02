@@ -1129,6 +1129,11 @@ function subLabelGroups(p: GroupInput): ListGroup[] {
   return out
 }
 
+/** A fold hides rows, but tasks in the folded subtree still match the page filter. */
+export function hasSubLabelTasks(groups: readonly ListGroup[]): boolean {
+  return groups.some((g) => g.subLabel && (g.count ?? 0) > 0)
+}
+
 /** A label page's count: its rows, a folded sublabel section's tasks included (nested-labels D3). */
 export function labelPageCount(groups: readonly ListGroup[], rows: readonly ListRow[]): number {
   const trail = subLabelTrail(groups)

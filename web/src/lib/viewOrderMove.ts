@@ -20,13 +20,14 @@ import { logicalToday } from './dates'
 import { canEditTasks, currentUserId, membershipMap, roleOf, scopeOf } from './sharing'
 import { isDescendant } from './tree'
 import { compareDueThenPriority, planMove as planPosition, positionAtEnd, type Placement } from './ordering'
-import { keepWorkspaceFor } from './workspaces'
+import { labelWorkspaceOf } from './labels'
+import { keepWorkspaceFor, readWorkspaceState } from './workspaces'
 import type { Change } from './ops'
 import { compareDueWithParts } from './dayLists'
 import { dayPartFields, dayPartName, dayPartOf, dayPartsOn, type DayPart } from './dayParts'
 import { dayDropPatch } from './dayDrop'
 import { partWrite, refusedSeries, seriesDateRefusal } from './seriesDates'
-import { LABEL_COLUMN, labelBoardShape, labelsAfterColumnMove } from './labelBoard'
+import { LABEL_COLUMN, labelBoardShape, labelsAfterColumnMove, placeOnLabelBoard } from './labelBoard'
 import { timesSetPart, withoutTimedHabits } from './timedHabits'
 
 
@@ -302,16 +303,21 @@ export async function dropInLabelColumn(labelId: string, tasks: readonly Task[],
   const row = await hostRow(host)
   const task = await db.tasks.get(moved)
   if (!row || !task || task.deleted_at) return null
-  const shape = labelBoardShape(labelId, await db.labels.toArray())
+  const [all, state] = await Promise.all([db.labels.toArray(), readWorkspaceState()])
+  const shape = labelBoardShape(labelId, all, labelWorkspaceOf(state))
   if (!shape) return null
   const labels = labelsAfterColumnMove(task, shape, toKey)
+  // Only a drop within the current column may change personal order alone.
+  if (!labels && placeOnLabelBoard(task, shape)?.key !== toKey) return null
+  const memberships = await membershipMap()
+  if (labels && !canEditTasks(roleOf(task.project_id ?? null, memberships))) return null
   const order = at ? await orderPatch(host, row, tasks, moved, at) : null
   if (!labels && !order) return null
   const to = toKey.slice(LABEL_COLUMN.length)
   const name = to ? shape.children.find((c) => c.label.id === to)?.label.name ?? '' : t('No sublabel')
   const label = labels ? t('Moved to {target}', { target: name }) : t('Order changed')
   await getDeviceId()
-  const proposed = labels ? await toProposed([{ entity: 'task', entityId: moved, patch: { labels } }], await membershipMap()) : []
+  const proposed = labels ? await toProposed([{ entity: 'task', entityId: moved, patch: { labels } }], memberships) : []
   const batch = order ? [...proposed, { entity: host.entity, entityId: host.id, patch: order, base: baseOf(host) }] : proposed
   const entry = await applyBatch(batch, { source: 'action', label })
   return { entry, label }

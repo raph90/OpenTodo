@@ -336,7 +336,7 @@ function useBoardShortcuts(c: ShortcutContext, row: ListRow | undefined) {
     // unless that column is folded: then a neighbour in the origin column is (D3).
     const target = columns[col + dir]
     // A label board's columns take any card the person may label (nested-labels D7).
-    if (!row || col < 0 || !target || (!c.projectEditable && target.sublabel === undefined)) return
+    if (!row || col < 0 || !target || (target.sublabel !== undefined ? c.isReadOnly(row.task) : !c.projectEditable)) return
     c.moveToSection(row.task, target.key)
     if (!target.folded) return
     const cards = columns[col].cards

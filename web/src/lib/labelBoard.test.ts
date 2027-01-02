@@ -23,6 +23,13 @@ describe('label board columns', () => {
     expect(labelBoardColumns(null, [], new Map())).toBeNull()
   })
 
+  it('ignores a foreign column and its tasks even with a synced parent pointer', () => {
+    const mixed = labels.map((l) => l.id === 'Meetings' ? { ...l, workspace_id: 'other' } : l)
+    const board = labelBoardShape('Work', mixed, (id) => id ?? 'default')!
+    expect(board.children.map((c) => c.label.id)).toEqual(['Reviews'])
+    expect(placeOnLabelBoard(task('Remote', ['Meetings']), board)).toBeNull()
+  })
+
   it('reads "No sublabel", then the direct sublabels in sidebar order', () => {
     const cols = labelBoardColumns(shape, [], new Map())!
     expect(cols.map((c) => c.key)).toEqual([LABEL_COLUMN, labelColumnKey('Reviews'), labelColumnKey('Meetings')])

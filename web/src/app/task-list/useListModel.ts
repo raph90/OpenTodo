@@ -22,7 +22,7 @@ import { useListDisplay } from './useListDisplay'
 import type { FieldPlacement } from '../../lib/fieldTree'
 import { orderRank } from '../../lib/viewOrder'
 import { useAccountRowLayout } from '../../lib/rowLayout'
-import { useReviewRow, useUserPrefsRow } from '../../lib/localData'
+import { useLabelWorkspaceOf, useReviewRow, useUserPrefsRow } from '../../lib/localData'
 import { focusTasks } from '../../lib/review'
 import { useTodayView } from './useTodayView'
 import { startTimeHolds } from '../../lib/startTimeHold'
@@ -373,7 +373,8 @@ function useCompletedGroup(shown: boolean, doneBySection: Map<string, Task[]>, k
 /** A label's layout (nested-labels D7): a label with sublabels offers a board, kept per device; its display options then hold only the layout. */
 function useLabelBoardLayout(route: ListRoute, labels: readonly Label[]) {
   const labelId = route.view === 'label' ? route.id : null
-  const shape = useMemo(() => (labelId ? labelBoardShape(labelId, labels) : null), [labelId, labels])
+  const wsOf = useLabelWorkspaceOf()
+  const shape = useMemo(() => (labelId ? labelBoardShape(labelId, labels, wsOf) : null), [labelId, labels, wsOf])
   const layout = useLabelLayout(labelId)
   return { shape, layout, on: !!shape && layout === 'board' }
 }
@@ -383,9 +384,10 @@ interface LabelColumnsInput { shape: LabelBoardShape | null; labels: readonly La
 
 /** The label board's columns (D7): its own tasks and its sublabels', in the label's manual order; null off the board. */
 function useLabelColumns({ shape, labels, allTasks, own, keep, order }: LabelColumnsInput, projects: readonly Project[]) {
+  const wsOf = useLabelWorkspaceOf()
   const rank = useMemo(() => orderRank(order), [order])
-  return useMemo(() => (shape ? labelBoardColumns(shape, labelBoardTasks(shape.labelId, labels, allTasks, projects, own, keep), rank) : null),
-    [shape, labels, allTasks, projects, own, keep, rank])
+  return useMemo(() => (shape ? labelBoardColumns(shape, labelBoardTasks(shape.labelId, labels, allTasks, projects, own, keep, wsOf), rank) : null),
+    [shape, labels, allTasks, projects, own, keep, rank, wsOf])
 }
 
 export function useListModel(route: ListRoute, userId?: string) {

@@ -2,7 +2,7 @@
 // own tasks, then a section per sublabel in sidebar order, nested, each task once.
 import { describe, expect, it } from 'vitest'
 import { currentDateTime } from './dates'
-import { labelPageCount, listGroups, subLabelFoldedKey, subLabelTrail, tasksForView, type GroupInput } from './listGroups'
+import { hasSubLabelTasks, labelPageCount, listGroups, subLabelFoldedKey, subLabelTrail, tasksForView, type GroupInput } from './listGroups'
 import { sectionRecords, subLabelSections } from '../app/task-list/useSubLabelList'
 import { isOpenHabitRecord } from './projectHabits'
 import type { Label, Project, Task } from './types'
@@ -70,6 +70,13 @@ describe('sublabel sections on a label page', () => {
     const open = page(tasks)
     expect(labelPageCount(groups, rows(groups))).toBe(6)
     expect(labelPageCount(open, rows(open))).toBe(6)
+  })
+
+  it('counts matches even when the only matching task is in a folded descendant', () => {
+    const matches = [task('Agenda', ['1:1s'])]
+    expect(hasSubLabelTasks(page(matches))).toBe(true)
+    expect(hasSubLabelTasks(page(matches, { collapsed: new Set([subLabelFoldedKey('Meetings')]) }))).toBe(true)
+    expect(hasSubLabelTasks(page([]))).toBe(false)
   })
 
   it("a section's rows leave out the chip of the label its heading names", () => {

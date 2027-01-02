@@ -13,7 +13,7 @@ import { createLabel } from '../../lib/labels'
 import { setListDisplay } from '../../lib/listDisplay'
 import { subLabelFoldedKey } from '../../lib/listGroups'
 import { createProject, createTask, resetDeviceId, updateProject } from '../../lib/ops'
-import { createSection, saveViewMode, setSectionCollapsed } from '../../lib/sections'
+import { createSection, saveLabelLayout, saveViewMode, setSectionCollapsed } from '../../lib/sections'
 import { mockFetch, noPublicLinks, render, waitFor } from '../../ui/test-utils'
 import type { ShellListView } from '../../generated/bridge'
 import { resetPanel } from '../panel'
@@ -288,6 +288,16 @@ describe('the list view', () => {
     // Nor a label's own name, or the project (3.2).
     const facts = view.sections.flatMap((s) => s.rows).flatMap((r) => r.facts)
     expect(facts.some((f) => f.kind === 'labels' || f.kind === 'project')).toBe(false)
+  })
+
+  it('leaves a label board to the web surface', async () => {
+    const parent = await createLabel({ name: 'Work' })
+    const child = await createLabel({ name: 'Meetings' })
+    await db.labels.update(child, { parent_id: parent })
+    await saveLabelLayout(parent, 'board')
+    await render(<Probe path={`/label/${parent}`} />).then((r) => mounted.push(r))
+    await waitFor(() => live?.view?.native === false, 'the label board')
+    expect(live!.view!.sections).toEqual([])
   })
 
   it('says a board is not native', async () => {

@@ -88,8 +88,8 @@ export function useSubLabelPage(labelId: string | null, habitRecords: boolean, l
  * every sublabel at any depth, each once, narrowed by the page's filters as the sections are.
  */
 export function labelBoardTasks(labelId: string, labels: readonly Label[], allTasks: readonly Task[], projects: readonly Project[],
-  own: readonly Task[], keep: ((task: Task) => boolean) | null): Task[] {
-  const sections = subLabelSections(labelId, labels, allTasks, projects, keep)?.sections ?? []
+  own: readonly Task[], keep: ((task: Task) => boolean) | null, wsOf: WorkspaceOf): Task[] {
+  const sections = subLabelSections(labelId, labels, allTasks, projects, keep, null, wsOf)?.sections ?? []
   const seen = new Set(own.map((x) => x.id))
   return [...own, ...sections.flatMap((s) => s.tasks).filter((x) => !seen.has(x.id))]
 }
