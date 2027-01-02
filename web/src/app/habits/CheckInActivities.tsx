@@ -1,7 +1,7 @@
 // Activities inside a check-in (fork change checkin-activities): under a kept day's note,
 // the activity logs tied to the check-in, each opening the log dialog to edit it, and
 // Add activity, which logs one on the check-in's day tied to it, with one Undo.
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { amountText, isListedActivity, servingOf } from '../../lib/activities'
 import { logActivity } from '../../lib/activityActions'
 import { logsOfCheckIn } from '../../lib/checkInActivities'
@@ -60,14 +60,24 @@ function AddActivity({ activities, date, recordId, today, onDone }: { activities
   const [note, setNote] = useState('')
   const value = Number(amount.trim().replace(',', '.'))
   const valid = !!activity && Number.isFinite(value) && value > 0
+  // One log per submission: a second click or Enter while it is saved adds nothing (PR 218 review).
+  // A ref, not only state: two submits before the next render must still see the first.
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const release = () => { pending.current = false; setBusy(false) }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!valid) return
+    if (!valid || pending.current) return
+    pending.current = true
+    setBusy(true)
     act(logActivity(id, { add: value }, { date, today, note: note.trim() || undefined, checkin: recordId }).then((r) => {
       // Closes only once logged, so what was typed is never lost.
-      if (!r?.entry) return
+      if (!r?.entry) return release()
       showUndoToast(r.label, r.entry.id)
       onDone()
+    }, (err: unknown) => {
+      release()
+      throw err
     }))
   }
   return (
@@ -87,7 +97,7 @@ function AddActivity({ activities, date, recordId, today, onDone }: { activities
       </Field>
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={onDone}>{t('Cancel')}</Button>
-        <Button size="sm" variant="primary" type="submit" disabled={!valid} data-checkin-activity-save>{t('Add')}</Button>
+        <Button size="sm" variant="primary" type="submit" disabled={!valid || busy} data-checkin-activity-save>{t('Add')}</Button>
       </div>
     </form>
   )

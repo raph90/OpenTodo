@@ -39,9 +39,10 @@ export async function undoKeepingActivities(label: string, undoId: string | null
   if (!tied || !undoId) return showUndoToast(label, undoId)
   const { t } = await import('../../lib/i18n')
   showBulkToast(label, undoId, { ttl: ACTION_TOAST_MS * 2, action: { label: t('{n, plural, one {Remove its activity} other {Remove its # activities}}', { n: tied.n }), run: () => {
-    void import('../../lib/checkInActivities').then(({ removeCheckInActivities }) => removeCheckInActivities(tied.recordId)).then((x) => {
-      if (x?.entry) showUndoToast(x.label, x.entry.id)
-    })
+    // Through act(): a failed write says so instead of vanishing with the toast (PR 218 review).
+    void import('../actionError').then(({ act }) => act(import('../../lib/checkInActivities')
+      .then(({ removeCheckInActivities }) => removeCheckInActivities(tied.recordId))
+      .then((x) => { if (x?.entry) showUndoToast(x.label, x.entry.id) })))
   } } })
 }
 

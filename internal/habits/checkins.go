@@ -3,6 +3,8 @@ package habits
 import (
 	"slices"
 
+	"github.com/OpenTodoApp/opentodo/internal/e2ee"
+
 	opsync "github.com/OpenTodoApp/opentodo/internal/sync"
 )
 
@@ -12,14 +14,42 @@ import (
 // KeptRecord is the id of habit id's kept check-in record on date (done or tiny), or "".
 func KeptRecord(id string, row opsync.Entity, tasks []opsync.Entity, date string) string {
 	avoid := IsAvoid(row)
-	for _, p := range opsync.HabitLineage(id, row, tasks) {
+	pieces := opsync.HabitLineage(id, row, tasks)
+	for _, p := range pieces {
 		for _, t := range tasks {
 			if !t.Deleted() && opsync.IsRecordOf(p.ID, t) && opsync.RecordDate(t) == date && kept(markOf(t, avoid)) {
 				return t.String("id")
 			}
 		}
 	}
+	for _, p := range pieces {
+		if t := endedOn(p.ID, row, tasks, date); t != nil && kept(markOf(t, avoid)) {
+			return p.ID
+		}
+	}
 	return ""
+}
+
+func taskByID(id string, row opsync.Entity, tasks []opsync.Entity) opsync.Entity {
+	if row != nil && row.String("id") == id {
+		return row
+	}
+	for _, x := range tasks {
+		if x.String("id") == id {
+			return x
+		}
+	}
+	return nil
+}
+
+// endedOn is the series piece id when its last check-in (the one that ended it, with no
+// record of its own: EndSeries) fell on date, or nil (PR 218 review).
+func endedOn(id string, row opsync.Entity, tasks []opsync.Entity, date string) opsync.Entity {
+	t := taskByID(id, row, tasks)
+	if t == nil || t.Deleted() || t.Number("completed_at") == 0 || dueDate(t) != date {
+		return nil
+	}
+	return t
 }
 
 // DayActivity is one activity log inside a day's check-in.
@@ -28,6 +58,8 @@ type DayActivity struct {
 	LogID     string        `json:"log_id"`
 	Amount    float64       `json:"amount"`
 	Untrusted *ActivityText `json:"untrusted_text,omitempty"`
+	// EncryptedNote is the log's note as sealed, for `ot mcp --decrypt` to open by LogID (PR 218 review).
+	EncryptedNote string `json:"encrypted_note,omitempty"`
 }
 
 // ActivityText is a check-in activity's user-written text.
@@ -58,6 +90,12 @@ func CheckInIndex(id string, row opsync.Entity, tasks, tallies []opsync.Entity, 
 	}
 	pieces := opsync.HabitLineage(id, row, tasks)
 	byDate := map[string][]string{}
+	// A piece's last check-in, when it ended the series, is the piece itself.
+	for _, p := range pieces {
+		if t := endedOn(p.ID, row, tasks, dueDate(taskByID(p.ID, row, tasks))); t != nil {
+			byDate[dueDate(t)] = append(byDate[dueDate(t)], p.ID)
+		}
+	}
 	byID := make(map[string]opsync.Entity, len(tasks))
 	for _, t := range tasks {
 		byID[t.String("id")] = t
@@ -110,6 +148,9 @@ func dayActivities(rows []opsync.Entity, byID map[string]opsync.Entity, text Tex
 		}
 		at := ActivityText{Title: text(t, "title"), Unit: text(t, "habit_unit"), Note: text(x, "note")}
 		o := DayActivity{ID: aid, LogID: x.String("id"), Amount: x.Number("count")}
+		if n := x.String("note"); e2ee.IsCiphertext(n) {
+			o.EncryptedNote = n
+		}
 		if at != (ActivityText{}) {
 			o.Untrusted = &at
 		}

@@ -202,6 +202,54 @@ describe('activities inside a check-in', () => {
     expect((await checkInWithActivities(root, today))?.recordId).toBe(occurrenceId(piece, today))
   })
 
+  it('a failed removal says so, and one Add makes one log however often it is pressed (PR 218 review)', async () => {
+    const { habit, record } = await saladBar()
+    const fish = await createActivity({ title: 'Fish', unit: 'g', serving: 100 })
+    await logActivity(fish, { add: 150 }, { today, checkin: record })
+    await uncheckWithUndo(habit)
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('QuotaExceededError'))
+    bulkToast()!.action!.run()
+    await waitFor(() => bulkToast()?.label !== 'Check-in taken back' && !bulkToast()?.action, 'the failure toast')
+    expect(bulkToast()!.label).not.toBe('Removed 1 activity')
+    expect(quiet).toHaveBeenCalled()
+    broken.mockRestore()
+    quiet.mockRestore()
+    expect((await live(record)).length).toBe(1)
+    // A double Add: one log.
+    const { habit: h2, record: r2 } = await (async () => {
+      const x = await createTask({ title: 'Lunch', due: { date: today }, recurrence: 'every day' })
+      await updateTask(x, { habit: true })
+      await checkIn(x, false, { today })
+      return { habit: x, record: occurrenceId(x, today) }
+    })()
+    void h2
+    const r = await render(<CheckInActivities record={(await db.tasks.get(r2))!} date={today} tasks={await db.tasks.toArray()} today={today} />)
+    await waitFor(() => !!q('[data-checkin-add-activity]'), 'Add activity')
+    await click(q('[data-checkin-add-activity]')!)
+    const form = q('[data-checkin-add-form]') as HTMLFormElement
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    // The form closes once its one log is made; a second submission would have logged by then too.
+    await waitFor(() => !q('[data-checkin-add-form]'), 'the form closes')
+    expect((await live(r2)).length).toBe(1)
+    await r.unmount()
+  })
+
+  it('History names a finite habit whose last check-in, the series itself, holds the log (PR 218 review)', async () => {
+    const habit = await createTask({ title: 'Salad bar', due: { date: today }, recurrence: 'every day' })
+    await updateTask(habit, { habit: true })
+    const fish = await createActivity({ title: 'Fish', unit: 'g', serving: 100 })
+    await logActivity(fish, { add: 150 }, { today, checkin: habit })
+    function Page() { return <ActivityPage id={fish} model={useActivitiesModel(today)} /> }
+    const page = await render(<Page />)
+    await waitFor(() => !!q('[data-entry-from-habit]'), 'the habit in History')
+    expect(q('[data-entry-from-habit]')!.textContent).toContain('from Salad bar')
+    await page.unmount()
+  })
+
   it('a check-in without activities keeps the plain Undo toast', async () => {
     const { habit } = await saladBar()
     await uncheckWithUndo(habit)

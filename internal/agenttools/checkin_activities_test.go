@@ -88,3 +88,26 @@ func TestCheckInActivitiesKeptAwayAndNotHabits(t *testing.T) {
 		t.Fatalf("recurring task as habit: %v", err)
 	}
 }
+
+// PR 218 review: a finite habit's last check-in completes the series itself, with no
+// record; an activity goes inside it and get_habit lists it on that day.
+func TestCheckInActivitiesOnAFiniteHabitsLastDay(t *testing.T) {
+	f := activityFixture(t)
+	f.task("u1", "course", "Course", map[string]any{"habit": true, "recurrence": "every day until 2026-10-12", "due": map[string]any{"date": "2026-10-12"}})
+	f.task("u1", "fish", "Fish", map[string]any{"habit": true, "habit_activity": true, "habit_unit": "g", "habit_step": 100, "position": 4})
+	f.mustCall(agent("u1"), "log_habit", map[string]any{"id": "course", "date": "2026-10-12", "state": "done"})
+	if c := f.get("u1", "course"); c.Number("completed_at") == 0 {
+		t.Fatalf("the series did not end: %v", c)
+	}
+	out := f.mustCall(agent("u1"), "log_activity", map[string]any{"id": "fish", "amount": 150, "habit": "course"})
+	if r := out["results"].([]map[string]any); r[0]["checkin_id"] != "course" {
+		t.Fatalf("log_activity = %v", out)
+	}
+	logs := f.mustCall(agent("u1"), "list_activity_logs", map[string]any{"id": "fish", "from": "2026-10-12", "to": "2026-10-12"})["logs"].([]map[string]any)
+	tally := f.row("u1", "habit_tally", logs[0]["id"].(string))
+	course := f.get("u1", "course")
+	got := habits.CheckInIndex("course", course, []opsync.Entity{course, f.get("u1", "fish")}, []opsync.Entity{tally}, nil)("2026-10-12")
+	if len(got) != 1 || got[0].ID != "fish" {
+		t.Fatalf("the last day's activities = %+v", got)
+	}
+}

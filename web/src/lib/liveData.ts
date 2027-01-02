@@ -37,7 +37,8 @@ export function useCheckInSeries(recordIds: readonly string[]): ReadonlyMap<stri
   return useLiveQuery(async () => {
     if (!key) return NO_SERIES
     const rows = await db.tasks.bulkGet(key.split(','))
-    return new Map(rows.flatMap((r) => r?.series_id ? [[r.id, r.series_id] as const] : []))
+    // A finite habit's last check-in is the series itself (it ended it, with no record): it names itself.
+    return new Map(rows.flatMap((r) => r?.series_id ? [[r.id, r.series_id] as const] : r?.habit ? [[r.id, r.id] as const] : []))
   }, [key], NO_SERIES)
 }
 
