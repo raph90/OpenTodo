@@ -129,4 +129,12 @@ describe('part from time', () => {
     drop()
     expect(ran).toBe(true)
   })
+
+  it('Shift+E on a timed series without a part leaves a record with its own part at its time (PR 225 review)', async () => {
+    const id = await createTask({ title: 'Walk', due: { date: '2027-03-10', time: '09:00' }, recurrence: 'every day' } as never)
+    const series = (await db.tasks.get(id))!
+    await db.tasks.put({ ...series, id: occurrenceId(id, '2027-03-12'), recurrence: null, series_id: id, occurrence_date: '2027-03-12', due: { date: '2027-03-12', time: '09:00' }, day_part: 'afternoon', evening: false } as Task)
+    await eveningUndoable(id, true)
+    expect(await db.tasks.get(occurrenceId(id, '2027-03-12'))).toMatchObject({ day_part: 'afternoon', evening: false, due: { date: '2027-03-12', time: '09:00' } })
+  })
 })

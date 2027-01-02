@@ -183,7 +183,8 @@ export function planCarry(series: Task, patch: Record<string, unknown>, tasks: I
     // A part choice that drops the time (part-from-time) carries as a pair: the record's time
     // goes only with the new part, and a record with its own part keeps its time (PR 225 review).
     const pair = PART_FIELDS.filter((f) => f in patch)
-    const ownPart = pair.some((f) => !same(rec[f], before[f]))
+    // Either field set apart from the series is the record's own part, even when the patch names only one.
+    const ownPart = pair.length > 0 && PART_FIELDS.some((f) => !same(rec[f], before[f]))
     if (due && series.due && r.task.due && (due.time !== series.due.time || due.tz !== series.due.tz)
       && r.task.due.time === series.due.time && r.task.due.tz === series.due.tz && !ownPart) {
       carry.due = due.time ? { date: r.task.due.date, time: due.time, ...(due.tz ? { tz: due.tz } : {}) } : { date: r.task.due.date }
