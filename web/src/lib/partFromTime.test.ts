@@ -80,4 +80,18 @@ describe('part from time', () => {
     expect(r?.entry ?? null).toBeNull()
     expect((await db.tasks.get(id))?.due).toEqual({ date: '2027-03-10', time: '00:30', tz: 'Asia/Tokyo' })
   })
+
+  it('a day and part drop onto a taken date names the date refused, not a sorting reason', async () => {
+    const id = await zoned({ due: { date: '2027-03-12', time: '00:30', tz: 'Asia/Tokyo' }, start: null, deadline: null })
+    // Dropped on the viewer's 13th: stored as the 14th in Tokyo, then the 13th once the time goes.
+    const rec = (await actOnOccurrence(id, '2027-03-20', { kind: 'skip' }, { today }))!
+    const row = (await db.tasks.get(rec))!
+    await db.tasks.put({ ...row, id: occurrenceId(id, '2027-03-13'), occurrence_date: '2027-03-13', due: { date: '2027-03-13' } })
+    const other = await createTask({ title: 'Other', due: { date: today }, day_part: 'afternoon' })
+    await mutate('user_prefs', 'me', { day_parts: 'on', upcoming_manual_order: [other], today_manual_order: [other] })
+    const host = { entity: 'user_prefs', id: 'me', page: 'upcoming' } as const
+    const r = await dropInDay(host, [(await db.tasks.get(id))!, (await db.tasks.get(other))!], id, { kind: 'day', at: { after: other }, date: '2027-03-13', part: 'morning' })
+    expect(r?.entry ?? null).toBeNull()
+    expect(r?.label).toMatch(/was skipped/)
+  })
 })

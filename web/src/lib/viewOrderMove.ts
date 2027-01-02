@@ -169,7 +169,8 @@ export async function dropInDay(host: OrderHost, tasks: readonly Task[], moved: 
   if (writes && !canEditTasks(roleOf(task.project_id ?? null, memberships))) return null
   const taskChanges: Change[] = writes ? [{ entity: 'task', entityId: moved, patch }] : []
   if (dated && !refusedSeries(taskChanges, all).changes.length) {
-    return { entry: null, label: await seriesDateRefusal(moved, dated.due) ?? t('Lists sorted by date or priority keep their order.') }
+    // The final due: a part drop may have moved a zoned date again (PR 225 review).
+    return { entry: null, label: await seriesDateRefusal(moved, (patch.due ?? dated.due) as Task['due']) ?? t('Lists sorted by date or priority keep their order.') }
   }
   // A part drop that drops a zoned time can move a series' stored date too (PR 225 review).
   const partRefused = !dated && patch.due ? await seriesDateRefusal(moved, patch.due as Task['due']) : null
