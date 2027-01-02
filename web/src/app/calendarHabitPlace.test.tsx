@@ -248,6 +248,61 @@ describe('an amount habit placed several times a day (calendar-habit-placements)
     await r.unmount()
   })
 
+  it('an overdue habit\'s row, today\'s projection, places each drag and leaves after the last (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: '2026-10-13' }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    const r = await render(<CalendarView mode="day" />)
+    const row = () => r.container.querySelector(`[data-projected="proj:${id}:${DAY}"]`)
+    await waitFor(() => !!row(), 'today\'s row')
+    layout(0, 30)
+    for (const [k, at] of [['', 9], ['#2', 13], ['#3', 17]] as const) {
+      await drag(row()!, y(0), y(at * 60))
+      await waitFor(() => !!r.container.querySelector(blockOf(id, k)), `placement ${k || 'one'}`)
+    }
+    await waitFor(() => !row(), 'the row leaves once every placement is made')
+    expect(await times(id)).toEqual(['09:00', '13:00', '17:00'])
+    expect((await getTask(id))?.due).toEqual({ date: '2026-10-13' })
+    await r.unmount()
+  })
+
+  it('a placement being dragged shows its label with the habit\'s title (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    await placeHabit(id, '09:00', { today: DAY })
+    await placeHabit(id, '13:00', { today: DAY })
+    const r = await render(<CalendarView mode="day" />)
+    await waitFor(() => !!r.container.querySelector(blockOf(id, '#2')), 'the second block')
+    layout(13 * 60, 30)
+    const init = { bubbles: true, button: 0, pointerId: 1, pointerType: 'mouse', clientX: 50 }
+    const el = r.container.querySelector(blockOf(id, '#2'))!
+    await act(async () => { el.dispatchEvent(new PointerEvent('pointerdown', { ...init, clientY: y(13 * 60 + 10) })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: y(13 * 60 + 16) })) })
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointermove', { ...init, clientY: y(15 * 60 + 10) })) })
+    await waitFor(() => !!document.querySelector('[data-drag-label]'), 'the ghost')
+    expect(document.querySelector('[data-drag-label]')!.textContent).toContain('Drink water')
+    await act(async () => { window.dispatchEvent(new PointerEvent('pointerup', { ...init, clientY: y(15 * 60 + 10) })) })
+    await waitFor(async () => (await times(id))[1] === '15:00', 'moved')
+    await r.unmount()
+  })
+
+  it('two placements in one slot are rows of their own, each moving its own record (PR 222 review)', async () => {
+    const id = await createTask({ title: 'Drink water', due: { date: DAY }, recurrence: 'every day' })
+    await updateTask(id, { habit: true, habit_amount: 3, habit_step: 1 })
+    await createSlot({ title: 'Afternoon', date: DAY, start: '12:00', minutes: 180 })
+    await placeHabit(id, '12:30', { today: DAY })
+    await placeHabit(id, '13:30', { today: DAY })
+    const r = await render(<CalendarView mode="day" />)
+    const rowOf = (k: string) => r.container.querySelector(`[data-slot-habit="${instanceId(id, DAY, k)}"]`)
+    await waitFor(() => !!rowOf('') && !!rowOf('#2'), 'both placements in the slot')
+    layout(13 * 60 + 30, 30)
+    document.elementFromPoint = () => r.container.querySelector<HTMLElement>(`[data-drop-day="${DAY}"]`)!
+    await drag(rowOf('#2')!, y(13 * 60 + 40), y(16 * 60 + 40))
+    await waitFor(async () => (await times(id))[1] === '16:45', 'the second placement moved out')
+    expect((await times(id))[0]).toBe('12:30')
+    expect(await times(id)).toHaveLength(2)
+    await r.unmount()
+  })
+
   it('a habit placed once a day still turns its row into its block', async () => {
     const id = await createTask({ title: 'Read', due: { date: DAY }, recurrence: 'every day' })
     await updateTask(id, { habit: true })

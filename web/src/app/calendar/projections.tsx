@@ -138,7 +138,10 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
     }
     return { placements: placed, several }
   }, [grid, from, to, today, projects, raw, viewed, records])
-  const projections = useMemo(() => placements.size ? predicted.filter((p) => p.date !== today || !placements.has(p.seriesId) || !!p.time) : predicted, [predicted, placements, today])
+  // Today's untimed row of a placed habit leaves: placed once, or every placement made (calendar-habit-placements D3).
+  const projections = useMemo(() => placements.size ? predicted.filter((p) => p.date !== today || !!p.time || !(placements.has(p.seriesId) || several.get(p.seriesId)?.left === 0)) : predicted, [predicted, placements, several, today])
+  // A habit placed several times a day: its today row, the task or an overdue habit's projection, places the next (D4).
+  const placesSeveral = useCallback((seriesId: string) => { const task = viewed.get(seriesId); return !!task && isOpenHabit(task) && !task.due?.time && placementsOf(task, task.habit_times ?? []) > 1 }, [viewed])
   const hue = useCallback((p: Projection) => { const series = viewed.get(p.seriesId); return series ? hueOf(series) : undefined }, [viewed, hueOf])
   const own = useMemo(() => {
     // A habit placed several times keeps its row until every placement is made (calendar-habit-placements D3).
@@ -153,7 +156,7 @@ export function useCalendarProjections(args: Omit<Parameters<typeof useProjectio
     const added = [...placements.values()]
     return { drawn: place(tasks?.drawn ?? []).concat(keeps ? added.filter(keeps) : added), shown: place(tasks?.shown ?? []).concat(added) }
   }, [tasks?.drawn, tasks?.shown, projections, today, moved, placements, several, keeps])
-  return { projections, hue, own }
+  return { projections, hue, own, placesSeveral }
 }
 
 function placedHabit(task: Task, date: string, time: string, key?: string): CalendarTask {
@@ -233,6 +236,13 @@ export function commitHabitDrop(task: Task | undefined, target: { type: string; 
 /** Move one of today's habit instances to a time that day, with Undo (habit-times D4). */
 export function moveInstanceTo(seriesId: string, time: string, to: string): Promise<void> {
   return import('../habits/habitUndo').then((m) => m.moveInstanceWithUndo(seriesId, time, to))
+}
+
+/** The series of today's untimed projection of a habit placed several times a day (an overdue habit's row), dragged (calendar-habit-placements D4). */
+export function severalSeriesOf(id: string, today: string, placesSeveral: (seriesId: string) => boolean): string | undefined {
+  if (!id.startsWith('proj:') || id.includes('~')) return undefined
+  const series = id.slice('proj:'.length, id.lastIndexOf(':'))
+  return id.slice(id.lastIndexOf(':') + 1) === today && placesSeveral(series) ? series : undefined
 }
 
 /** A Month or Plan drag of a projection: dropped on a day, the occurrence moves there alone. */

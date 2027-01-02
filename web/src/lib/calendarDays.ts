@@ -111,7 +111,9 @@ export function calendarDays(dates: readonly string[], shown: readonly CalendarT
       if (task.due?.date !== d || held.has(task.id) || spanIds.has(task.id)) continue
       const b = blockFor(task)
       const placed = task.placement?.id
-      if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: task.id, task, start, ...(placed ? { instance: placed } : {}) }), placed)) continue
+      // One of several placements joins under its record's id, so two in one slot stay apart (calendar-habit-placements D3).
+      const rowId = task.placement?.key !== undefined ? task.placement.id : task.id
+      if (b && habitOf(task) && joinSlot(b.start, (start) => ({ kind: 'task', id: rowId, task, start, ...(placed ? { instance: placed } : {}) }), placed)) continue
       // One of several placements of a habit: its own block, under its record's id (calendar-habit-placements D3).
       if (b && task.placement?.key !== undefined) blocks.set(task.placement.id, { ...b, id: task.placement.id, placement: task.placement, task })
       else if (b) blocks.set(task.id, task.placement ? { ...b, placement: task.placement } : b)
