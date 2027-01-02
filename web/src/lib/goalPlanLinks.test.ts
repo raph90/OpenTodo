@@ -270,4 +270,19 @@ describe('linkedPlan (goal-plan-linked-items)', () => {
     const under = (goal: string) => view.goals.find((g) => g.goalId === goal)?.items.filter((i) => i.task.id === feb.id).map((i) => i.day) ?? []
     expect([under('g'), under('h')]).toEqual([[], ['2027-02-01']])
   })
+
+  it('shows a target habit\'s check-in placed by another goal on its day, counted once by the circle (goal-plans: the habit shows on that day)', () => {
+    const gym = task('gym', { habit: true, habit_target: 4, habit_period: 'week', recurrence: 'every day', due: { date: '2027-01-04' } } as Partial<Task>)
+    const placed = record('gym', today, { plan_goal_id: 'other' })
+    const done = record('gym', '2027-01-05', { plan_goal_id: 'other', completed_at: noon('2027-01-05') })
+    // Done without being planned: it fills a circle, with no row of its own.
+    const unplanned = record('gym', '2027-01-04', { completed_at: noon('2027-01-04') })
+    const w = { from: '2027-01-04', to: '2027-01-10' }
+    const linked = linkedPlan(input({ links: [link('habit', 'gym')], tasks: [gym, placed, done, unplanned], window: w }), ctx)
+    const view = goalPlan('2027-01-10', [], ctx, monday, linked)
+    const rows = view.weeks[0].days.flatMap((d) => d.items.map((i) => [d.date, i.task.id, i.status, !!i.uncounted]))
+    expect(rows).toEqual([['2027-01-05', done.id, 'kept', true], [today, placed.id, 'pending', true]])
+    // The week's four circles alone count: two kept, two pending.
+    expect([view.weeks[0].kept, view.weeks[0].counted]).toEqual([2, 4])
+  })
 })

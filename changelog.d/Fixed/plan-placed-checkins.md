@@ -1,0 +1,1 @@
+- A goal's plan shows a habit done several times a week on the day one of its check-ins is placed, even when another goal's plan or the Calendar placed it.

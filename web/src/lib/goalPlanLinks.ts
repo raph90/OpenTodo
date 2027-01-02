@@ -144,8 +144,10 @@ export function linkedPlan(input: LinkInput, ctx: PlanContext): LinkedPlan {
     const seen = new Set<string>()
     for (const x of spans) {
       const target = habitTarget(x.piece)
-      if (target) circles.push(...habitCircles(x, target.target, target.period, records, input, ctx, seen, lineage))
-      else days.push(...habitDays(x, records, ctx))
+      if (target) {
+        circles.push(...habitCircles(x, target.target, target.period, records, input, ctx, seen, lineage))
+        days.push(...placedDays(x, records, ctx))
+      } else days.push(...habitDays(x, records, ctx))
     }
     for (const x of spans) if (!habitTarget(x.piece)) {
       byDay.push(...pieces.map((p) => ({ id: p.task.id, from: w.from, to: w.to })))
@@ -199,6 +201,22 @@ function lineageRecords(pieces: readonly Task[], tasks: readonly Task[]): Record
     }
   }
   return { byDate: out, synthetic }
+}
+
+/**
+ * A target habit's check-ins on their days (goal-plans: "the habit SHALL show on that day"): one
+ * open and placed there by any goal's plan or the Calendar, or one done there that a plan placed.
+ * Its circle counts it, so the row does not.
+ */
+function placedDays(x: PieceSpan, records: Records, ctx: PlanContext): PlanItem[] {
+  const out: PlanItem[] = []
+  for (const [d, r] of records.byDate) {
+    if (d < x.span.from || d > x.span.to || records.synthetic.has(r.id) || r.series_id !== x.piece.id) continue
+    if (r.completed_at && !r.plan_goal_id) continue
+    const day = r.due?.date ?? d
+    out.push({ task: r, day, status: planStatus(r, ctx), linked: true, uncounted: true })
+  }
+  return out.sort((a, b) => (a.day! < b.day! ? -1 : a.day! > b.day! ? 1 : 0))
 }
 
 /** A habit on fixed days: its check-in on each scheduled day of its piece (D4), its record when it has one. */
