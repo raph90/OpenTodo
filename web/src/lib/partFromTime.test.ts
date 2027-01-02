@@ -1,6 +1,6 @@
 // OpenSpec change part-from-time: a due time gives a task's part of the day, over its stored part.
 import { describe, expect, it } from 'vitest'
-import { useDatabase, db } from './db'
+import { db } from './db'
 import { logicalToday } from './dates'
 import { compareDueWithParts } from './dayLists'
 import { entryPart, type DayEntry } from './dayTimeline'
@@ -13,8 +13,6 @@ const today = logicalToday()
 const task = (id: string, extra: Partial<Task>) => ({ id, title: id, due: { date: today }, ...extra }) as Task
 
 describe('part from time', () => {
-  useDatabase()
-
   it('orders a timed task by its time\'s part, not its stored one', () => {
     // The owner's case: a Morning habit's record moved to 14:00 on the calendar.
     const gym = task('gym', { due: { date: today, time: '14:00' }, day_part: 'morning' })
