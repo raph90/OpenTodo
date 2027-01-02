@@ -1,6 +1,6 @@
 ---
 title: Search and commands
-summary: One box on Ctrl+K finds any task, project, person, event, label, view or setting, runs any command by name, and understands filter queries.
+summary: One box on Ctrl+K finds any task, project, goal, person, event, label, view or setting, runs any command by name, and understands filter queries.
 audience: user
 section: Guides
 specs: [command-palette]
@@ -17,7 +17,7 @@ Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) anywhe
 
 Use the shortcut, or the magnifying glass at the top of the screen. On a phone the box opens as a sheet from the bottom. Type, move with <kbd>↑</kbd> and <kbd>↓</kbd>, and press <kbd>Enter</kbd>; <kbd>Esc</kbd> closes it and returns you where you were.
 
-With nothing typed, the box lists what you can do right now (for the selected task, the project or view you are in) and what you picked most recently on this device.
+With nothing typed, the box lists what you can do right now and what you picked most recently on this device.
 
 ## Four modes
 
@@ -26,6 +26,7 @@ With nothing typed, the box lists what you can do right now (for the selected ta
 ## What it finds
 
 - **Tasks**, by title and by the text of their notes. Open tasks come first; completed ones are marked. Picking a task opens its project with the task's panel open.
+- **Goals** by title, while Goals is on; done ones last, marked.
 - **People** you keep, by name, nickname, how to reach them, their town and the line about them, while [People](people.md) is on. What to remember and gift ideas are never searched.
 - **Events** your device keeps, by title, place or calendar; a repeating one once, at its next time.
 - **Projects** (archived ones come last, marked), **labels**, **saved views and dashboards**, and the **Settings** sections you can see.
@@ -38,7 +39,7 @@ If what you type is a [filter query](filters.md), such as `@errand & p1`, `due <
 
 ## Commands
 
-Every action has a name in the box: go to any view, calendar or Settings section; act on the selected task (complete, priority, labels, assign, estimate, deadline, defer, park, This Evening, schedule, skip an occurrence, move to the Trash); act on the project, saved view, label or section you are in (everything in their menus, such as *Pin to sidebar* or *Archive*); save the current filter as a view; create a task, project, label or dashboard; sync now; show the keyboard shortcuts; turn Vim keybindings on or off; search Help for what you typed. Each command shows its keys (*G then U*), so the box also teaches them.
+Every action has a name in the box: go to any view, calendar or Settings section; act on the selected task (complete, priority, labels, assign, deadline, defer, schedule, move to the Trash); act on the project, saved view, label or section you are in (everything in their menus, such as *Pin to sidebar* or *Archive*); save the current filter as a view; create a task, project, label or dashboard; sync now; show the keyboard shortcuts; turn Vim keybindings on or off; search Help for what you typed. Each command shows its keys (*G then U*), so the box also teaches them.
 
 Commands are listed only when they apply: with no task selected there are no task commands, and a viewer of a shared project doesn't see the ones that would change it.
 
