@@ -9,7 +9,7 @@ import { t } from '../../lib/i18n'
 import { usePendingDone } from '../../lib/pendingDone'
 import { canEditTasks, roleOf } from '../../lib/sharing'
 import { act } from '../../app/actionError'
-import { MovedFrom, movedFromName } from '../../app/MovedFrom'
+import { movedFromName, movedFromText } from '../../app/MovedFrom'
 import { ProjectMark } from '../../app/ProjectMark'
 import { movedFrom } from '../../lib/recurring'
 import { useRowSwipe } from '../../app/task-list/RowSwipe'
@@ -25,7 +25,7 @@ export function calendarFacts({ task, date, today, time, note, project }: Calend
   const facts: PhoneRowFact[] = [{ id: 'time', text: time || t('all day'), tone: date < today && !task.completed_at ? 'danger' : undefined }]
   // A moved occurrence's series date (moved-occurrence-mark D2).
   const from = movedFrom(task)
-  if (from) facts.push({ id: 'moved', text: '', mark: <MovedFrom from={from} />, label: movedFromName(from) })
+  if (from) facts.push({ id: 'moved', text: movedFromText(from), pill: true, label: movedFromName(from) })
   if (note) facts.push({ id: 'span', text: note })
   if (task.deadline === date && !task.completed_at) facts.push({ id: 'deadline', text: t('deadline today'), icon: 'hourglass', tone: date < today ? 'danger' : 'accent' })
   if (task.estimate_minutes) facts.push({ id: 'estimate', text: formatMinutes(task.estimate_minutes), icon: 'clock' })

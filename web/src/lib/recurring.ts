@@ -6,7 +6,7 @@
 // offline write identical entities and converge under last-writer-wins without a
 // coordinator. The server's port is internal/sync/occurrences.go, pinned with this
 // module by series.fixture.json.
-import { addDaysISO, daysBetweenISO } from './dates'
+import { addDaysISO, daysBetweenISO, storedDueOf } from './dates'
 import { occurrenceId } from './ids'
 import { nextFree } from './occurrences'
 import type { Change } from './ops'
@@ -360,5 +360,7 @@ export function plainTask(t: Task, byId: ReadonlyMap<string, Task>): boolean {
  */
 export function movedFrom(task: Pick<Task, 'series_id' | 'occurrence_date' | 'due'>): string | null {
   const from = task.series_id ? task.occurrence_date : undefined
-  return from && task.due?.date && task.due.date !== from ? from : null
+  // The stored date, not one converted to the viewer's zone: the occurrence date is in the record's own frame.
+  const due = storedDueOf(task)
+  return from && due?.date && due.date !== from ? from : null
 }

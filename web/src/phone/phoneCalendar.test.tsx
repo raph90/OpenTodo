@@ -223,7 +223,7 @@ describe('the date sheet from a calendar row', () => {
     const rec = occurrenceId(id, from)
     const item = () => document.querySelector(`[data-week-agenda] [data-phone-row="${rec}"]`)
     await waitFor(() => !!item(), 'the moved occurrence')
-    expect(item()!.querySelector(`[data-moved-from="${from}"]`)).not.toBeNull()
+    expect(item()!.querySelector('[data-fact="moved"] [data-moved-pill]')).not.toBeNull()
     expect(item()!.textContent).toContain('moved from')
     await r.unmount()
   })

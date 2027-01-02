@@ -577,7 +577,7 @@ function TaskBlock({ isToday, b, block, task, date, past, hue, selected, draggin
         {/* As much of the title as the block's height holds, then an ellipsis (rows-one-system D7). */}
         <span dir="auto" className={`min-w-0 flex-1 font-medium ${lines > 1 ? 'break-words' : 'truncate'} ${task.completed_at && !task.skipped ? 'line-through' : ''}`}
           style={lines > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines, overflow: 'hidden' } : undefined}>{title}</span>
-        <MovedFrom from={movedFrom(task)} className="max-w-[60%]" />
+        <MovedFrom from={movedFrom(task)} compact className="max-w-[60%]" />
         {!rangeLine && <span data-block-start className="shrink-0 text-hint tabular-nums text-muted">{formatTime(block.start)}</span>}
         {task.deadline === date && !task.completed_at && <DeadlineDiamond past={past} className="mt-1" />}
         {b.overlap && <span data-overlap-marker className="shrink-0 text-warning" aria-hidden>⧉</span>}

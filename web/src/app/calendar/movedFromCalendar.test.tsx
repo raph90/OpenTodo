@@ -58,4 +58,17 @@ describe('a moved occurrence in the calendar', () => {
     expect(r.container.querySelectorAll('[data-moved-from]')).toHaveLength(1)
     await r.unmount()
   })
+
+  it('a short block\'s pill is compact, on the block\'s own line height (PR 223 review)', async () => {
+    const id = await createTask({ title: 'Wash cloths', due: { date: '2026-10-10', time: '11:45' }, recurrence: 'every saturday', estimate_minutes: 15 })
+    await moveOccurrenceFromView(id, '2026-10-10', DAY, '11:45')
+    const rec = occurrenceId(id, '2026-10-10')
+    const r = await render(<CalendarView mode="day" />)
+    const pill = () => r.container.querySelector(`[data-block="${rec}"] [data-moved-from]`)
+    await waitFor(() => !!pill(), 'the pill')
+    expect(pill()!.hasAttribute('data-compact')).toBe(true)
+    expect(pill()!.className).toContain('leading-[inherit]')
+    expect(pill()!.className).not.toMatch(/\bpy-/)
+    await r.unmount()
+  })
 })

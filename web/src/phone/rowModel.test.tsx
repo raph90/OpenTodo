@@ -35,6 +35,9 @@ describe('a phone row', () => {
     const moved = factsOf(task({ due: { date: '2026-10-12' }, series_id: 's1', occurrence_date: '2026-10-10', project_id: work.id }), undefined, full)
     expect(moved.map((f) => f.id)).toEqual(['due', 'moved', 'subtasks', 'project'])
     expect(moved[1].label).toBe('moved from Saturday, October 10')
+    // Native rows read the text, so it carries the date (PR 223 review); the web draws it as a pill.
+    expect(moved[1]).toMatchObject({ text: expect.stringMatching(/^from Sat, Oct 10/), pill: true })
+    expect(moved[1].mark).toBeUndefined()
     const own = factsOf(task({ due: { date: '2026-10-10' }, series_id: 's1', occurrence_date: '2026-10-10' }), undefined, full)
     expect(own.map((f) => f.id)).not.toContain('moved')
   })
