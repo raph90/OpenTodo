@@ -7,6 +7,7 @@ import { deleteActivity } from '../../../lib/activityActions'
 import { linkedSource } from '../../../lib/linkedActivities'
 import { addDaysISO, formatInstant, formatShort } from '../../../lib/dates'
 import { useFeature } from '../../../lib/features'
+import { useCheckInSeries } from '../../../lib/liveData'
 import { TimeTab } from '../../task-detail/TimeTab'
 import { t } from '../../../lib/i18n'
 import type { HabitTally, Task } from '../../../lib/types'
@@ -40,6 +41,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
   const [editing, setEditing] = useState(false)
   const [asking, setAsking] = useState<LogMode | null>(null)
   const activity: Task | undefined = model.activities.find((a) => a.id === id)
+  const checkInSeries = useCheckInSeries(model.tallies.flatMap((r) => r.series_id === id && r.checkin_id ? [r.checkin_id] : []))
   const back = { label: t('Activities'), onClick: () => navigate({ view: 'habits', tab: 'activities' }) }
   if (!activity) {
     return (
@@ -63,6 +65,18 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
     entries.set(row.date, day)
   }
   for (const day of entries.values()) day.sort((a, b) => b.created_at - a.created_at || b.id.localeCompare(a.id))
+  // A log inside a habit's check-in names the habit (checkin-activities).
+  const habitOf = (row: HabitTally) => {
+    if (!row.checkin_id) return null
+    // The record may be taken back; the habit it names must still be visible.
+    const seriesId = checkInSeries.get(row.checkin_id)
+    const series = seriesId ? model.tasks.find((x) => x.id === seriesId) : undefined
+    return series?.title || null
+  }
+  const fromHabit = (row: HabitTally) => {
+    const habit = habitOf(row)
+    return habit && <span className="text-muted" data-entry-from-habit> · {t('from {habit}', { habit })}</span>
+  }
   const history = [...totals].filter(([d, v]) => v > 0 && d <= model.today).sort((a, b) => b[0].localeCompare(a[0]))
   return (
     <PageBody width="form" data-activity-page={id}>
@@ -109,7 +123,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                     className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-1.5 text-start text-meta hover:bg-hover">
                     <span className="w-24 shrink-0 tabular-nums text-muted">{formatShort(date)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="tabular-nums text-strong">{amountText(total, unit)}</span>
+                      <span className="tabular-nums text-strong">{amountText(total, unit)}</span>{fromHabit(only)}
                       {only.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{only.note}</span>}
                     </span>
                     {only.device.includes(':log:') && only.created_at ? <span className="shrink-0 tabular-nums text-muted">{formatInstant(only.created_at, 'time')}</span> : null}
@@ -139,7 +153,7 @@ export function ActivityPage({ id, model }: { id: string; model: ActivitiesModel
                       {row.device.includes(':log:') && row.created_at ? formatInstant(row.created_at, 'time') : t('Earlier log')}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>
+                      <span className="tabular-nums text-default">{amountText(row.count, unit)}</span>{fromHabit(row)}
                       {row.note && <span className="block whitespace-pre-wrap wrap-anywhere text-muted">{row.note}</span>}
                     </span>
                     <Icon name="pencil" size="sm" className="shrink-0 text-muted" />

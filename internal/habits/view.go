@@ -79,6 +79,8 @@ type DayOut struct {
 	// Value is a measured habit's number of the day (habit-measure).
 	Value     *float64 `json:"value,omitempty"`
 	Untrusted *DayText `json:"untrusted_text,omitempty"`
+	// Activities are the activity logs inside the day's check-in (checkin-activities).
+	Activities []DayActivity `json:"activities,omitempty"`
 }
 
 // TextOf reads a user-written field for an answer; nil means Display.
@@ -238,6 +240,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		amounts = AmountsOf(ids, opts.Tallies)
 	}
 	out := []DayOut{}
+	activities := CheckInIndex(id, row, tasks, opts.Tallies, text)
 	for _, d := range slices.Backward(days) {
 		if d.State == Blank {
 			continue
@@ -246,6 +249,7 @@ func DaysView(id string, row opsync.Entity, tasks []opsync.Entity, from, to, tod
 		if n, ok := notes[d.Date]; ok {
 			o.Untrusted = &DayText{Note: n}
 		}
+		o.Activities = activities(d.Date)
 		out = append(out, o)
 	}
 	return out

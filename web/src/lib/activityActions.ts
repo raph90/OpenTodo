@@ -64,11 +64,12 @@ export async function deleteActivity(a: Pick<Task, 'id' | 'title'>, now = Date.n
  * default), `{ exact }` sets the day's total. Returns the undo entry and its
  * label for the toast, or null when nothing was logged.
  */
-export function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number; note?: string } = {}) {
+export function logActivity(id: string, how?: AmountChange, opts: { date?: string; today?: string; now?: number; note?: string; checkin?: string } = {}) {
   return withTallyLock(() => logActivityNow(id, how, opts))
 }
 
-type LogOpts = { date?: string; today?: string; now?: number; note?: string }
+/** `checkin`: the habit check-in record the log belongs to (fork change checkin-activities). */
+type LogOpts = { date?: string; today?: string; now?: number; note?: string; checkin?: string }
 
 /** One activity's log as changes, with the toast's words and the habits it settled today; null when nothing would be logged. */
 async function planLog(id: string, how: AmountChange | undefined, opts: LogOpts, settled: Set<string>) {
@@ -84,6 +85,7 @@ async function planLog(id: string, how: AmountChange | undefined, opts: LogOpts,
   }
   const plan = planActivityLog(activity, tallies, opts.date ?? today, change, await getDeviceId(), opts.now ?? hlcNow(), today, uuid(), opts.note)
   if (!plan) return null
+  if (opts.checkin && 'add' in change) plan.changes[0].patch.checkin_id = opts.checkin
   const unit = activity.habit_unit ?? ''
   const label = 'add' in change
     ? t('Logged {amount} {title}', { amount: amountText(change.add, unit), title: activity.title })
@@ -164,13 +166,14 @@ export function editActivityLog(original: HabitTally, edit: EntryEdit | null, to
       if (earlierTotal(row) || /^(?:moved:|task:|habit:)/.test(row.device)) {
         const device = row.device.startsWith('moved:') ? row.device : `moved:${row.date}:${row.device}`
         const patch = { ...origin, series_id: row.series_id, date: edit.date, device, count: changedAmount ? edit.amount : row.count,
-          note: changedNote ? note : row.note, created_at: row.created_at, deleted_at: null }
+          note: changedNote ? note : row.note, created_at: row.created_at, deleted_at: null, ...(row.checkin_id ? { checkin_id: row.checkin_id } : {}) }
         const entityId = tallyId(activity.id, edit.date, device)
         return applyChanges([remove, { entity: 'habit_tally', entityId, patch }], label)
       }
       const plan = planActivityLog(activity, [], edit.date, { add: changedAmount ? edit.amount : row.count },
         await getDeviceId(), row.created_at || Date.now(), today, uuid(), changedNote ? note : row.note)
-      if (plan) Object.assign(plan.changes[0].patch, origin)
+      // A log inside a check-in stays inside it when its day moves (checkin-activities).
+      if (plan) Object.assign(plan.changes[0].patch, origin, row.checkin_id ? { checkin_id: row.checkin_id } : {})
       return plan && applyChanges([remove, ...plan.changes], label)
     }
     if (!changedAmount && !changedNote) return null

@@ -17,9 +17,10 @@ import { act } from '../actionError'
 import { showUndoToast } from '../bulk/toastStore'
 import { DayMark } from '../habits/DayMark'
 import { habitHue } from '../habits/habitText'
+import { undoKeepingActivities } from '../habits/habitUndo'
 import { openTaskPanel } from '../panel'
 import type { CheckIn } from './planCheckIn'
-import { planTickTone } from './planCheckIn'
+import { checkInActivitiesOf, planTickTone } from './planCheckIn'
 import { beginDrag, swallowNextClick } from '../../lib/dnd'
 
 const PLAN_DAY = 'plan-day:'
@@ -65,12 +66,18 @@ function sectorPeriod(s: SectorItem): PlanRange {
 
 /** Tick or untick an item: a linked habit's day without a record is written as Habits writes it. */
 export function completeItem(item: PlanItem, done: boolean, checkIn: CheckIn | null, today: string): void {
+  // Unticking a check-in keeps its activities, and the toast offers to remove them (checkin-activities).
+  const keeping = async (run: () => Promise<Result>, ends: boolean) => {
+    const tied = ends && checkIn ? await checkInActivitiesOf(item, checkIn, item.day ?? item.task.occurrence_date ?? today) : null
+    const r = await run()
+    if (r) await undoKeepingActivities(r.label, r.entry?.id ?? null, tied)
+  }
   if (item.standIn && checkIn && item.day) {
     const choice = isAvoidHabit(checkIn.series) ? 'slipped' : done ? 'done' : 'clear'
-    act(setLinkedDay(checkIn.series.id, item.day, choice, today).then(toast))
+    act(keeping(() => setLinkedDay(checkIn.series.id, item.day!, choice, today), choice !== 'done'))
     return
   }
-  act(completePlanned(item.task.id, { done }).then(toast))
+  act(keeping(() => completePlanned(item.task.id, { done }), !done))
 }
 
 /**

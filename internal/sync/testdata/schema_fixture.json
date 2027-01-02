@@ -165,6 +165,7 @@
     ],
     "habit_tally": [
       "activity_restore",
+      "checkin_id",
       "count",
       "created_at",
       "date",
