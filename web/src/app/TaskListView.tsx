@@ -89,7 +89,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     upcomingCal, selectedId, setSelectedId, currentColumn, setCurrentColumn, revealed, setRevealed, collapsedGroups, summarised,
     selection, ticked, contextIds, inline, renderInline, ui, actions, actionsFrom, selectMode, setSelectMode, addingTo, expandedId, rowMenu,
     quickAddRef, listRoot, toggleViewMode, chooseViewMode, toggleSection, dayOrderIds, ownOrder, manual, drag, onAdd, onAddAndOpen, onAddMany,
-    setPrompt, acceptPrompt, rowActions, edgeOf, boardGroups, queryFilter, cardNotes, cardCovers, own, hiddenDone, showCompleted,
+    setPrompt, acceptPrompt, rowActions, edgeOf, boardGroups, queryFilter, cardNotes, cardCovers, own, selectable, hiddenDone, showCompleted,
     displayControl, completedNarrowed, currentProject, currentLabel, currentPlace, phone, room, phoneActions, meta, methodSubtitle, title, agenda, ready, briefing,
   } = s
   const quickAddRow = useRef<HTMLDivElement>(null)
@@ -120,7 +120,7 @@ export function TaskListView({ route, userId, userRole }: { route: ListRoute; us
     editInPlace: !board && !timeline,
   })
   const pageActions = (
-    <ListPageActions route={route} userRole={userRole} rowCount={own.length} extra={displayControl}
+    <ListPageActions route={route} userRole={userRole} rowCount={selectable} extra={displayControl}
       selectMode={selectMode} onSelectMode={() => setSelectMode((v) => !v)} filterKey={m.filterKey} duration={m.duration} onDuration={m.chooseDuration} queryFilter={queryFilter} />
   )
   const frame = useListFrame(route.view === 'project', board || timeline, m.fieldColumns)

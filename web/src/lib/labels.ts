@@ -10,7 +10,7 @@ import { HUES } from '../ui/tokens/palette'
 import { t } from './i18n'
 import { uuid } from './ids'
 import { ownIn, readWorkspaceState, workspaceFields } from './workspaces'
-import { buildTree, isDescendant, type Tree, type TreeNode } from './tree'
+import { buildTree, isDescendant, type Tree } from './tree'
 
 // The canonical hexes of the design-system palette (src/ui/tokens/palette.ts). The
 // original nine keep their order so older clients and stored colours stay valid;
@@ -68,8 +68,6 @@ export async function updateLabel(id: string, patch: Partial<Pick<Label, 'name' 
 }
 
 // ---- the label tree (OpenSpec change nested-labels, design D1) ----
-
-export type LabelNode = TreeNode<Label>
 
 /**
  * The forest of live labels, siblings in sidebar order. Derived, never written: a parent

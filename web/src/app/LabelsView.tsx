@@ -5,8 +5,8 @@ import { type FormEvent, type KeyboardEvent, type PointerEvent as ReactPointerEv
 import { useCollapsedLabels, useLabels, useProjects } from '../lib/localData'
 import { beginDrag } from '../lib/dnd'
 import {
-  LabelExistsError, canNestLabel, createLabel, duplicateLabelIds, labelKey, labelTree, labelUsage,
-  moveLabelTo, nestLabel, reorderLabel, subLabelCount, toggleCollapsedLabel, updateLabel, type LabelNode,
+  LabelExistsError, createLabel, duplicateLabelIds, labelKey, labelTree, labelUsage,
+  moveLabelTo, nestLabel, reorderLabel, subLabelCount, toggleCollapsedLabel, updateLabel,
 } from '../lib/labels'
 import { flattenTree, type Tree } from '../lib/tree'
 import { inlineKey } from '../lib/direction'
@@ -163,14 +163,20 @@ const TOP = '__top__'
 interface MoveTarget { id: string; name: string; path: string[] }
 
 /** The labels a label may move under, in sidebar order with their paths: not itself, not one of its sublabels. */
-function moveTargets(label: Label, labels: Label[]): MoveTarget[] {
+export function moveTargets(label: Label, labels: Label[]): MoveTarget[] {
+  // One pass over the tree: the label's own subtree once, each path from its parent's.
   const tree = labelTree(labels)
-  const path = (n: LabelNode): string[] => {
-    const out: string[] = []
-    for (let p = n.parent; p; p = tree.nodes.get(p)?.parent ?? null) out.unshift(tree.nodes.get(p)?.item.name ?? '')
-    return out
+  const self = tree.nodes.get(label.id)
+  const own = new Set(self ? flattenTree([self]).map((n) => n.id) : [label.id])
+  const paths = new Map<string, string[]>()
+  const out: MoveTarget[] = []
+  for (const n of flattenTree(tree.roots)) {
+    const parent = n.parent ? tree.nodes.get(n.parent) : undefined
+    const path = parent ? [...(paths.get(parent.id) ?? []), parent.item.name] : []
+    paths.set(n.id, path)
+    if (!own.has(n.id)) out.push({ id: n.id, name: n.item.name, path })
   }
-  return flattenTree(tree.roots).filter((n) => canNestLabel(label.id, n.id, labels)).map((n) => ({ id: n.id, name: n.item.name, path: path(n) }))
+  return out
 }
 
 /** A label's place among its siblings: whether Move up and Move down apply. */
@@ -219,16 +225,23 @@ function autoScroll(row: Element | null, y: number) {
 }
 
 /**
+ * Where a drop puts the label: the middle of a row nests under it; above or below keeps
+ * that row's level, even below an open parent, where the line is drawn.
+ */
+export function labelDropEntry(tree: Tree<Label>, drop: NonNullable<LabelDrop>) {
+  const row = tree.nodes.get(drop.id)
+  return row ? dropTarget({ id: row.id, parent: row.parent, expanded: false }, drop.zone) : null
+}
+
+/**
  * Pointer drag of label rows (labels-and-menus 5.4, nested-labels D2), handle-only: onto a
  * row's middle nests the label there, above or below a row puts it at that row's level.
  * The dragged label's own subtree takes no drop.
  */
-export function useLabelDrag(tree: Tree<Label>, collapsed: ReadonlySet<string>) {
+export function useLabelDrag(tree: Tree<Label>) {
   const [drop, setDrop] = useState<LabelDrop>(null)
   const treeRef = useRef(tree)
   treeRef.current = tree
-  const collapsedRef = useRef(collapsed)
-  collapsedRef.current = collapsed
   function start(e: ReactPointerEvent, label: Label) {
     let current: LabelDrop = null
     const node = treeRef.current.nodes.get(label.id)
@@ -243,10 +256,8 @@ export function useLabelDrag(tree: Tree<Label>, collapsed: ReadonlySet<string>) 
         if (next?.id !== current?.id || next?.zone !== current?.zone) { current = next; setDrop(next) }
       },
       onDrop: () => {
-        const d = current
-        const row = d ? treeRef.current.nodes.get(d.id) : undefined
-        if (!d || !row) return
-        const entry = dropTarget({ id: row.id, parent: row.parent, expanded: row.children.length > 0 && !collapsedRef.current.has(row.id) }, d.zone)
+        const entry = current && labelDropEntry(treeRef.current, current)
+        if (!entry) return
         if (entry.parent_id) void toggleCollapsedLabel(entry.parent_id, false)
         act(moveLabelTo(label.id, entry.at, entry.parent_id))
       },
@@ -356,7 +367,8 @@ export function LabelRow({ label, labels, count, duplicate, route, drop, onDragS
           <input className="ui-input my-0.5 ms-1 py-0.5" autoFocus aria-label={t('Label name')} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => void save()}
             onKeyDown={(e) => { if (composing(e)) return; if (e.key === 'Enter') void save(); if (e.key === 'Escape') { e.stopPropagation(); setName(label.name); setEditing(false) } }} />
         ) : (
-          <button data-label-open onClick={onOpen ?? (() => navigate({ view: 'label', id: label.id }))} onDoubleClick={startRename} onKeyDown={onKeyDown}
+          // A parent says whether its sublabels show, since ← and → fold it from here.
+          <button data-label-open aria-expanded={tree?.hasChildren ? !tree.folded : undefined} onClick={onOpen ?? (() => navigate({ view: 'label', id: label.id }))} onDoubleClick={startRename} onKeyDown={onKeyDown}
             className={`flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-start text-body ${active ? 'font-medium text-strong' : 'text-muted'}`}>
             <ProjectMark project={label} />
             <span className="flex-1 truncate">{label.name}</span>

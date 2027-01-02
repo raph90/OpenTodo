@@ -111,7 +111,7 @@ export function Sidebar({ route, user, onSearch, onAddTask, onShortcuts, onFeedb
   const { finding, query, setQuery, found, shownRows, shownLabels, shownViews, isActiveMatch, onFindKey, findInput } = find
   // The label tree (nested-labels D2); while finding, the matches are listed flat.
   const labelTree = useLabelTree(labels, found ? shownLabels : undefined)
-  const labelDrag = useLabelDrag(labelTree.tree, labelTree.collapsed)
+  const labelDrag = useLabelDrag(labelTree.tree)
   const { own, counts, viewCounts, today } = useSidebarCounts({ userId: user.id, tree, collapsed: collapsed_, views, labels, allProjects })
   const projectEdits = useProjectEdits()
   // One sidebar on every screen (steady-sidebar): pinned notes sit in Favourites with the rest.

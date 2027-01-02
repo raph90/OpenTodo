@@ -130,6 +130,9 @@ func (r *Registry) planUpdateLabels(ctx context.Context, c Caller, a args, overl
 	if len(missing) > 0 {
 		return Plan{}, notFound("label", missing)
 	}
+	if err := labelParentsAcyclic(byID, cs); err != nil {
+		return Plan{}, err
+	}
 	// The creating-device rule of labels "Label entity": one live label per name
 	// (ignoring case) in a workspace. Ciphertext names are never compared.
 	for _, ch := range cs {
@@ -208,4 +211,36 @@ func (snap *snapshot) labelUnder(id, ancestor string) bool {
 		seen[cur] = true
 	}
 	return false
+}
+
+// labelParentsAcyclic checks the parents a call proposes together: each update may be
+// fine alone while two of them (A under B, B under A) close a cycle.
+func labelParentsAcyclic(byID map[string]opsync.Entity, cs ChangeSet) error {
+	parent := map[string]string{}
+	for id, l := range byID {
+		parent[id] = str(l, "parent_id")
+	}
+	for _, ch := range cs {
+		if v, ok := ch.Patch["parent_id"]; ok {
+			var p *string
+			_ = json.Unmarshal(v, &p)
+			parent[ch.EntityID] = ""
+			if p != nil {
+				parent[ch.EntityID] = *p
+			}
+		}
+	}
+	for _, ch := range cs {
+		if _, ok := ch.Patch["parent_id"]; !ok {
+			continue
+		}
+		seen := map[string]bool{}
+		for cur := parent[ch.EntityID]; cur != "" && !seen[cur]; cur = parent[cur] {
+			if cur == ch.EntityID {
+				return argErr("updates: these parents would put " + ch.EntityID + " under one of its own sublabels")
+			}
+			seen[cur] = true
+		}
+	}
+	return nil
 }

@@ -15,7 +15,7 @@ export function LabelsView({ route }: { route: Route }) {
   const confirm = useConfirm()
   const desktop = useMediaQuery(DESKTOP_HEADER_QUERY)
   const labelTree = useLabelTree(labels)
-  const { drop, start } = useLabelDrag(labelTree.tree, labelTree.collapsed)
+  const { drop, start } = useLabelDrag(labelTree.tree)
   const pair = useMemo(() => duplicatePair(labels), [labels])
   const [source, target] = pair ? (swapped ? [pair[1], pair[0]] : pair) : [null, null]
   return (

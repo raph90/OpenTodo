@@ -58,7 +58,7 @@ import { useUpcomingGroups } from './upcomingProjections'
 import { isReusable } from '../../lib/reusable'
 import { scoreOf, useUrgencyOf } from '../useUrgency'
 import { useSubProjectList } from './useSubProjectList'
-import { labelBoardTasks, useSubLabelList } from './useSubLabelList'
+import { labelBoardTasks, useSubLabelPage } from './useSubLabelList'
 import { labelBoardColumns, labelBoardShape, type LabelBoardShape } from '../../lib/labelBoard'
 import { heldTasks, releaseHolds, useInboxHolds } from '../../lib/inboxHold'
 import { useInboxVisit } from './inboxVisit'
@@ -474,7 +474,9 @@ export function useListModel(route: ListRoute, userId?: string) {
   const listed = useInboxHeld(inbox, viewTasks, allTasks, taskMap)
   // Project and label lists omit habit records across dates; Upcoming can only do so within today.
   const upcomingHabits = useMemo(() => habitsOn && upcomingToday ? upcomingHabitRows(today, zone) : null, [habitsOn, upcomingToday, today, zone])
-  const { tasks, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitsOn && (route.view === 'project' || route.view === 'label') && !board && !layout.timeline && !layout.fieldColumns, taskMap, upcomingHabits)
+  const habitRecords = habitsOn && (route.view === 'project' || route.view === 'label') && !board && !layout.timeline && !layout.fieldColumns
+  const { tasks: listedOwn, hiddenRecord } = useOwnTasks(listed, keep, todayHabits, habitRecords, taskMap, upcomingHabits)
+  const { tasks, subLabelList } = useSubLabelPage(route.view === 'label' && !board ? route.id : null, habitRecords, labels, allTasks, projects, keep, taskMap, listedOwn)
 
   // Completed renders a page of the logbook at a time; a new route starts again.
   const [logbookLimit, setLogbookLimit] = useState(LOGBOOK_PAGE)
@@ -582,8 +584,6 @@ export function useListModel(route: ListRoute, userId?: string) {
   const grouped = !!display?.groupBy && !['section', 'none', 'project', 'day'].includes(display.groupBy)
   const sub = useSubProjectList(projectId, !board, !layout.timeline && !grouped && !layout.fieldColumns && !withSubProjects, allTasks, projects, collapsed, keep, inPlace)
   const subProjects = sub.has
-  // A label's page: a section per sublabel after its own tasks (nested-labels D3).
-  const subLabelList = useSubLabelList(route.view === 'label' && !board ? route.id : null, labels, allTasks, projects, tasks, keep)
   const keptGroups = useRef<ListGroup[] | null>(null), { slotStart, slotViews, fold } = useForkGrouping(taskMap, displayScope, flow, blocked, board || layout.timeline)
   const groups = useMemo<ListGroup[]>(() => (keptGroups.current = keepGroups(keptGroups.current, fold(listGroups({
     view: route.view, tasks, laterTasks, projectId, timeline: layout.timeline, tree, subProjects, today, resolved: dt.resolved, collapsed, blocked: held, taskMap,

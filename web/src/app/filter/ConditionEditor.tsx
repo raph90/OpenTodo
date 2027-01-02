@@ -7,7 +7,8 @@ import { formatDate, formatMinutes, type Leaf } from '../../lib/filter/builder'
 import { type Cmp, type DateField, type Keyword, type Priority } from '../../lib/filter/parse'
 import { durationMinutes } from '../../lib/time'
 import { nameKey } from '../../lib/fieldNames'
-import { literalName } from '../../lib/filter/names'
+import { idsNamed, literalName } from '../../lib/filter/names'
+import { appendTo } from '../../lib/collections'
 import { ancestors } from '../../lib/tree'
 import type { FieldDef, Label, Project, Section } from '../../lib/types'
 import { msg, t, translatedMap } from '../../lib/i18n'
@@ -164,8 +165,11 @@ export function draftOf(leaf: Leaf | null): Draft {
 }
 
 /** Whether a live label of that name has a live sublabel: the editor then offers Include sublabels. */
-function hasSubLabels(labels: readonly Label[], name: string): boolean {
-  const ids = new Set(labels.filter((l) => !l.deleted_at && literalName(l.name) === name).map((l) => l.id))
+/** Whether the labels a name matches have sublabels, the name read as evaluation reads it (case and wildcards). */
+export function hasSubLabels(labels: readonly Label[], name: string): boolean {
+  const byName = new Map<string, string[]>()
+  for (const l of labels) if (!l.deleted_at) appendTo(byName, nameKey(l.name), l.id)
+  const ids = new Set(idsNamed(byName, name) ?? [])
   return ids.size > 0 && labels.some((l) => !l.deleted_at && !!l.parent_id && ids.has(l.parent_id))
 }
 

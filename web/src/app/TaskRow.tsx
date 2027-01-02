@@ -857,7 +857,11 @@ function rowPerson(task: Task, assignee: string | null | undefined, me: boolean 
 }
 
 
-function FullRow({ task, contextual = false, project, labels = [], assignee, assigneeOthers, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, workspace: space, logbook = false, expanded = false, onExpand, layout, edge, notes = false, cover = false, score }: TaskRowProps) {
+const NO_ROW_LABELS: Label[] = []
+
+function FullRow({ task, contextual = false, project, labels: rowLabels = NO_ROW_LABELS, assignee, assigneeOthers, assignedToMe = false, selected, showProject, depth = 0, inSlot = false, groupSeparator, progress, blockedBy = 0, held = false, waitsFor = null, habit = null, breadcrumb, hasChildren = false, collapsed = false, readOnly = false, onToggle, onOpen, selectOnClick, onOpenPage, onEdit, onToggleCollapse, shape = 'row', timeColumn = false, slotsOff, actions = true, onMore, forceActions = false, onPointerDown, onContextMenu, onRowMenu, onHoldSelect, onGripDown, onGripClick, dropKey, dropIndicator = null, dropDepth, dropNote, dragging = false, ticked = false, showCheckbox = false, selectMode = false, onTick, hideFieldBadges = false, treeItem = false, implied, omitLabel, tracked: trackedProp, inline, motion, swipe = false, forceSwipe, hidden = NO_HIDDEN, workspace: space, logbook = false, expanded = false, onExpand, layout, edge, notes = false, cover = false, score }: TaskRowProps) {
+  // A sublabel section's heading names its label (nested-labels D3): the row leaves its chip out, as the page's own label.
+  const labels = implied?.label ? rowLabels.filter((l) => l.id !== implied.label) : rowLabels
   const card = shape === 'card'
   // The row's layout (row-layouts D1): the list's own choice, else the account's; a card keeps its shape.
   const accountLayout = useAccountRowLayout()
@@ -1139,7 +1143,8 @@ function RowTick({ name, ticked, showCheckbox, onTick }: { name: string; ticked:
   return (
     <label className={`absolute inset-0 cursor-pointer items-center justify-center pointer-fine:-inset-0.5 pointer-coarse:-inset-3.5 ${showCheckbox || ticked ? 'inline-flex' : 'hidden'}`}>
       <input type="checkbox" className="row-tick size-5 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" checked={ticked} aria-label={t('Select {title}', { title: name })} data-tick
-        onClick={(e) => { e.stopPropagation(); e.preventDefault(); onTick(e.shiftKey) }} onChange={() => {}} />
+        // No preventDefault: a cancelled click makes the browser undo its toggle after React has drawn `ticked`, so a box clicked into the selection stayed empty.
+        onClick={(e) => { e.stopPropagation(); onTick(e.shiftKey) }} onChange={() => {}} />
     </label>
   )
 }

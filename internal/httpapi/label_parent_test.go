@@ -46,11 +46,23 @@ func TestLabelParent(t *testing.T) {
 	// Another workspace's label is no parent.
 	resp, out = e.do("POST", "/api/v1/workspaces", map[string]any{"name": "Side"})
 	e.mustStatus(resp, 201, out)
-	side := label(map[string]any{"name": "Side label", "workspace_id": out["id"]})
+	sideWS := out["id"]
+	side := label(map[string]any{"name": "Side label", "workspace_id": sideWS})
 	resp, out = e.do("PATCH", "/api/v1/labels/"+one, map[string]any{"parent_id": side})
 	if resp.StatusCode != http.StatusBadRequest || errCode(out) != "invalid_input" {
 		t.Fatalf("other workspace: %d %v", resp.StatusCode, out)
 	}
+	// A workspace_id alone may not split the tree: not a sublabel away from its parent,
+	// nor a parent away from its sublabels. Taking the parent off in the same write is fine.
+	for name, id := range map[string]string{"a sublabel": one, "a parent": work} {
+		resp, out := e.do("PATCH", "/api/v1/labels/"+id, map[string]any{"workspace_id": sideWS})
+		if resp.StatusCode != http.StatusBadRequest || errCode(out) != "invalid_input" {
+			t.Fatalf("workspace move of %s: %d %v", name, resp.StatusCode, out)
+		}
+	}
+	loose := label(map[string]any{"name": "Loose", "parent_id": work})
+	resp, out = e.do("PATCH", "/api/v1/labels/"+loose, map[string]any{"workspace_id": sideWS, "parent_id": nil})
+	e.mustStatus(resp, 200, out)
 
 	// Deleting Meetings moves 1on1 up to Work; deleting Work makes it top level.
 	resp, out = e.do("DELETE", "/api/v1/labels/"+meet, nil)
@@ -98,6 +110,13 @@ func TestLabelParentAgent(t *testing.T) {
 	refused("update_labels", map[string]any{"updates": []any{map[string]any{"id": work, "parent": hiring}}})
 	refused("create_label", map[string]any{"name": "Lost", "parent": "nowhere"})
 	e.mustTool(secret, "update_labels", map[string]any{"updates": []any{map[string]any{"id": hiring, "parent": nil}}})
+	// Two updates fine alone close a cycle together (Work under Hiring, Hiring under Work): refused as a whole.
+	refused("update_labels", map[string]any{"updates": []any{map[string]any{"id": work, "parent": hiring}, map[string]any{"id": hiring, "parent": work}}})
+	resp, out = e.do("GET", "/api/v1/labels/"+work, nil)
+	e.mustStatus(resp, 200, out)
+	if out["parent_id"] != nil {
+		t.Fatalf("a refused cycle wrote a parent: %v", out)
+	}
 	resp, out = e.do("GET", "/api/v1/labels/"+hiring, nil)
 	e.mustStatus(resp, 200, out)
 	if out["parent_id"] != nil {
