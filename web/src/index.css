@@ -1740,6 +1740,8 @@ button.ui-column-add { @apply flex-row items-start justify-start px-3 py-2.5 hov
    whatever its first mark is; `clip`, not `hidden`, so it keeps that baseline. */
 .row-marks { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; overflow: clip; font-size: var(--text-meta); line-height: var(--text-meta--line-height); }
 .row-marks::before { content: '\200b'; margin-inline-end: -0.375rem; }
+/* A moved occurrence's pill gives way to the title on a narrow row (moved-occurrence-mark, PR 223 review). */
+.row-marks[data-row-moved] { flex: 0 1 auto; min-width: 0; }
 /* A list row far from the viewport costs no layout or paint (list-rendering-at-scale
    D1): the browser skips it while it stays in the document, so focus, find in page,
    drag and drop and screen readers reach every row. Its last drawn height holds its
